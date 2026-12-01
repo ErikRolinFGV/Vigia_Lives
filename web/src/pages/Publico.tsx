@@ -9,6 +9,8 @@ import { Logo, ThemeToggle } from "../components/basicos";
 import { passoTicks } from "../lib/chart";
 import { dataCurta, dataLonga, duracao, hhmm, n, nomeLive, pct } from "../lib/format";
 import { useSessao } from "../state/sessao";
+import { Carregando } from "../components/Carregando";
+import { RelatorioVista } from "../components/RelatorioVista";
 
 const card = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 6, padding: "20px 22px" } as const;
 const rot = { fontSize: 11.5, letterSpacing: ".06em", textTransform: "uppercase" as const, color: "var(--ink3)" };
@@ -27,7 +29,7 @@ export function Publico() {
     </div>
   );
   if (erro) return casca(<div style={{ ...card, marginTop: 40, textAlign: "center" }}><div style={{ fontSize: 18, fontWeight: 700, marginBottom: 6 }}>Relatório indisponível</div><div style={{ color: "var(--ink3)" }}>{erro.message}</div></div>);
-  if (!r) return casca(<div style={{ padding: 48, color: "var(--ink3)" }}>carregando o relatório…</div>);
+  if (!r) return casca(<Carregando texto="Carregando o relatório…" />);
 
   const tz = conta.tz;
   const enquete = r.comunidade.enquetes.find(e => e.detalhe);
@@ -47,6 +49,8 @@ export function Publico() {
           <div className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>{r.canal.handle} · relatório de transmissão</div>
         </div>
       </div>
+      {r.relatorio ? <RelatorioVista r={r.relatorio} publico /> : (
+        <>
       <div>
         <h1 style={{ fontFamily: "var(--fonte)", fontSize: "clamp(24px,3vw,32px)", lineHeight: 1.18, fontWeight: 600, letterSpacing: "-.025em", margin: "0 0 10px", textWrap: "pretty" }}>{nomeLive(r.titulo, 3)}</h1>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -105,6 +109,9 @@ export function Publico() {
           <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>{enquete.pergunta}</div>
           {enquete.opcoes.map(o => <div key={o.texto} style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: 4, padding: "10px 12px", fontSize: 14, marginBottom: 7 }}>{o.texto}{o.votos != null && enquete.total ? ` · ${pct((o.votos / enquete.total) * 100, 0)}` : ""}</div>)}
         </div>
+      )}
+
+        </>
       )}
 
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 16, marginTop: 8, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 12.5, color: "var(--ink3)" }}>

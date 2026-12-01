@@ -36,9 +36,12 @@ from .transmissoes import serie as serie_live
 MODELO = os.environ.get("FAMA_MODELO", "claude-sonnet-5-5")
 ESFORCO = os.environ.get("FAMA_ESFORCO", "medium")
 TETO_DIA_USD = float(os.environ.get("FAMA_TETO_DIA_USD", "5"))
-# perguntas por conta por mes (o admin nao tem limite). 300 e o ponto de partida:
-# no teste de 01/12 a media foi US$ 0,015 por pergunta (300 ~ US$ 4,50/mes)
+# creditos por conta por mes (o admin nao tem limite). Pergunta custa 1,
+# relatorio 5 e comparacao 2: no teste de 01/12 a pergunta media saiu
+# US$ 0,015, e 300 creditos ~ US$ 4,50/mes. O Erik preferiu "creditos" a
+# "perguntas" (01/12): e a unidade que a pessoa ve.
 LIMITE_MES = int(os.environ.get("FAMA_LIMITE_MES", "300"))
+CREDITOS = {"pergunta": 1, "relatorio": 5, "comparacao": 2}
 MAX_LIVES = 4
 MAX_VOLTAS = 10
 GUARDA_DIAS = 30
@@ -102,6 +105,14 @@ Páginas
 - Comparar: de 2 a 4 lives lado a lado.
 - Página de uma live: a Visão geral mostra os KPIs e uma seção por assunto (Audiência, Chat, Pessoas e apoio, Qualidade da coleta), cada uma com um gráfico. "Todas as métricas" abre a aba completa da seção. "Ver como foi ao vivo" repassa a live minuto a minuto. "Compartilhar" exporta os números (.csv ou .json) ou publica um link público, que só mostra números agregados.
 - Um link do YouTube que transmitiu mais de um conteúdo (jogo e pós-jogo, por exemplo) vira trechos, e cada trecho tem a própria página. "Ajustar o corte" muda onde um trecho termina.
+
+Créditos da Fama
+- Cada conta do plano Empresarial tem 300 créditos por mês, que renovam no dia 1. Uma pergunta gasta 1, um relatório 5 e uma comparação dentro do relatório 2. O saldo aparece em "Sua conta".
+
+Relatórios
+- Na página de uma live, "Gerar relatório" pede à Fama o relatório daquela transmissão: resumo, KPIs, audiência, chat, público, momentos para assistir e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos.
+- Os relatórios ficam na página "Relatórios", com as versões anteriores. No fim de cada um, "Comparar com outras lives" acrescenta uma comparação resumida.
+- "Baixar PDF" salva o relatório; "Publicar link" cria um link público com ele.
 
 Planos
 - Gratuito: 1 canal próprio. Pesquisador: 10 canais. Empresarial: 4 canais e a Fama. Visitante: 3 canais por 7 dias.
@@ -402,10 +413,73 @@ def gasto_hoje(con):
 
 
 def usadas_no_mes(con, usuario):
-    """Perguntas respondidas (sem erro) da conta no mes corrente, em UTC."""
+    """Creditos gastos (sem erro) pela conta no mes corrente, em UTC. Uso antigo, sem creditos, vale 1."""
     mes = datetime.now(timezone.utc).strftime("%Y-%m-01")
-    return con.execute("SELECT COUNT(*) FROM fama_uso WHERE usuario = ? AND em >= ? AND erro IS NULL",
+    return con.execute("SELECT COALESCE(SUM(COALESCE(creditos, 1)), 0) FROM fama_uso WHERE usuario = ? AND em >= ? AND erro IS NULL",
                        (usuario, mes)).fetchone()[0]
+
+
+def checar(con, e: Escopo, tipo):
+    """Pode gastar `tipo` agora? Levanta FamaErro com o motivo se nao puder."""
+    if desligada():
+        raise FamaErro(503, desligada())
+    if not pode(e):
+        raise FamaErro(403, "A Fama faz parte do plano Empresarial.")
+    custo = CREDITOS[tipo]
+    if not e.admin:
+        usadas = usadas_no_mes(con, e.usuario)
+        if usadas + custo > LIMITE_MES:
+            resto = max(0, LIMITE_MES - usadas)
+            raise FamaErro(429, f"Faltam {resto} créditos neste mês e isto usa {custo}. Os créditos renovam no dia 1."
+                           if resto else f"Você usou os {LIMITE_MES} créditos deste mês. Eles renovam no dia 1.")
+    if gasto_hoje(con) >= TETO_DIA_USD:
+        raise FamaErro(429, "A Fama chegou ao limite de gasto de hoje. Volta amanhã.")
+
+
+def registrar(con, usuario, tipo, modelo, chamadas, entrada, saida, lido, escrito, erro=None, conversa_id=None):
+    """Uma linha em fama_uso: tokens, custo em dolar e creditos (zero se deu erro)."""
+    custo = custo_usd(modelo, entrada, saida, lido, escrito)
+    con.execute("""INSERT INTO fama_uso (usuario, conversa_id, em, modelo, chamadas, entrada, saida, cache_lido, cache_escrito,
+                                         custo_usd, erro, creditos, tipo)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (usuario, conversa_id, db.agora(), modelo, chamadas, entrada, saida, lido, escrito, custo, erro,
+                 0 if erro else CREDITOS[tipo], tipo))
+    con.commit()
+    return custo
+
+
+def chamar_json(sistema, conteudo, schema, max_tokens=4000):
+    """
+    Uma chamada sem ferramentas que devolve JSON no formato `schema`
+    (output_config.format): os relatorios tem sempre as mesmas secoes.
+    Devolve (dados, mensagem). Erros da API viram FamaErro.
+    """
+    try:
+        msg = anthropic.Anthropic().beta.messages.create(
+            model=MODELO, max_tokens=max_tokens, system=sistema,
+            messages=[{"role": "user", "content": conteudo}],
+            output_config={"effort": ESFORCO, "format": {"type": "json_schema", "schema": schema}},
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        )
+    except anthropic.RateLimitError:
+        raise FamaErro(503, "Muita gente usando a Fama ao mesmo tempo. Tente de novo em um minuto.")
+    except anthropic.APIStatusError as ex:
+        raise FamaErro(503, f"O serviço de IA respondeu com erro ({ex.status_code}). Tente de novo.")
+    except anthropic.APIConnectionError:
+        raise FamaErro(503, "Não consegui falar com o serviço de IA. Confira a internet e tente de novo.")
+    if msg.stop_reason == "refusal":
+        return None, msg
+    texto = next((b.text for b in msg.content if b.type == "text"), "")
+    try:
+        return json.loads(texto), msg
+    except ValueError:
+        return None, msg
+
+
+def uso_da_mensagem(msg):
+    u = msg.usage
+    return (msg.model or MODELO, 1, u.input_tokens or 0, u.output_tokens or 0,
+            getattr(u, "cache_read_input_tokens", 0) or 0, getattr(u, "cache_creation_input_tokens", 0) or 0)
 
 
 def uso(con, e: Escopo):
@@ -413,7 +487,7 @@ def uso(con, e: Escopo):
     agora = datetime.now(timezone.utc)
     prox = (agora.replace(day=1) + timedelta(days=32)).replace(day=1)
     out = {"incluida": pode(e), "usadas": usadas_no_mes(con, e.usuario),
-           "limite": None if e.admin else LIMITE_MES, "renova_em": prox.strftime("%Y-%m-%d")}
+           "limite": None if e.admin else LIMITE_MES, "renova_em": prox.strftime("%Y-%m-%d"), "custos": CREDITOS}
     if e.admin:
         out["gasto_mes_usd"] = round(con.execute(
             "SELECT COALESCE(SUM(custo_usd), 0) FROM fama_uso WHERE em >= ?", (agora.strftime("%Y-%m-01"),)).fetchone()[0], 2)
@@ -471,14 +545,7 @@ def perguntar(con, e: Escopo, pergunta: str, lives: list[str], conversa_id: int 
     e o custo. Guarda a conversa como texto (pergunta e resposta), sem os
     resultados das ferramentas.
     """
-    if desligada():
-        raise FamaErro(503, desligada())
-    if not pode(e):
-        raise FamaErro(403, "A Fama faz parte do plano Empresarial.")
-    if not e.admin and usadas_no_mes(con, e.usuario) >= LIMITE_MES:
-        raise FamaErro(429, f"Você usou as {LIMITE_MES} perguntas deste mês. O limite renova no dia 1.")
-    if gasto_hoje(con) >= TETO_DIA_USD:
-        raise FamaErro(429, "A Fama chegou ao limite de gasto de hoje. Volta amanhã.")
+    checar(con, e, "pergunta")
     limpar(con)
 
     agora = db.agora()
@@ -534,11 +601,7 @@ def perguntar(con, e: Escopo, pergunta: str, lives: list[str], conversa_id: int 
     except anthropic.APIConnectionError:
         erro = "Não consegui falar com o serviço de IA. Confira a internet e tente de novo."
 
-    custo = custo_usd(modelo_usado, entrada, saida, lido, escrito)
-    con.execute("""INSERT INTO fama_uso (usuario, conversa_id, em, modelo, chamadas, entrada, saida, cache_lido, cache_escrito, custo_usd, erro)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-                (e.usuario, conversa_id, agora, modelo_usado, chamadas, entrada, saida, lido, escrito, custo, erro))
-    con.commit()
+    custo = registrar(con, e.usuario, "pergunta", modelo_usado, chamadas, entrada, saida, lido, escrito, erro, conversa_id)
     if erro:
         raise FamaErro(503, erro)
 

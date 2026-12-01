@@ -8,6 +8,7 @@ import { CHAVE_VISTO, useCrumbs } from "../components/AppLayout";
 import { dataHora, ha, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./canais.module.css";
+import { Carregando } from "../components/Carregando";
 
 export type Evento = {
   id: number; em: string; ultimo_em: string; nivel: "aviso" | "erro" | "critico"; origem: "vigia" | "coletor" | "api";
@@ -100,7 +101,7 @@ export function Registro() {
             <button type="button" className={s.botaoLinha} style={{ marginLeft: "auto" }} onClick={recarregar}>Atualizar</button>
           </div>
           {erro && <div className={s.erroCaixa}>{erro.message}</div>}
-          {carregando && !dados && <div className={s.carregando}>carregando o registro…</div>}
+          {carregando && !dados && <Carregando texto="Carregando o registro…" />}
           {dados && lista.length === 0 && (
             <div className={s.vazioLista}>Nada registrado{nivel || origem ? " com esse filtro" : ""}. Quando algo der errado, aparece aqui.</div>
           )}

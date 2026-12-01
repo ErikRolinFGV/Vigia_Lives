@@ -119,9 +119,17 @@ agregados: nenhuma ferramenta dela devolve texto de mensagem nem quem
 escreveu. Quando a pergunta é "por quê", ela indica o momento, com link
 para o vídeo. Para ligar: `pip install -e ".[llm]"` e `ANTHROPIC_API_KEY`
 no `.env`. Sem isso a API sobe normalmente e a Fama aparece desligada.
-Cada pergunta grava o custo. `FAMA_LIMITE_MES` (padrão 300) limita as
-perguntas de cada conta por mês, e `FAMA_TETO_DIA_USD` (padrão 5) limita o
-gasto do dia, somando todas. As conversas somem em 30 dias.
+Na página de cada live, **"Gerar relatório"** pede à Fama o relatório da
+transmissão (`api/relatorios.py`): resumo, KPIs, audiência, chat, público,
+momentos para assistir e as ressalvas dos dados. Os números e gráficos são
+calculados pela Lively; a Fama escreve só os textos, num formato fixo. A
+comparação com outras lives é pedida no fim do relatório. Os relatórios
+ficam em "Relatórios", com as versões, e podem virar PDF ou link público.
+
+O uso da Fama é medido em créditos: pergunta 1, relatório 5, comparação 2.
+`FAMA_LIMITE_MES` (padrão 300) limita os créditos de cada conta por mês, e
+`FAMA_TETO_DIA_USD` (padrão 5) limita o gasto do dia, somando todas. Cada uso
+grava o custo. As conversas somem em 30 dias.
 
 Para rodar num servidor Linux, sempre ligado, veja **[deploy/README.md](deploy/README.md)**:
 serviços do systemd, nginx com HTTPS, contas, backup diário e a troca do PC para o servidor.

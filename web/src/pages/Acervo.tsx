@@ -9,6 +9,7 @@ import { valorMetrica } from "../lib/ficha";
 import { dataCurta, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
+import { Carregando } from "../components/Carregando";
 
 const MAX = 4;
 
@@ -52,6 +53,7 @@ export function Acervo() {
           <span className={s.sub} style={{ marginLeft: "auto" }}>{linhas.length} {linhas.length === 1 ? "live" : "lives"}</span>
         </div>
         {lista.erro && <div className={s.vazio}>Não consegui ler o acervo: {lista.erro.message}</div>}
+        {!lista.dados && !lista.erro && <Carregando texto="Carregando o acervo…" />}
         {lista.dados && linhas.length === 0 && <div className={s.vazio}>Nenhuma live com esse filtro.</div>}
         {linhas.length > 0 && (
           <div className={s.rolar}>

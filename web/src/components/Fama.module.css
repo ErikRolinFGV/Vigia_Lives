@@ -10,7 +10,7 @@
 .disco img { width: 40px; height: auto; display: block; }
 
 .painel {
-  position: fixed; top: 48px; right: 0; bottom: 0; z-index: 45; width: min(400px, 100vw);
+  position: fixed; top: 48px; right: 0; bottom: 0; z-index: 45; width: min(var(--largura, 420px), 100vw);
   background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, .12);
   display: flex; flex-direction: column; animation: entrar .2s ease-out both;
 }
@@ -24,7 +24,7 @@
 .cabBotao:hover { border-color: var(--lineH); }
 .cabBotao[data-on="true"] { background: var(--marcaT); border-color: var(--marcaT); color: var(--marcaInk); font-weight: 600; }
 .fechar { margin-left: auto; background: none; border: 0; font-size: 22px; line-height: 1; color: var(--ink3); cursor: pointer; padding: 2px 6px; border-radius: 4px; }
-.cabAcoes + .fechar { margin-left: 0; }
+
 .fechar:hover { background: var(--s3); color: var(--ink); }
 
 .ctx { padding: 12px 14px; border-bottom: 1px solid var(--div); display: flex; flex-direction: column; gap: 10px; position: relative; }
@@ -102,3 +102,12 @@
 
 .restam { margin: 0 14px 6px; font-size: 12.5px; color: var(--ambInk); }
 .restam[data-zero="true"] { color: var(--redInk); }
+
+/* borda que se arrasta para mudar a largura, e o botão de ampliar */
+.alca { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+.alca:hover { background: linear-gradient(to right, transparent 3px, var(--marca) 3px, var(--marca) 5px, transparent 5px); }
+.ampliar { margin-left: auto; background: none; border: 0; font-size: 16px; line-height: 1; color: var(--ink3); cursor: pointer; padding: 4px 6px; border-radius: 4px; }
+.ampliar:hover { background: var(--s3); color: var(--ink); }
+.cabAcoes ~ .ampliar { margin-left: 0; }
+.ampliar ~ .fechar { margin-left: 0; }
+@media (max-width: 560px) { .alca, .ampliar { display: none; } }

@@ -13,6 +13,7 @@ import { apelido, dataCurta, dataHora, hora, n, origemTrecho, pct } from "../lib
 import { useSessao } from "../state/sessao";
 import { rotaLive } from "./Canais";
 import s from "./canais.module.css";
+import { Carregando } from "../components/Carregando";
 
 // Quantas transmissões entram no gráfico de picos: o canal pode ter dezenas
 // de agendadas, e barra de "—" não diz nada.
@@ -66,7 +67,7 @@ export function CanalPagina() {
   useCrumbs(c ? [{ label: c.nome }] : []);
 
   if (erro) return <div className={s.pagina}><div className={s.conteudo}><div className={s.erroCaixa}>{erro.message}</div></div></div>;
-  if (!c) return <div className={s.pagina}><div className={`${s.conteudo} ${s.carregando}`}>carregando o canal…</div></div>;
+  if (!c) return <div className={s.pagina}><div className={s.conteudo}><Carregando texto="Carregando o canal…" /></div></div>;
 
   const vazio = c.lives.length === 0;
   // as ultimas coletas do canal, para abrir lado a lado

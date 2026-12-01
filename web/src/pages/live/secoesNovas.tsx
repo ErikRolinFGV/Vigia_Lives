@@ -10,6 +10,7 @@ import { BarraH, Grade, Kpis, NotaPainel, Painel, Secao, SemDado } from "../../c
 import { passoTicks } from "../../lib/chart";
 import { brl, compacto, dataCurta, dataHora, duracao, hhmm, hora, minutos, n, nomeLive, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
+import { Carregando } from "../../components/Carregando";
 
 function useSecao<T>(live: LiveDetalhe, nome: string) {
   return useApi<T>(`/lives/${live.id}/secoes/${nome}`);
@@ -17,8 +18,8 @@ function useSecao<T>(live: LiveDetalhe, nome: string) {
 
 const yt = (live: LiveDetalhe, t: number) => `https://youtube.com/watch?v=${live.id}&t=${t}s`;
 
-function Carregando({ titulo }: { titulo: string }) {
-  return <div style={{ fontSize: 13.5, color: "var(--ink3)", padding: "10px 2px" }}>carregando {titulo.toLowerCase()}…</div>;
+function CarregandoSecao({ titulo }: { titulo: string }) {
+  return <Carregando compacto texto={`Carregando ${titulo.toLowerCase()}…`} />;
 }
 
 function Bloco<T>({ titulo, primeira, req, children }: {
@@ -28,7 +29,7 @@ function Bloco<T>({ titulo, primeira, req, children }: {
     <>
       <Secao titulo={titulo} primeira={primeira} />
       {req.erro ? <SemDado titulo="Não consegui calcular esta seção" texto={req.erro.message} />
-        : req.dados ? children(req.dados) : <Carregando titulo={titulo} />}
+        : req.dados ? children(req.dados) : <CarregandoSecao titulo={titulo} />}
     </>
   );
 }

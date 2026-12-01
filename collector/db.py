@@ -223,7 +223,16 @@ def migrar(con):
         modelo TEXT, chamadas INTEGER, entrada INTEGER, saida INTEGER,
         cache_lido INTEGER, cache_escrito INTEGER, custo_usd REAL, erro TEXT);
     CREATE INDEX IF NOT EXISTS fama_uso_em ON fama_uso (em);
+    CREATE TABLE IF NOT EXISTS fama_relatorio (
+        id INTEGER PRIMARY KEY, usuario TEXT NOT NULL, video_id TEXT NOT NULL, versao INTEGER NOT NULL,
+        criado_em TEXT NOT NULL, modelo TEXT, conteudo TEXT NOT NULL, comparacao TEXT);
+    CREATE INDEX IF NOT EXISTS fama_relatorio_live ON fama_relatorio (usuario, video_id);
     """)
+    # creditos: pergunta 1, relatorio 5, comparacao 2 (api/fama.py CREDITOS)
+    _add_coluna(con, "fama_uso", "creditos", "INTEGER")
+    _add_coluna(con, "fama_uso", "tipo", "TEXT")
+    # link publico que mostra um relatorio da Fama (nulo = so os numeros)
+    _add_coluna(con, "publicacao", "relatorio_id", "INTEGER")
     # quem publicou o relatorio aparece no rodape do link publico
     _add_coluna(con, "publicacao", "autor_nome", "TEXT")
     _add_coluna(con, "publicacao", "instituicao", "TEXT")

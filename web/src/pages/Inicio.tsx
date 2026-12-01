@@ -11,6 +11,7 @@ import { LinkModal, VigiarModal } from "../components/ModaisCanal";
 import { dataCurta, dataHora, falta, ha, n, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
+import { Carregando } from "../components/Carregando";
 
 function saudacao(tz: string) {
   const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: tz }).format(new Date()));
@@ -90,7 +91,7 @@ export function Inicio() {
       <div className={s.duas}>
         <section className={`${s.cartao} ${s.larga}`}>
           <div className={s.cab}><h2>Próximas 48 h</h2><span className={s.sub} style={{ marginLeft: "auto" }}>{marcadas} de {janela.length} marcadas</span></div>
-          {agenda.dados && janela.length === 0 ? <div className={s.vazio}>Nenhuma live marcada nas próximas 48 h.</div> : (
+          {!agenda.dados && !agenda.erro ? <Carregando texto="Carregando a agenda…" /> : agenda.dados && janela.length === 0 ? <div className={s.vazio}>Nenhuma live marcada nas próximas 48 h.</div> : (
             <div className={s.rolar}>
               <table className={s.tabela}>
                 <thead><tr><th>Quando</th><th>Live</th><th>Ouvir</th></tr></thead>
@@ -129,7 +130,7 @@ export function Inicio() {
 
       <section className={s.cartao}>
         <div className={s.cab}><h2>Recentes</h2><Link to="/yt/acervo" style={{ marginLeft: "auto", fontSize: 13 }}>Ver acervo</Link></div>
-        {agenda.dados && recentes.length === 0 ? <div className={s.vazio}>Nenhuma live ouvida ainda.</div> : (
+        {!agenda.dados && !agenda.erro ? <Carregando texto="Carregando as lives recentes…" /> : agenda.dados && recentes.length === 0 ? <div className={s.vazio}>Nenhuma live ouvida ainda.</div> : (
           <div className={s.rolar}>
             <table className={s.tabela}>
               <thead><tr><th>Live</th><th>Canal</th><th>Data</th><th className={s.n}>Pico</th><th>Situação</th></tr></thead>

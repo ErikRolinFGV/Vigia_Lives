@@ -8,7 +8,7 @@ export type Plano = {
   papel?: "admin" | "usuario" | "visitante";
   expira_em?: string | null;
   // perguntas à Fama no mês; limite null = sem limite (admin)
-  fama?: { incluida: boolean; usadas: number; limite: number | null; renova_em: string; gasto_mes_usd?: number };
+  fama?: { incluida: boolean; usadas: number; limite: number | null; renova_em: string; gasto_mes_usd?: number; custos?: Record<"pergunta" | "relatorio" | "comparacao", number> };
 };
 
 // perdida: devia ser coletada e não foi (falha). nao_escolhida: ninguém escolheu coletar (decisão).
@@ -263,6 +263,7 @@ export type RelatorioPublico = {
   publicado: { em: string; autor_nome: string | null; instituicao: string | null; orcid: string | null };
   url_video: string;
   outro_link_sem_coleta: boolean;  // o mesmo conteúdo passou em outro link, sem coleta
+  relatorio: Relatorio | null;     // publicado de dentro de um relatório da Fama
 };
 
 // ---- ficha de métricas e comparação entre lives (api/ficha.py)
@@ -315,3 +316,32 @@ export type FamaResposta = {
   conversa: number; resposta: string; fontes: FamaFonte[];
   uso: { chamadas: number; entrada: number; saida: number; cache_lido: number; custo_usd: number; modelo: string };
 };
+
+// ---- Relatórios da Fama (api/relatorios.py)
+
+export type RelatorioMomento = { t: number; hora: string; tempo: string; tipo: "queda_audiencia" | "pico_chat" | "recorde"; texto: string; link: string };
+export type RelatorioComparacao = {
+  modo: "parecidas" | "canal" | "escolhidas"; grupo: string; n: number;
+  linhas: ({ id: string; nome: string; canal: string; data: string; eu: boolean } & Record<string, number | string | boolean | null>)[];
+  medianas: Record<string, number | null>; posicoes: Record<string, [number, number]>;
+  metricas: { chave: string; rotulo: string }[]; texto: string; ids_comparar: string[]; criado_em: string;
+};
+export type Relatorio = {
+  id: number; video_id: string; versao: number; criado_em: string; modelo: string | null;
+  cab: { video_id: string; nome: string; titulo: string | null; canal: string; canal_id: string; categoria: string | null; data: string | null;
+         inicio: string | null; fim: string | null; duracao_s: number | null; trecho: boolean; parcial: boolean; url: string };
+  kpis: { pico: number | null; media: number | null; mensagens: number | null; pessoas: number | null; participacao: number | null;
+          mpm: number | null; acompanhada: number | null; uma_vez_pct: number | null; sem_leitura_min: number | null };
+  serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
+  quedas_t: number[]; picos_t: number[];
+  chat: { disponivel: boolean; tom: { positivo: number; neutro: number; negativo: number } | null; perguntas_pct: number | null;
+          palavras: string[]; mediana_mpm: number | null; recorde: { valor: number; hora: string } | null };
+  publico: { faixas: { faixa: string; n: number }[]; uma_vez: { n: number; pct: number } | null; top10pct: { pessoas: number; pct_msgs: number } | null;
+             novos_membros: number | null; apoio_brl: number | null; superchats: number | null; voltaram_na_seguinte: { pessoas: number; pct: number } | null };
+  momentos: RelatorioMomento[];
+  ressalvas: string[];
+  textos: { resumo: string[]; audiencia: string; chat: string; publico: string };
+  comparacao: RelatorioComparacao | null;
+  versoes?: { id: number; versao: number; criado_em: string }[];
+};
+export type RelatorioItem = { id: number; video_id: string; nome: string; canal: string; data: string | null; criado_em: string; versoes: number };

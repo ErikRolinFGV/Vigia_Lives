@@ -121,8 +121,11 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
               <>
                 <Medidor rotulo={admin ? "Canais vigiados na Lively" : "Canais próprios"} usado={p.em_uso} limite={p.limite_slots} />
                 {f && (f.incluida ? (
-                  <Medidor rotulo="Perguntas à Fama este mês" usado={f.usadas} limite={f.limite}
-                    nota={f.limite != null ? `Renova em ${diaMes(f.renova_em, conta.tz)}.` : f.gasto_mes_usd != null ? `Gasto da Fama no mês: US$ ${f.gasto_mes_usd.toFixed(2).replace(".", ",")}` : undefined} />
+                  <Medidor rotulo="Créditos da Fama este mês" usado={f.usadas} limite={f.limite}
+                    nota={[
+                      f.custos && `Pergunta ${f.custos.pergunta} · relatório ${f.custos.relatorio} · comparação ${f.custos.comparacao}.`,
+                      f.limite != null ? `Renovam em ${diaMes(f.renova_em, conta.tz)}.` : f.gasto_mes_usd != null ? `Gasto no mês: US$ ${f.gasto_mes_usd.toFixed(2).replace(".", ",")}.` : "",
+                    ].filter(Boolean).join(" ")} />
                 ) : (
                   <div className={s.medidorLinha}><span>Fama</span><span className={s.mudo}>no plano Empresarial</span></div>
                 ))}

@@ -10,6 +10,9 @@ import { AjudaDrawer } from "./AjudaDrawer";
 import { Fama } from "./Fama";
 import { VigiaModal } from "./ModaisCanal";
 import s from "./layout.module.css";
+import { BarraCarregando } from "./Carregando";
+import { useApi } from "../api/client";
+import type { Plano } from "../api/types";
 
 export type Crumb = {
   label: string;
@@ -77,6 +80,7 @@ const ICONE: Record<string, ReactNode> = {
   acervo: <><rect x="2" y="3" width="14" height="4" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M3 7v7.5h12V7M7 10h4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   comparar: <path d="M4 15V8M9 15V3M14 15v-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />,
   aovivo: <><circle cx="9" cy="9" r="1.8" fill="currentColor" /><path d="M6 6a4.2 4.2 0 0 0 0 6M12 6a4.2 4.2 0 0 1 0 6M3.6 3.6a7.6 7.6 0 0 0 0 10.8M14.4 3.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
+  relatorios: <><path d="M5 2.5h6l3 3v10H5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M7.5 9.5h4M7.5 12.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   sistema: <><circle cx="9" cy="9" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
 };
 
@@ -99,6 +103,8 @@ export function AppLayout() {
   const { admin } = useSessao();
   const [vigia, setVigia] = useState(false);
   const saude = useSaude();
+  const plano = useApi<Plano>("/plano");
+  const temFama = !!plano.dados?.fama?.incluida;
   const v = saude?.vigia;
   const dePe = !!v?.de_pe;
   const nColetas = saude?.coletas?.length ?? 0;
@@ -116,7 +122,7 @@ export function AppLayout() {
   return (
     <ShellCtx.Provider value={{ setCrumbs, abrirAjuda: () => setAjuda(true) }}>
       <div className={s.app}>
-        <header className={s.topo}>
+        <header className={s.topo} data-imprimir="nao">
           <Link to="/yt/inicio" className={s.marca} aria-label="Lively, início">
             <img src="/logo-azul.svg" alt="" width={51} height={28} />
             <span className={s.wordmark}>live<span style={{ color: "#F0B54A" }}>ly</span></span>
@@ -132,13 +138,15 @@ export function AppLayout() {
             <ContaBotao onClick={() => setConta(true)} />
           </div>
         </header>
+        <BarraCarregando />
 
-        <div className={s.corpo}>
-          <nav className={s.menu} aria-label="Principal">
+        <div className={s.corpo} data-imprimir-corpo>
+          <nav className={s.menu} aria-label="Principal" data-imprimir="nao">
             <Item to="/yt/inicio" icone="inicio" rotulo="Início" ativo={em("/yt/inicio")} />
             <Item to="/yt/aovivo" icone="aovivo" rotulo="Ao vivo" ativo={em("/yt/aovivo")} conta={nColetas} />
             <Item to="/yt/canais" icone="canais" rotulo="Canais" ativo={em("/yt/canais") || em("/yt/lives")} />
             <Item to="/yt/acervo" icone="acervo" rotulo="Acervo" ativo={em("/yt/acervo")} />
+            {temFama && <Item to="/yt/relatorios" icone="relatorios" rotulo="Relatórios" ativo={em("/yt/relatorios")} />}
             <Item to="/yt/comparar" icone="comparar" rotulo="Comparar" ativo={em("/yt/comparar")} />
             {admin && <><div className={s.sep} /><Item to="/yt/registro" icone="sistema" rotulo="Sistema" ativo={em("/yt/registro")} /></>}
             {/* o estado do serviço: o admin liga e pausa; os outros só veem */}

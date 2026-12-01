@@ -12,6 +12,7 @@ import { hhmm, n, nomeLive, dataCurta } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
 import { useCrumbsLive, useLive } from "./LivePagina";
 import st from "./live.module.css";
+import { Carregando } from "../../components/Carregando";
 
 const COTA_DIA = 10000;
 const PASSO_REPLAY_MS = 2400;
@@ -210,7 +211,8 @@ export function Replay() {
   const { live, serie } = useLive(id);
   useCrumbsLive(live.dados, true);
   if (!live.dados || !serie.dados) {
-    return <div className={st.pagina}><div className={`${st.conteudo} ${st.carregando}`}>{live.erro?.message || serie.erro?.message || "carregando o replay…"}</div></div>;
+    const erro = live.erro?.message || serie.erro?.message;
+    return <div className={st.pagina}><div className={erro ? `${st.conteudo} ${st.carregando}` : st.conteudo}>{erro || <Carregando texto="Carregando o replay…" />}</div></div>;
   }
   return <AoVivo live={live.dados} serie={serie.dados} replay />;
 }

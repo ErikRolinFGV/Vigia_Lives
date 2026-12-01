@@ -10,6 +10,7 @@ import { LinkModal } from "../components/ModaisCanal";
 import { ha, n, nomeLive } from "../lib/format";
 import { useSaude } from "../state/saude";
 import s from "./v2.module.css";
+import { Carregando } from "../components/Carregando";
 
 const RELER_MS = 30_000;
 
@@ -43,6 +44,8 @@ export function NoAr() {
           <button type="button" className="botao-claro" onClick={() => setPorLink(true)}>Ouvir live pelo link</button>
         </div>
       </div>
+
+      {!agenda.dados && !agenda.erro && <section className={s.cartao}><Carregando texto="Procurando lives no ar…" /></section>}
 
       {vazio && (
         <section className={s.cartao}>

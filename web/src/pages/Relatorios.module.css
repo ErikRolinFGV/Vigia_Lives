@@ -1,0 +1,20 @@
+.topoAcoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.topoAcoes button, .topoAcoes select { font-size: 13px; padding: 6px 12px; height: auto; }
+.aviso { background: var(--marcaT); color: var(--marcaInk); border-radius: 6px; padding: 8px 12px; font-size: 13.5px; overflow-wrap: anywhere; }
+
+.compararLinha { display: flex; justify-content: center; padding: 4px 0; }
+.comparar { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.compTitulo { margin: 0; font-size: 15px; font-weight: 600; }
+.opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.opcao { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+.opcao[data-on="true"] { border-color: var(--marca); background: var(--marcaT); color: var(--marcaInk); }
+.opcao input { accent-color: var(--marca); margin: 0; }
+.escolher { display: flex; flex-direction: column; gap: 8px; }
+.escolherLista { max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.escolherItem { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--div); cursor: pointer; font-size: 13.5px; }
+.escolherItem:last-child { border-bottom: 0; }
+.escolherItem[data-sel="true"] { background: var(--marcaT); }
+.escolherItem input { grid-row: span 2; margin: 2px 0 0; accent-color: var(--marca); }
+.escolherItem small { color: var(--ink3); font-size: 12px; }
+.erro { color: var(--redInk); font-size: 13.5px; }
+.acoes { display: flex; gap: 8px; flex-wrap: wrap; }

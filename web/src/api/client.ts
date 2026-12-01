@@ -9,7 +9,29 @@ export class ErroApi extends Error {
 // sessão expirada ou revogada no meio do uso: a SessaoProvider volta ao login
 export const SEM_SESSAO = "vigia:sem-sessao";
 
+// quantas chamadas estão em andamento: a barra de progresso do topo lê isto
+let pendentes = 0;
+const ouvintes = new Set<(n: number) => void>();
+function mudarPendentes(d: number) {
+  pendentes += d;
+  ouvintes.forEach(f => f(pendentes));
+}
+/** Avisa quando muda o número de chamadas em andamento. Devolve quem desliga o aviso. */
+export function ouvirPendentes(f: (n: number) => void) {
+  ouvintes.add(f);
+  return () => { ouvintes.delete(f); };
+}
+
 export async function api<T>(caminho: string, init?: RequestInit): Promise<T> {
+  mudarPendentes(1);
+  try {
+    return await chamar<T>(caminho, init);
+  } finally {
+    mudarPendentes(-1);
+  }
+}
+
+async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   const r = await fetch("/api" + caminho, {
     ...init,
     headers: init?.body && !(init.body instanceof FormData)

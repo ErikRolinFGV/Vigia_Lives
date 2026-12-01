@@ -7,6 +7,7 @@ import type { FichaLive, MetricaDef, Posicao, Recorte } from "../../api/types";
 import { NotaPainel, Painel, SemDado } from "../../components/blocos";
 import { foraDoRanking, valorMetrica } from "../../lib/ficha";
 import { n } from "../../lib/format";
+import { Carregando } from "../../components/Carregando";
 
 const COLUNAS = "minmax(150px,1.4fr) minmax(90px,.8fr) minmax(110px,.9fr) minmax(110px,.9fr) minmax(130px,1.1fr)";
 
@@ -46,7 +47,7 @@ export function SecaoPosicao({ id }: { id: string }) {
   const req = useApi<FichaLive>(`/lives/${id}/ficha`);
   const [recorte, setRecorte] = useState<Recorte>("canal");
   if (req.erro) return <SemDado titulo="Sem ficha" texto={req.erro.message} />;
-  if (!req.dados) return <div style={{ color: "var(--ink3)", fontSize: 14, padding: "24px 0" }}>calculando a ficha…</div>;
+  if (!req.dados) return <Carregando compacto texto="Calculando a ficha…" />;
   const { ficha: f, posicoes, metricas, grupos } = req.dados;
   const pos = posicoes[recorte];
   const porGrupo = Object.keys(grupos).map(g => ({ g, ms: metricas.filter(m => m.grupo === g) })).filter(x => x.ms.length);

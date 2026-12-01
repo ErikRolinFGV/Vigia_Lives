@@ -1,0 +1,61 @@
+"""Relatorios da Fama: gerar, listar, ler, comparar e publicar (api/relatorios.py)."""
+import sqlite3
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from .. import relatorios as R
+from ..deps import conexao, escopo
+from ..escopo import Escopo
+from ..fama import FamaErro
+from .relatorio import Publicar, _pub_dict, _publicacao, publicar as publicar_live
+
+router = APIRouter(tags=["relatorios"])
+
+
+def _ou_http(f, *a):
+    try:
+        return f(*a)
+    except FamaErro as x:
+        raise HTTPException(x.status, x.msg)
+
+
+class Comparar(BaseModel):
+    modo: str = Field(pattern="^(parecidas|canal|escolhidas)$")
+    ids: list[str] = Field(default_factory=list, max_length=R.MAX_ESCOLHIDAS)
+
+
+@router.get("/relatorios")
+def listar(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    return {"relatorios": R.listar(con, e.usuario)}
+
+
+@router.get("/relatorios/{rid}")
+def ler(rid: int, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    return _ou_http(R.ler, con, e.usuario, rid)
+
+
+@router.get("/lives/{video_id}/relatorios")
+def da_live(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """As versoes do relatorio desta live (para o botao da pagina da live)."""
+    return {"versoes": R.versoes(con, e.usuario, video_id)}
+
+
+@router.post("/lives/{video_id}/relatorios", status_code=201)
+def gerar(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    return _ou_http(R.gerar, con, e, video_id)
+
+
+@router.post("/relatorios/{rid}/comparacao")
+def comparar(rid: int, corpo: Comparar, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    return _ou_http(R.comparar, con, e, rid, corpo.modo, corpo.ids)
+
+
+@router.post("/relatorios/{rid}/publicar")
+def publicar(rid: int, corpo: Publicar, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """O link publico da live passa a mostrar este relatorio (cria o link se ainda nao existe)."""
+    rel = _ou_http(R.ler, con, e.usuario, rid)
+    publicar_live(rel["video_id"], corpo, con)
+    con.execute("UPDATE publicacao SET relatorio_id = ? WHERE video_id = ? AND revogado_em IS NULL", (rid, rel["video_id"]))
+    con.commit()
+    return _pub_dict(_publicacao(con, rel["video_id"]))

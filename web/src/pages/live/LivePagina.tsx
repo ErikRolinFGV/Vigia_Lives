@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { BotaoYouTube, ContextoLinks } from "../../components/Ligacoes";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useApi } from "../../api/client";
-import type { LiveDetalhe, Serie, SubAba } from "../../api/types";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { api, useApi } from "../../api/client";
+import type { LiveDetalhe, Plano, Serie, SubAba } from "../../api/types";
 import { useCrumbs } from "../../components/AppLayout";
 import { TAG } from "../../lib/estados";
-import { apelido, dataLonga, duracao, nomeLive } from "../../lib/format";
+import { apelido, dataHora, dataLonga, duracao, nomeLive } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
 import { derivar } from "./derivados";
 import { SecaoAudiencia, SecaoChat, SecaoQualidade } from "./secoesSerie";
@@ -16,6 +16,7 @@ import { VisaoGeral } from "./VisaoGeral";
 import { ExportarModal, PublicarModal } from "./Entregas";
 import { AvisoDescartada, BotaoDescartar } from "./Descarte";
 import st from "./live.module.css";
+import { Carregando } from "../../components/Carregando";
 
 const NOMES_SUB: Record<SubAba, string> = {
   resumo: "Visão geral", audiencia: "Audiência", chat: "Chat",
@@ -45,7 +46,7 @@ export function LivePagina() {
   useCrumbsLive(l);
 
   if (live.erro) return <div className={st.pagina}><div className={st.conteudo}><div className={st.erro}>{live.erro.message}</div></div></div>;
-  if (!l) return <div className={st.pagina}><div className={`${st.conteudo} ${st.carregando}`}>carregando a transmissão…</div></div>;
+  if (!l) return <div className={st.pagina}><div className={st.conteudo}><Carregando texto="Carregando a live…" /></div></div>;
 
   if (l.estado === "agendada" || l.estado === "fora_do_link") return <Agendada live={l} reler={live.recarregar} />;
   if (l.estado === "perdida" || l.estado === "privada") return <Perdida live={l} reler={live.recarregar} />;
@@ -61,7 +62,7 @@ function Compartilhar({ abrir }: { abrir: (e: Entrega) => void }) {
   const escolher = (e: Entrega) => { setAberto(false); abrir(e); };
   return (
     <div className={st.menuWrap} onKeyDown={e => { if (e.key === "Escape") setAberto(false); }}>
-      <button type="button" className={st.botaoPri} aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>Compartilhar ▾</button>
+      <button type="button" className={st.botao} aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>Compartilhar ▾</button>
       {aberto && (
         <>
           <div className={st.menuFundo} onClick={() => setAberto(false)} />
@@ -72,6 +73,52 @@ function Compartilhar({ abrir }: { abrir: (e: Entrega) => void }) {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * O relatorio da Fama desta live (plano Empresarial): "Gerar relatorio" ou,
+ * se ja existe, "Relatorio ▾" com ver e gerar um novo.
+ */
+function BotaoRelatorio({ live }: { live: LiveDetalhe }) {
+  const nav = useNavigate();
+  const { conta } = useSessao();
+  const plano = useApi<Plano>("/plano");
+  const temFama = !!plano.dados?.fama?.incluida;
+  const rels = useApi<{ versoes: { id: number; versao: number; criado_em: string }[] }>(temFama ? `/lives/${encodeURIComponent(live.id)}/relatorios` : null);
+  const [aberto, setAberto] = useState(false);
+  const [gerando, setGerando] = useState(false);
+  const [erro, setErro] = useState("");
+  if (!temFama || !rels.dados) return null;
+  const ultima = rels.dados.versoes[0];
+  const gerar = async () => {
+    setAberto(false); setGerando(true); setErro("");
+    try {
+      const r = await api<{ id: number }>(`/lives/${encodeURIComponent(live.id)}/relatorios`, { method: "POST" });
+      nav(`/yt/relatorios/${r.id}`);
+    } catch (e) { setErro((e as Error).message); setGerando(false); }
+  };
+  if (gerando) return <span className={st.gerando}><Carregando compacto texto="A Fama está escrevendo o relatório…" /></span>;
+  return (
+    <>
+      {erro && <span className={st.erroBotao}>{erro}</span>}
+      {!ultima ? <button type="button" className={st.botaoPri} onClick={gerar}>Gerar relatório</button> : (
+        <div className={st.menuWrap} onKeyDown={e => { if (e.key === "Escape") setAberto(false); }}>
+          <button type="button" className={st.botaoPri} aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>Relatório ▾</button>
+          {aberto && (
+            <>
+              <div className={st.menuFundo} onClick={() => setAberto(false)} />
+              <div className={st.menu} role="menu">
+                <button type="button" role="menuitem" onClick={() => nav(`/yt/relatorios/${ultima.id}`)}>
+                  Ver relatório<small className={st.menuNota}>gerado em {dataHora(ultima.criado_em, conta.tz)}</small>
+                </button>
+                <button type="button" role="menuitem" onClick={gerar}>Gerar um novo<small className={st.menuNota}>5 créditos</small></button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -113,6 +160,7 @@ function LiveColetada({ live, serie, carregandoSerie, reler }: { live: LiveDetal
               {live.subabas.includes("comparar") && <Link to={`/yt/comparar?ids=${encodeURIComponent(live.id)}`} className={st.botao}>Comparar</Link>}
               <BotaoDescartar live={live} mudou={reler} />
               <Compartilhar abrir={setEntrega} />
+              <BotaoRelatorio live={live} />
             </div>
           </div>
           <h1 className={st.titulo}>
@@ -133,7 +181,7 @@ function LiveColetada({ live, serie, carregandoSerie, reler }: { live: LiveDetal
         )}
 
         <div key={sub} style={{ display: "flex", flexDirection: "column", gap: 16, animation: "fadeIn .25s ease-out both" }}>
-          {carregandoSerie && live.tem_serie && !s ? <div className={st.carregando}>carregando a série…</div> : (
+          {carregandoSerie && live.tem_serie && !s ? <Carregando texto="Carregando os números da live…" /> : (
             <>
               {sub === "resumo" && <VisaoGeral live={live} s={s} ir={k => ir(k, true)} />}
               {sub === "audiencia" && s && <><SecaoAudiencia live={live} s={s} /><SecaoDepois live={live} /></>}

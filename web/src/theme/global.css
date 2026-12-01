@@ -65,3 +65,11 @@ a:hover > .kpi-link { border-color: var(--lineH) !important; transform: translat
   border-radius: 4px; padding: 9px 16px; cursor: pointer; transition: border-color .15s ease, background .15s ease;
 }
 .botao-claro:hover { border-color: var(--lineH); background: var(--surface); }
+
+/* Baixar PDF (imprimir): só o conteúdo da página, sem topo, menu, Fama nem botões */
+@media print {
+  [data-imprimir="nao"] { display: none !important; }
+  [data-imprimir-corpo] { display: block !important; }
+  body { background: #fff; }
+  main { padding: 0 !important; overflow: visible !important; }
+}

@@ -9,6 +9,7 @@ import { dataHora, falta, ha, nomeLive } from "../lib/format";
 import { useSaude } from "../state/saude";
 import { useSessao } from "../state/sessao";
 import s from "./canais.module.css";
+import { Carregando } from "../components/Carregando";
 
 type Status = { label: string; bg: string; border: string; ink: string; dot: string; pulso: string; texto: string; sub: string };
 
@@ -148,6 +149,7 @@ export function Canais() {
 
         {lista.erro && <div className={s.erroCaixa}>Não consegui falar com a API: {lista.erro.message}. Ela está rodando? (<span className="mono">lives-api</span>)</div>}
 
+        {!lista.dados && !lista.erro && <Carregando texto="Carregando os canais…" />}
         <div className={s.grid}>
           {lista.dados?.canais.map(c => (
             <CardCanal key={c.id} c={c} abrir={() => nav(`/yt/canais/${c.id}`)} parar={() => setParar(c)} recarregar={lista.recarregar} />

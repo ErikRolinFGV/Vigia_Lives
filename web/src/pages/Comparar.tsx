@@ -13,6 +13,7 @@ import { CORES_COMPARAR, foraDoRanking, valorMetrica } from "../lib/ficha";
 import { compacto, dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./canais.module.css";
+import { Carregando } from "../components/Carregando";
 
 const MAX = 4;
 const CHAVES_RESUMO = ["pico", "media", "mpm", "participacao", "momentos", "views_24h"];
@@ -407,9 +408,11 @@ export function Comparar() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: 40 }}>
           {lista.erro && <div className={s.erroCaixa}>{lista.erro.message}</div>}
+          {!lista.dados && !lista.erro && <Carregando texto="Carregando as lives…" />}
           {lista.dados && <Escolher fichas={lista.dados.fichas} ids={ids} mudar={mudar} />}
           {ids.length < 2 && <div className={s.vazioLista}>Marque pelo menos duas lives para comparar.</div>}
           {comp.erro && ids.length >= 2 && <div className={s.erroCaixa}>{comp.erro.message}</div>}
+          {ids.length >= 2 && !c && !comp.erro && <Carregando texto="Comparando…" />}
           {c && (
             <>
               <Legenda fichas={c.fichas} />

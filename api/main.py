@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from collector import config, db, registro
 
 from . import acessos, escopo
-from .routers import acesso, canais, comparar, fama, lives, operacao, relatorio
+from .routers import acesso, canais, comparar, fama, lives, operacao, relatorio, relatorios
 
 app = FastAPI(title="Lively", docs_url="/api/docs", openapi_url="/api/openapi.json")
 log = registro.Registro("api")
@@ -69,6 +69,7 @@ app.include_router(lives.router, prefix="/api")
 app.include_router(relatorio.router, prefix="/api")
 app.include_router(comparar.router, prefix="/api")
 app.include_router(fama.router, prefix="/api")
+app.include_router(relatorios.router, prefix="/api")
 
 DIST = Path(config.RAIZ) / "web" / "dist"
 if DIST.exists():
@@ -85,13 +86,32 @@ if DIST.exists():
         return FileResponse(DIST / "index.html")
 
 
+def _aquecer():
+    """
+    Calcula as fichas de todas as lives assim que a API sobe, em segundo
+    plano. Sem isso, a primeira abertura do Acervo (ou do Comparar) depois
+    de reiniciar esperava o calculo inteiro: 4,6 s com 42 lives em 01/12.
+    """
+    from . import ficha
+    try:
+        con = db.conectar(multithread=True)
+        try:
+            ficha.todas(con)
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001 - aquecer e so otimizacao: a rota calcula se faltar
+        log.erro("nao consegui aquecer as fichas ao subir")
+
+
 def main():
+    import threading
     import uvicorn
     p = argparse.ArgumentParser(description="API da Lively")
     p.add_argument("--host", default=os.environ.get("VIGIA_HOST", "127.0.0.1"))
     p.add_argument("--porta", type=int, default=int(os.environ.get("VIGIA_PORTA", "8000")))
     p.add_argument("--reload", action="store_true", help="recarrega ao editar o codigo")
     a = p.parse_args()
+    threading.Thread(target=_aquecer, name="aquecer-fichas", daemon=True).start()
     uvicorn.run("api.main:app", host=a.host, port=a.porta, reload=a.reload)
 
 

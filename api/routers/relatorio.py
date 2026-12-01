@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from collector import db, yt
 
-from .. import dossie, secoes
+from .. import dossie, relatorios, secoes
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from ..transmissoes import SEM_COLETA, acompanhada_pct, janela_coletada_s, medir, serie
@@ -199,4 +199,6 @@ def publico(canal_slug: str, slug: str, con: sqlite3.Connection = Depends(conexa
         # o mesmo conteudo passou ao mesmo tempo em outro link sem coleta:
         # o publico de la nao esta nestes numeros (so o fato, sem o link)
         "outro_link_sem_coleta": any(m["estado"] in SEM_COLETA for m in det["mesmo_jogo"]),
+        # publicado de dentro de um relatorio da Fama: o link mostra o relatorio
+        "relatorio": relatorios.ler_publico(con, p["relatorio_id"]) if p["relatorio_id"] else None,
     }

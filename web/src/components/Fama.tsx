@@ -1,7 +1,7 @@
 // Fama: o botão e o painel da assistente de IA (plano Empresarial).
 // A Fama só responde com números agregados e indica os momentos; quem não é
 // do plano Empresarial vê o aviso do plano no lugar da conversa.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { api, useApi } from "../api/client";
 import type { FamaConversa, FamaConversaResumo, FamaEstado, FamaFonte, FamaResposta, Ficha, ListaFichas } from "../api/types";
@@ -9,7 +9,6 @@ import { dataCurta, dataHora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./Fama.module.css";
 
-type Modo = "lives" | "ajuda";
 type Vista = "conversa" | "historico";
 
 // a ultima conversa, para voltar a ela ao reabrir (ou recarregar) dentro de 12 h
@@ -23,10 +22,17 @@ function gravarUltima(id: number | null) {
 }
 type Msg = { papel: "pessoa" | "fama"; texto: string; fontes?: FamaFonte[]; erro?: boolean };
 
-const SUGESTOES: Record<Modo, string[]> = {
-  lives: ["Como foi a audiência?", "Quando o chat mais participou?", "Estamos melhor que na live parecida anterior?"],
-  ajuda: ["O que é participação?", "Como ouço uma live pelo link?", "O que muda em cada plano?"],
-};
+// exemplos que passam no campo de digitar (Tab usa o que estiver aparecendo)
+const EXEMPLOS_LIVE = ["Como foi a audiência desta live?", "Quando o chat mais participou?", "Quais momentos vale a pena assistir?", "Estamos melhor que na live parecida anterior?"];
+const EXEMPLOS_APP = ["Qual foi a minha live com mais audiência?", "O que é participação?", "Como ouço uma live pelo link?", "Quais lives eu tenho deste canal?"];
+
+// largura do painel: arrastando a borda ou com o botão de ampliar
+const CHAVE_LARGURA = "lively.fama.largura";
+const LARGURA_PADRAO = 420;
+const LARGURA_MIN = 360;
+function lerLargura() {
+  try { return Math.max(LARGURA_MIN, Number(localStorage.getItem(CHAVE_LARGURA)) || LARGURA_PADRAO); } catch { return LARGURA_PADRAO; }
+}
 
 // ---------------------------------------------------------------- texto
 
@@ -131,7 +137,7 @@ function Historico({ abrir, atual }: { abrir: (id: number) => void; atual: numbe
   );
 }
 
-function Painel({ fechar }: { fechar: () => void }) {
+function Painel({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
   const { pathname } = useLocation();
   const estado = useApi<FamaEstado>("/fama/estado");
   const liberada = !!estado.dados?.liberada;
@@ -139,7 +145,6 @@ function Painel({ fechar }: { fechar: () => void }) {
   const porId = useMemo(() => new Map((fichas.dados?.fichas ?? []).map(f => [f.id, f])), [fichas.dados]);
   const max = estado.dados?.max_lives ?? 4;
 
-  const [modo, setModo] = useState<Modo>("lives");
   const [ids, setIds] = useState<string[]>(() => {
     const m = /^\/yt\/lives\/([^/?#]+)/.exec(pathname);
     return m && !pathname.endsWith("/replay") ? [decodeURIComponent(m[1])] : [];
@@ -153,6 +158,10 @@ function Painel({ fechar }: { fechar: () => void }) {
   const [usadas, setUsadas] = useState<number | null>(null);
   const fim = useRef<HTMLDivElement>(null);
   const retomou = useRef(false);
+  const painel = useRef<HTMLElement>(null);
+  const [largura, setLargura] = useState(lerLargura);
+  const [ampla, setAmpla] = useState(false);
+  const [exemplo, setExemplo] = useState(0);
 
   const limite = estado.dados?.limite_mes ?? null;
   const usadasMes = usadas ?? estado.dados?.usadas_mes ?? 0;
@@ -164,7 +173,7 @@ function Painel({ fechar }: { fechar: () => void }) {
       setMsgs(c.mensagens.map(m => ({ papel: m.papel, texto: m.texto, fontes: m.fontes ?? undefined })));
       setConversa(c.id);
       const ultima = [...c.mensagens].reverse().find(m => m.papel === "pessoa");
-      if (ultima?.lives?.length) { setIds(ultima.lives); setModo("lives"); }
+      if (ultima?.lives?.length) setIds(ultima.lives);
       gravarUltima(c.id);
     } catch {
       gravarUltima(null);
@@ -182,10 +191,38 @@ function Painel({ fechar }: { fechar: () => void }) {
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs, pensando]);
   useEffect(() => {
+    if (!aberto) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !escolhendo) fechar(); };
+    // clique fora do painel fecha (a conversa fica: reabrir volta nela)
+    const fora = (e: MouseEvent) => { if (painel.current && !painel.current.contains(e.target as Node)) fechar(); };
     window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [fechar, escolhendo]);
+    document.addEventListener("mousedown", fora);
+    return () => { window.removeEventListener("keydown", esc); document.removeEventListener("mousedown", fora); };
+  }, [aberto, fechar, escolhendo]);
+
+  // o exemplo do campo de digitar muda a cada 4 s enquanto ele está vazio
+  useEffect(() => {
+    if (!aberto || texto) return;
+    const t = window.setInterval(() => setExemplo(i => i + 1), 4000);
+    return () => window.clearInterval(t);
+  }, [aberto, texto]);
+
+  const limitar = (x: number) => Math.min(window.innerWidth - 240, Math.max(LARGURA_MIN, x));
+  const arrastar = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    setAmpla(false);
+    const mover = (m: MouseEvent) => setLargura(limitar(window.innerWidth - m.clientX));
+    const soltar = (m: MouseEvent) => {
+      document.removeEventListener("mousemove", mover);
+      document.removeEventListener("mouseup", soltar);
+      try { localStorage.setItem(CHAVE_LARGURA, String(Math.round(limitar(window.innerWidth - m.clientX)))); } catch { /* sem storage */ }
+    };
+    document.addEventListener("mousemove", mover);
+    document.addEventListener("mouseup", soltar);
+  };
+  const larguraAtual = ampla ? Math.max(largura, Math.min(960, Math.round(window.innerWidth * 0.7))) : largura;
+  const exemplos = ids.length ? [...EXEMPLOS_LIVE, ...EXEMPLOS_APP] : EXEMPLOS_APP;
+  const sugestao = exemplos[exemplo % exemplos.length];
 
   const nome = (id: string) => { const f = porId.get(id); return f ? nomeLive(f.titulo, 1) : id; };
 
@@ -198,7 +235,7 @@ function Painel({ fechar }: { fechar: () => void }) {
     try {
       const r = await api<FamaResposta>("/fama/perguntar", {
         method: "POST",
-        body: JSON.stringify({ pergunta: p, lives: modo === "lives" ? ids : [], conversa }),
+        body: JSON.stringify({ pergunta: p, lives: ids, conversa }),
       });
       setConversa(r.conversa);
       gravarUltima(r.conversa);
@@ -214,7 +251,8 @@ function Painel({ fechar }: { fechar: () => void }) {
   const nova = () => { setMsgs([]); setConversa(null); gravarUltima(null); setVista("conversa"); };
 
   return (
-    <aside className={s.painel} role="dialog" aria-label="Fama">
+    <aside ref={painel} className={s.painel} role="dialog" aria-label="Fama" style={{ "--largura": `${larguraAtual}px` } as CSSProperties}>
+      <div className={s.alca} onMouseDown={arrastar} aria-hidden title="Arraste para mudar a largura" />
       <div className={s.cab}>
         <img src="/logo.svg" alt="" className={s.cabLogo} />
         <span className={s.cabNome}>Fama</span>
@@ -224,6 +262,7 @@ function Painel({ fechar }: { fechar: () => void }) {
             {(msgs.length > 0 || vista === "historico") && <button type="button" className={s.cabBotao} onClick={nova}>Nova conversa</button>}
           </span>
         )}
+        <button type="button" className={s.ampliar} onClick={() => setAmpla(a => !a)} aria-label={ampla ? "Reduzir o painel" : "Ampliar o painel"} title={ampla ? "Reduzir" : "Ampliar"}>{ampla ? "⤡" : "⤢"}</button>
         <button type="button" className={s.fechar} onClick={fechar} aria-label="Fechar">×</button>
       </div>
 
@@ -237,12 +276,7 @@ function Painel({ fechar }: { fechar: () => void }) {
       ) : (
         <>
           <div className={s.ctx}>
-            <div className={s.seg} role="tablist">
-              <button type="button" role="tab" aria-selected={modo === "lives"} data-on={modo === "lives"} onClick={() => setModo("lives")}>Minhas lives</button>
-              <button type="button" role="tab" aria-selected={modo === "ajuda"} data-on={modo === "ajuda"} onClick={() => setModo("ajuda")}>Como usar a Lively</button>
-            </div>
-            {modo === "lives" && (
-              <div className={s.chips}>
+            <div className={s.chips}>
                 {ids.map(id => (
                   <span key={id} className={s.chip}>
                     {nome(id)}
@@ -250,8 +284,7 @@ function Painel({ fechar }: { fechar: () => void }) {
                   </span>
                 ))}
                 {ids.length < max && <button type="button" className={s.chipMais} onClick={() => setEscolhendo(true)}>+ Live</button>}
-              </div>
-            )}
+            </div>
             {escolhendo && fichas.dados && (
               <Escolher fichas={fichas.dados.fichas} ids={ids} max={max} mudar={setIds} fechar={() => setEscolhendo(false)} />
             )}
@@ -274,25 +307,22 @@ function Painel({ fechar }: { fechar: () => void }) {
               </div>
             ))}
             {pensando && <div className={s.pensando}><i /><i /><i /> Consultando os números…</div>}
-            {!msgs.length && !pensando && (
-              <div className={s.sugestoes}>
-                {SUGESTOES[modo].map(q => (
-                  <button key={q} type="button" disabled={modo === "lives" && !ids.length} onClick={() => enviar(q)}>{q}</button>
-                ))}
-              </div>
-            )}
             <div ref={fim} />
           </div>
 
           {restantes != null && restantes <= 20 && (
             <div className={s.restam} data-zero={restantes === 0}>
-              {restantes === 0 ? `Você usou as ${limite} perguntas deste mês.` : `Restam ${restantes} ${restantes === 1 ? "pergunta" : "perguntas"} este mês.`}
+              {restantes === 0 ? `Você usou os ${limite} créditos deste mês.` : `Restam ${restantes} ${restantes === 1 ? "crédito" : "créditos"} este mês.`}
             </div>
           )}
           <form className={s.entrada} onSubmit={submeter}>
             <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={1} maxLength={2000}
-              placeholder={modo === "ajuda" ? "Pergunte sobre a Lively" : ids.length ? "Pergunte sobre estas lives" : "Pergunte sobre as suas lives"}
-              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(texto); } }}
+              placeholder={`Ex.: ${sugestao}`}
+              onKeyDown={e => {
+                if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(texto); }
+                // Tab no campo vazio usa o exemplo que está aparecendo
+                if (e.key === "Tab" && !texto) { e.preventDefault(); setTexto(sugestao); }
+              }}
               aria-label="Pergunta para a Fama" />
             <button type="submit" disabled={!texto.trim() || pensando || restantes === 0} aria-label="Enviar">↑</button>
           </form>
@@ -307,15 +337,16 @@ export function Fama() {
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const abrir = () => { setMontado(true); setAberto(true); };
+  const fecharPainel = useCallback(() => setAberto(false), []);
   return (
     <>
       {!aberto && (
-        <button type="button" className={s.botao} onClick={abrir}>
+        <button type="button" className={s.botao} onClick={abrir} data-imprimir="nao">
           <span className={s.disco}><img src="/logo-azul.svg" alt="" /></span>
           Perguntar à Fama
         </button>
       )}
-      {montado && <div hidden={!aberto}><Painel fechar={() => setAberto(false)} /></div>}
+      {montado && <div hidden={!aberto} data-imprimir="nao"><Painel aberto={aberto} fechar={fecharPainel} /></div>}
     </>
   );
 }
