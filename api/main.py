@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from collector import config, db, registro
 
 from . import acessos, escopo
-from .routers import acesso, canais, comparar, lives, operacao, relatorio
+from .routers import acesso, canais, comparar, fama, lives, operacao, relatorio
 
 app = FastAPI(title="Lively", docs_url="/api/docs", openapi_url="/api/openapi.json")
 log = registro.Registro("api")
@@ -68,6 +68,7 @@ app.include_router(canais.router, prefix="/api")
 app.include_router(lives.router, prefix="/api")
 app.include_router(relatorio.router, prefix="/api")
 app.include_router(comparar.router, prefix="/api")
+app.include_router(fama.router, prefix="/api")
 
 DIST = Path(config.RAIZ) / "web" / "dist"
 if DIST.exists():

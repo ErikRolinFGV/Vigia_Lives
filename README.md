@@ -111,6 +111,18 @@ conta (`python -m api.acessos email SEU_NOME voce@gmail.com`, ou
 a passo do Google Cloud está em `api/google.py`. O login com Google só
 identifica a pessoa: não dá acesso a dados do YouTube.
 
+A **Fama** é a assistente de IA da Lively, no plano Empresarial (e para o
+admin). O botão "Perguntar à Fama" fica em todas as telas: a pessoa escolhe
+até 4 lives e pergunta, ou tira dúvidas sobre o app. Ela roda dentro da API
+(`api/fama.py`), com o Claude Sonnet 5.5, e responde só com números
+agregados: nenhuma ferramenta dela devolve texto de mensagem nem quem
+escreveu. Quando a pergunta é "por quê", ela indica o momento, com link
+para o vídeo. Para ligar: `pip install -e ".[llm]"` e `ANTHROPIC_API_KEY`
+no `.env`. Sem isso a API sobe normalmente e a Fama aparece desligada.
+Cada pergunta grava o custo. `FAMA_LIMITE_MES` (padrão 300) limita as
+perguntas de cada conta por mês, e `FAMA_TETO_DIA_USD` (padrão 5) limita o
+gasto do dia, somando todas. As conversas somem em 30 dias.
+
 Para rodar num servidor Linux, sempre ligado, veja **[deploy/README.md](deploy/README.md)**:
 serviços do systemd, nginx com HTTPS, contas, backup diário e a troca do PC para o servidor.
 

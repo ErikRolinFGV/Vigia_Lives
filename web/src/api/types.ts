@@ -300,3 +300,12 @@ export type DetalheComparacao = {
   enquetes: { t: number | null; total: number | null }[];
 };
 export type Comparacao = FichaBase & { fichas: Ficha[]; detalhes: Record<string, DetalheComparacao> };
+
+// ---- Fama, a assistente de IA (api/fama.py)
+
+export type FamaEstado = { liberada: boolean; motivo: "plano" | "desligada" | null; texto: string | null; max_lives?: number };
+export type FamaFonte = { ferramenta: string; rotulo: string; live: string | null };
+export type FamaResposta = {
+  conversa: number; resposta: string; fontes: FamaFonte[];
+  uso: { chamadas: number; entrada: number; saida: number; cache_lido: number; custo_usd: number; modelo: string };
+};

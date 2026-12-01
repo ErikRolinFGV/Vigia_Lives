@@ -143,7 +143,37 @@ def _conferir_sumidas(con, pedidos, itens, avisar=None):
             avisar(f"ATENÇÃO: o YouTube não devolveu a live marcada {l['video_id']} ({l['titulo']}): {texto}")
         if estado in ("privada", "indisponivel"):
             _seguir_gemea(con, l, avisar)
+    _encerrar_soltas(con, [v for v in faltam if v not in {l["video_id"] for l in marcadas}], agora)
     return achados
+
+
+def _encerrar_soltas(con, faltam, agora):
+    """
+    Live no ar que ninguem marcou e o videos.list deixou de devolver
+    (apagada, privada ou encerrada sem o YouTube contar): antes ficava "no
+    ar" para sempre na pagina Ao vivo (a CNN Madrugada de 24/11 seguia la
+    em 01/12). Pergunta a pagina publica do video, sem cota, no maximo a
+    cada 15 min por live; fora do ar, privada ou removida vira encerrada.
+    """
+    if not faltam:
+        return
+    recente = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat(timespec="seconds")
+    soltas = con.execute(
+        f"""SELECT l.video_id FROM live l LEFT JOIN sumida s ON s.video_id = l.video_id
+            WHERE l.video_id IN ({",".join("?" * len(faltam))}) AND l.status = 'ao_vivo'
+              AND NOT (l.coleta_inicio IS NOT NULL AND l.coleta_fim IS NULL)
+              AND (s.video_id IS NULL OR s.voltou_em IS NOT NULL OR s.visto_em < ?)""",
+        (*faltam, recente)).fetchall()
+    for l in soltas:
+        estado = yt.estado_pela_pagina(l["video_id"])
+        con.execute("""INSERT INTO sumida (video_id, motivo, desde, visto_em) VALUES (?, ?, ?, ?)
+                       ON CONFLICT(video_id) DO UPDATE SET motivo=excluded.motivo, visto_em=excluded.visto_em,
+                         desde=CASE WHEN sumida.voltou_em IS NULL THEN sumida.desde ELSE excluded.desde END,
+                         voltou_em=NULL""",
+                    (l["video_id"], estado or "sem_resposta", agora, agora))
+        if estado in ("fora_do_ar", "privada", "indisponivel"):
+            con.execute("UPDATE live SET status = 'encerrada' WHERE video_id = ? AND status = 'ao_vivo'", (l["video_id"],))
+        con.commit()
 
 
 def _seguir_gemea(con, l, avisar=None):

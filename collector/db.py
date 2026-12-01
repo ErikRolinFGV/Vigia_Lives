@@ -208,6 +208,22 @@ def migrar(con):
         mensagem TEXT NOT NULL, detalhe TEXT, repeticoes INTEGER NOT NULL DEFAULT 1);
     CREATE INDEX IF NOT EXISTS evento_ultimo ON evento (ultimo_em);
     """)
+    # Fama, a assistente de IA (api/fama.py): conversas somem em 30 dias
+    # (politica do YouTube); fama_uso guarda so contagem de tokens e custo
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS fama_conversa (
+        id INTEGER PRIMARY KEY, usuario TEXT NOT NULL,
+        criada_em TEXT NOT NULL, atualizada_em TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS fama_mensagem (
+        id INTEGER PRIMARY KEY, conversa_id INTEGER NOT NULL REFERENCES fama_conversa(id) ON DELETE CASCADE,
+        papel TEXT NOT NULL, texto TEXT NOT NULL, lives TEXT, fontes TEXT, em TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS fama_mensagem_conversa ON fama_mensagem (conversa_id);
+    CREATE TABLE IF NOT EXISTS fama_uso (
+        id INTEGER PRIMARY KEY, usuario TEXT NOT NULL, conversa_id INTEGER, em TEXT NOT NULL,
+        modelo TEXT, chamadas INTEGER, entrada INTEGER, saida INTEGER,
+        cache_lido INTEGER, cache_escrito INTEGER, custo_usd REAL, erro TEXT);
+    CREATE INDEX IF NOT EXISTS fama_uso_em ON fama_uso (em);
+    """)
     # quem publicou o relatorio aparece no rodape do link publico
     _add_coluna(con, "publicacao", "autor_nome", "TEXT")
     _add_coluna(con, "publicacao", "instituicao", "TEXT")

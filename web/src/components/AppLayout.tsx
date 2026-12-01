@@ -7,6 +7,7 @@ import { useSaude } from "../state/saude";
 import { ContaBotao, ThemeToggle } from "./basicos";
 import { ContaDrawer } from "./ContaDrawer";
 import { AjudaDrawer } from "./AjudaDrawer";
+import { Fama } from "./Fama";
 import { VigiaModal } from "./ModaisCanal";
 import s from "./layout.module.css";
 
@@ -175,6 +176,7 @@ export function AppLayout() {
         {conta && <ContaDrawer fechar={() => setConta(false)} mostrarTrocar={false} />}
         {ajuda && <AjudaDrawer fechar={() => setAjuda(false)} />}
         {vigia && <VigiaModal saude={saude} fechar={() => setVigia(false)} />}
+        <Fama />
       </div>
     </ShellCtx.Provider>
   );

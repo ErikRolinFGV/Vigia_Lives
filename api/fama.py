@@ -1,0 +1,537 @@
+"""
+Fama: a assistente de IA da Lively (plano Empresarial e admin).
+
+Roda dentro da API da Lively: o vai e volta entre a pergunta, as ferramentas
+e a resposta e o tool runner do SDK da Anthropic, e as ferramentas leem o
+banco com as permissoes da conta que perguntou.
+
+Regras combinadas com o Erik (20/10 e 01/12/2026):
+  - So numeros agregados. Nenhuma ferramenta devolve texto de mensagem nem
+    identificador de autor. Para o "porque", a Fama indica o momento
+    (horario e link) e a pessoa vai conferir.
+  - Todo numero da resposta vem de uma ferramenta. As fontes mostradas na
+    tela saem das chamadas feitas, nao do texto do modelo.
+  - Conversas ficam no banco da Lively e somem em 30 dias (politica do
+    YouTube); fama_uso guarda so tokens e custo.
+"""
+import json
+import math
+import os
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+
+try:
+    import anthropic
+    from anthropic import beta_tool
+    from anthropic.lib.tools import ToolError
+except ImportError:  # extra [llm] nao instalado: a API sobe e a Fama fica desligada
+    anthropic = None
+
+from collector import db, yt
+
+from . import ficha, secoes, trechos
+from .escopo import Escopo, base
+from .transmissoes import serie as serie_live
+
+MODELO = os.environ.get("FAMA_MODELO", "claude-sonnet-5-5")
+ESFORCO = os.environ.get("FAMA_ESFORCO", "medium")
+TETO_DIA_USD = float(os.environ.get("FAMA_TETO_DIA_USD", "5"))
+# perguntas por conta por mes (o admin nao tem limite). 300 e o ponto de partida:
+# no teste de 01/12 a media foi US$ 0,015 por pergunta (300 ~ US$ 4,50/mes)
+LIMITE_MES = int(os.environ.get("FAMA_LIMITE_MES", "300"))
+MAX_LIVES = 4
+MAX_VOLTAS = 10
+GUARDA_DIAS = 30
+BRT = timezone(timedelta(hours=-3))  # o Brasil nao tem horario de verao desde 2019
+
+# US$ por milhao de tokens: entrada, saida, leitura de cache, escrita de cache (5 min)
+PRECOS = {"claude-sonnet-5-5": (2.0, 10.0, 0.10, 2.50)}
+
+
+def desligada():
+    """Por que a Fama nao pode rodar nesta maquina (None = pode)."""
+    if anthropic is None:
+        return "A Fama está desligada: falta instalar o pacote anthropic (pip install -e \".[llm]\")."
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return "A Fama está desligada: falta a ANTHROPIC_API_KEY no .env."
+    return None
+
+
+def pode(e: Escopo):
+    """A Fama faz parte do plano Empresarial; o admin usa para testar."""
+    return e.admin or (e.papel == "usuario" and e.plano == "empresarial")
+
+
+# ---------------------------------------------------------------- instrucoes
+
+SISTEMA = """Você é a Fama, a assistente da Lively. A Lively coleta lives do YouTube enquanto estão no ar: audiência minuto a minuto, o chat em números agregados e os momentos em que o chat reagiu ou a audiência caiu.
+
+Quem pergunta usa a Lively para entender as próprias lives e quase nunca sabe estatística. Responda em português do Brasil, em linguagem simples:
+- Dê a resposta na primeira frase. Depois, só os números que a sustentam. Detalhe só se pedirem.
+- Seja curta: até 100 palavras, a menos que a pessoa peça mais. Uma resposta curta e certa vale mais que uma longa e completa. No máximo 3 parágrafos curtos ou uma lista de até 5 itens; nada de tabelas.
+- Links de momentos: no máximo 2, os que mais ajudam.
+- Horários: use o relógio de Brasília (o campo "hora" das ferramentas), por exemplo "às 21h32". Use o tempo de live ("aos 1:02") só quando ajudar.
+
+Números:
+- Todo número da resposta precisa ter vindo de uma ferramenta nesta conversa. Nunca estime nem complete um número que não veio.
+- Se faltar dado, ou a coleta for parcial (campo "parcial" verdadeiro ou "acompanhada" abaixo de 90%), diga isso.
+- Para dizer se algo foi melhor ou pior, compare com lives parecidas: mesmo canal e mesmo tipo de conteúdo (jogo com jogo, nunca jogo com compacto ou reprise). Diga com quais lives comparou. As posições da ferramenta ficha ajudam.
+- Uma hipótese só entra se os números a sustentarem (por exemplo, a audiência de um canal rival subindo enquanto a da live cai) e precisa ser chamada de hipótese.
+
+Chat:
+- Você não lê as mensagens nem sabe quem escreveu. Só tem números: quantidades, palavras e emojis mais frequentes, tom calculado por regras.
+- Quando perguntarem o que disseram ou por que algo aconteceu, indique o momento (horário e o link do campo "link") para a pessoa assistir e conferir.
+
+Escopo:
+- Use as lives escolhidas pela pessoa. Se precisar de outra, procure com listar_lives; você só enxerga as lives desta conta.
+- Para dúvidas sobre como usar a Lively ou o que um número significa, use a ferramenta ajuda.
+- Fora disso (assuntos que não são as lives nem a Lively), diga em uma frase que só ajuda com isso."""
+
+AJUDA = """Como a Lively funciona
+
+Coleta
+- A pessoa vigia canais na página Canais. O vigia lê a agenda de cada canal sem gastar cota e começa a ouvir a live quando ela entra no ar.
+- Cada canal tem um modo: "Todas as lives" ou "Só as que eu marcar" (a chave "Ouvir" na agenda).
+- Uma live de qualquer canal também pode ser ouvida pelo link ("Ouvir live pelo link", na página Ao vivo).
+- A cota da API do YouTube é de 10 mil unidades por dia. Uma live com chat movimentado gasta perto de mil unidades por hora.
+
+Páginas
+- Início: lives no ar, a agenda das próximas 48 horas e as lives recentes.
+- Ao vivo: o que a Lively está ouvindo agora.
+- Acervo: todas as lives coletadas, com busca. Dá para marcar até 4 e abrir o Comparar.
+- Comparar: de 2 a 4 lives lado a lado.
+- Página de uma live: a Visão geral mostra os KPIs e uma seção por assunto (Audiência, Chat, Pessoas e apoio, Qualidade da coleta), cada uma com um gráfico. "Todas as métricas" abre a aba completa da seção. "Ver como foi ao vivo" repassa a live minuto a minuto. "Compartilhar" exporta os números (.csv ou .json) ou publica um link público, que só mostra números agregados.
+- Um link do YouTube que transmitiu mais de um conteúdo (jogo e pós-jogo, por exemplo) vira trechos, e cada trecho tem a própria página. "Ajustar o corte" muda onde um trecho termina.
+
+Planos
+- Gratuito: 1 canal próprio. Pesquisador: 10 canais. Empresarial: 4 canais e a Fama. Visitante: 3 canais por 7 dias.
+- O app não tem página de planos nem de preços: para mudar de plano, a pessoa fala com a equipe da Lively.
+
+Privacidade
+- Quem escreve no chat é guardado com um código, nunca com o nome. A Fama não lê nenhuma mensagem: só números."""
+
+
+# ---------------------------------------------------------------- utilitarios
+
+def _hora(inicio_iso, seg):
+    """Relogio de Brasilia no instante `seg` segundos depois do inicio."""
+    t = yt.parse_ts(inicio_iso) if inicio_iso else None
+    return (t + timedelta(seconds=seg)).astimezone(BRT).strftime("%Hh%M") if t else None
+
+
+def _tempo(seg):
+    return f"{int(seg) // 3600}:{(int(seg) % 3600) // 60:02d}"
+
+
+def _data(iso):
+    t = yt.parse_ts(iso) if iso else None
+    return t.astimezone(BRT).strftime("%d/%m/%Y %Hh%M") if t else None
+
+
+def _json(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
+def _rotulo(f):
+    """Nome curto da live, como nas telas."""
+    t = (f.get("titulo") or f.get("nucleo") or f["id"]).split("|")[0]
+    for p in ("AO VIVO:", "JOGO COMPLETO:"):
+        if t.upper().startswith(p):
+            t = t[len(p):]
+    return t.strip().title().replace(" X ", " × ")
+
+
+UNIDADE = {"pct": " (%)", "pct1": " (%)", "pct2": " (%)", "brl": " (R$)", "dur": " (segundos)", "x": " (vezes)"}
+
+
+def _rotulos():
+    """chave -> nome da metrica com a unidade, para o modelo nao perder o "%"."""
+    return {m["chave"]: m["rotulo"] + UNIDADE.get(m["formato"], "") for m in ficha.definicoes()}
+
+
+def custo_usd(modelo, entrada, saida, cache_lido, cache_escrito):
+    pe, ps, pl, pw = PRECOS.get(modelo) or (2.0, 10.0, 0.20, 2.50)
+    return (entrada * pe + saida * ps + cache_lido * pl + cache_escrito * pw) / 1e6
+
+
+# ---------------------------------------------------------------- ferramentas
+
+ROTULOS_FONTE = {
+    "listar_lives": "Lista de lives", "ficha": "Ficha", "comparar": "Comparação",
+    "audiencia": "Audiência minuto a minuto", "momentos": "Momentos", "concorrencia": "Concorrência",
+    "chat_agregado": "Chat (números)", "pessoas_e_apoio": "Pessoas e apoio", "ajuda": "Ajuda da Lively",
+}
+
+
+def ferramentas(e: Escopo):
+    """As ferramentas da Fama para uma conta. Cada consulta abre a propria
+    conexao: um trecho ("V~n") troca as visoes temporarias da conexao, e
+    misturar trechos numa conexao so leria a janela errada."""
+
+    def visiveis(con):
+        return [f for f in ficha.todas(con) if e.live(f["id"], f["canal_id"])]
+
+    def abrir(video_id):
+        con = db.conectar(multithread=True)
+        l = con.execute("SELECT canal_id FROM main.live WHERE video_id = ?", (base(video_id),)).fetchone()
+        if not l or not e.live(video_id, l["canal_id"]):
+            con.close()
+            raise ToolError(f"Live {video_id} não existe ou não é desta conta.")
+        if trechos.preparar(con, video_id) is None:
+            con.close()
+            raise ToolError(f"O trecho {video_id} não existe.")
+        return con
+
+    def inicio(con, video_id):
+        r = con.execute("SELECT inicio_real FROM live WHERE video_id = ?", (video_id,)).fetchone()
+        return r["inicio_real"] if r else None
+
+    @beta_tool
+    def listar_lives(canal: str | None = None, texto: str | None = None, desde: str | None = None,
+                     ate: str | None = None, limite: int = 20) -> str:
+        """Lista as lives coletadas que esta conta vê, da mais recente para a mais antiga.
+
+        Args:
+            canal: parte do nome do canal, por exemplo "CazéTV".
+            texto: parte do título, por exemplo "Flamengo".
+            desde: data inicial no formato AAAA-MM-DD.
+            ate: data final no formato AAAA-MM-DD.
+            limite: quantas lives devolver, no máximo 50.
+        """
+        with closing(db.conectar(multithread=True)) as con:
+            fs = visiveis(con)
+        if canal:
+            fs = [f for f in fs if canal.lower() in (f["canal"] or "").lower()]
+        if texto:
+            fs = [f for f in fs if texto.lower() in (f["titulo"] or "").lower()]
+        if desde:
+            fs = [f for f in fs if (f["inicio"] or "") >= desde]
+        if ate:
+            fs = [f for f in fs if (f["inicio"] or "")[:10] <= ate]
+        fs.sort(key=lambda f: f["inicio"] or "", reverse=True)
+        return _json({"total": len(fs), "lives": [{
+            "id": f["id"], "nome": _rotulo(f), "canal": f["canal"], "quando": _data(f["inicio"]),
+            "categoria": f["categoria"], "parcial": f["parcial"], "trecho": f["trecho"],
+            "pico": f["valores"].get("pico"), "mensagens": f["valores"].get("mensagens"),
+        } for f in fs[:max(1, min(limite, 50))]]})
+
+    @beta_tool(name="ficha")
+    def ficha_live(video_id: str) -> str:
+        """As 19 métricas de uma live e a posição dela entre as lives do mesmo canal e da mesma categoria.
+
+        Args:
+            video_id: id da live (um trecho tem o formato "VIDEO~n").
+        """
+        with closing(db.conectar(multithread=True)) as con:
+            fs = visiveis(con)
+        alvo = next((f for f in fs if f["id"] == video_id), None)
+        if not alvo:
+            raise ToolError(f"A live {video_id} não tem ficha (coleta não encerrada, descartada ou fora desta conta).")
+        pos = ficha.posicoes(fs, alvo)
+        rot = _rotulos()
+        return _json({
+            "id": alvo["id"], "nome": _rotulo(alvo), "canal": alvo["canal"], "quando": _data(alvo["inicio"]),
+            "categoria": alvo["categoria"], "parcial": alvo["parcial"], "curta": alvo["curta"], "trecho": alvo["trecho"],
+            "valores": {rot.get(k, k): v for k, v in alvo["valores"].items()},
+            "posicoes": {rec: {"lives_comparadas": p["n"], "metricas": {
+                rot.get(k, k): {"posicao": m["posicao"], "de": m["n"], "mediana": m["mediana"]}
+                for k, m in p["metricas"].items()}} for rec, p in pos.items() if rec in ("canal", "categoria")},
+        })
+
+    @beta_tool
+    def comparar(ids: list[str]) -> str:
+        """As métricas de 2 a 4 lives lado a lado.
+
+        Args:
+            ids: os ids das lives, de 2 a 4.
+        """
+        ids = list(dict.fromkeys(ids))[:4]
+        with closing(db.conectar(multithread=True)) as con:
+            fs = {f["id"]: f for f in visiveis(con)}
+        faltam = [i for i in ids if i not in fs]
+        if faltam:
+            raise ToolError(f"Sem ficha nesta conta: {', '.join(faltam)}.")
+        rot = _rotulos()
+        return _json([{"id": i, "nome": _rotulo(fs[i]), "canal": fs[i]["canal"], "quando": _data(fs[i]["inicio"]),
+                       "categoria": fs[i]["categoria"], "parcial": fs[i]["parcial"],
+                       "valores": {rot.get(k, k): v for k, v in fs[i]["valores"].items()}} for i in ids])
+
+    @beta_tool
+    def audiencia(video_id: str, de_minuto: int | None = None, ate_minuto: int | None = None) -> str:
+        """Espectadores, mensagens por minuto e participação ao longo da live, em até 60 pontos.
+
+        Args:
+            video_id: id da live.
+            de_minuto: minuto de live onde começar (0 é o início). Use para olhar um intervalo de perto.
+            ate_minuto: minuto de live onde parar.
+        """
+        with closing(abrir(video_id)) as con:
+            s = serie_live(con, video_id)
+            ini = inicio(con, video_id)
+        if not s:
+            raise ToolError("Esta live não tem série minuto a minuto.")
+        idx = [i for i, t in enumerate(s["t"])
+               if (de_minuto is None or t >= de_minuto * 60) and (ate_minuto is None or t <= ate_minuto * 60)]
+        if not idx:
+            raise ToolError("Nenhum minuto nesse intervalo.")
+        passo = max(1, math.ceil(len(idx) / 60))
+        pontos = []
+        for k in range(0, len(idx), passo):
+            bloco = idx[k:k + passo]
+            esp = [s["esp"][i] for i in bloco if s["esp"][i] is not None]
+            part = [s["part"][i] for i in bloco if s["part"][i] is not None]
+            t = s["t"][bloco[0]]
+            pontos.append({"tempo": _tempo(t), "hora": _hora(ini, t),
+                           "espectadores": round(sum(esp) / len(esp)) if esp else None,
+                           "msgs_por_min": round(sum(s["mpm"][i] for i in bloco) / len(bloco), 1),
+                           "participacao_pct": round(100 * sum(part) / len(part), 3) if part else None})
+        validos = [(s["esp"][i], s["t"][i]) for i in idx if s["esp"][i] is not None]
+        pico = max(validos) if validos else None
+        return _json({"minutos_por_ponto": passo, "sem_leitura_min": sum(1 for i in idx if s["esp"][i] is None),
+                      "pico": {"espectadores": pico[0], "hora": _hora(ini, pico[1]), "tempo": _tempo(pico[1])} if pico else None,
+                      "pontos": pontos})
+
+    @beta_tool
+    def momentos(video_id: str) -> str:
+        """Os momentos detectados na live: picos de reação do chat e quedas de audiência, com horário, as palavras mais frequentes naquele minuto e o link do vídeo naquele instante.
+
+        Args:
+            video_id: id da live.
+        """
+        with closing(abrir(video_id)) as con:
+            # "interna" so acrescenta as palavras caracteristicas de cada momento
+            # (contagem, sem autor): agregado, dentro da regra de 20/10
+            m = secoes.momentos(con, video_id, "interna")
+            ini = inicio(con, video_id)
+            links = {r["offset_segundos"]: r["url_timestamp"] for r in con.execute(
+                "SELECT offset_segundos, url_timestamp FROM momento WHERE video_id = ?", (video_id,))}
+        rec = m["recordes"]
+        return _json({
+            "mediana_msgs_por_min": m["mediana_mpm"],
+            "recordes": {k: (v | {"hora": _hora(ini, v["t"])}) if v else None for k, v in rec.items()},
+            "momentos": [{"hora": _hora(ini, x["t"]), "tempo": _tempo(x["t"]), "tipo": x["tipo"],
+                          "intensidade": x["magnitude"], "msgs": x["msgs"], "vezes_a_mediana": x["vezes_mediana"],
+                          "espectadores": x["espectadores"], "palavras": x["palavras"], "link": links.get(x["t"])}
+                         for x in m["lista"]],
+        })
+
+    @beta_tool
+    def concorrencia(video_id: str) -> str:
+        """A audiência de lives de outros canais no ar ao mesmo tempo, quando a Lively as leu.
+
+        Args:
+            video_id: id da live.
+        """
+        with closing(abrir(video_id)) as con:
+            ini = inicio(con, video_id)
+            rows = con.execute("""SELECT offset_segundos o, rival_video_id v, rival_canal c, titulo, espectadores
+                                  FROM concorrencia WHERE video_id = ? ORDER BY offset_segundos""", (video_id,)).fetchall()
+        if not rows:
+            return _json({"rivais": [], "aviso": "A Lively não leu lives concorrentes durante esta transmissão."})
+        por = {}
+        for r in rows:
+            por.setdefault(r["v"], {"canal": r["c"], "titulo": r["titulo"], "leituras": []})["leituras"].append(r)
+        rivais = []
+        for v in sorted(por.values(), key=lambda x: -max(r["espectadores"] or 0 for r in x["leituras"]))[:8]:
+            ls = v["leituras"]
+            passo = max(1, math.ceil(len(ls) / 12))
+            rivais.append({"canal": v["canal"], "titulo": v["titulo"],
+                           "maximo": max(r["espectadores"] or 0 for r in ls),
+                           "leituras": [{"hora": _hora(ini, r["o"]), "tempo": _tempo(r["o"]), "espectadores": r["espectadores"]}
+                                        for r in ls[::passo]]})
+        return _json({"rivais": rivais})
+
+    @beta_tool
+    def chat_agregado(video_id: str) -> str:
+        """Números do chat: tom calculado por regras (positivo, neutro, negativo), palavras e emojis mais frequentes, idiomas, marcas citadas e quanto foram perguntas. Nunca traz mensagens.
+
+        Args:
+            video_id: id da live.
+        """
+        with closing(abrir(video_id)) as con:
+            c = secoes.conversa(con, video_id, "interna")
+        # perguntas_top traz o texto de perguntas repetidas: fica de fora
+        c.pop("perguntas_top", None)
+        c["palavras"] = (c.get("palavras") or [])[:20]
+        return _json(c)
+
+    @beta_tool
+    def pessoas_e_apoio(video_id: str) -> str:
+        """Quantas pessoas escreveram, quantas mensagens cada uma mandou (por faixa), quantas delas voltaram a escrever na live seguinte do canal, novos membros e apoio pago (Super Chat). Sem nomes.
+
+        Args:
+            video_id: id da live.
+        """
+        with closing(abrir(video_id)) as con:
+            p = secoes.pessoas(con, video_id, "publica")
+            a = secoes.apoio(con, video_id, "publica")
+        p.pop("top", None)  # nomes de quem mais escreveu: fica de fora
+        # "voltaram" e quem escreveu aqui e voltou a escrever na live SEGUINTE
+        # do canal; com esse nome a Fama lia como "veio de outra live"
+        v = p.pop("voltaram", None)
+        p["escreveram_tambem_na_live_seguinte_do_canal"] = (
+            {"pessoas": v["n"], "pct": v["pct"], "live_seguinte": v["video_id"], "quando": _data(v["inicio"])} if v else None)
+        for k in ("apoiadores", "presenteadores"):
+            a.pop(k, None)
+        return _json({"pessoas": p, "apoio": a})
+
+    @beta_tool
+    def ajuda(tema: str | None = None) -> str:
+        """Como a Lively funciona e o que cada métrica significa.
+
+        Args:
+            tema: assunto da dúvida, se houver (por exemplo "participação" ou "planos").
+        """
+        defs = [f"- {m['rotulo']}: {m['descricao']}" for m in ficha.definicoes()]
+        return AJUDA + "\n\nMétricas da ficha\n" + "\n".join(defs)
+
+    return [listar_lives, ficha_live, comparar, audiencia, momentos, concorrencia, chat_agregado, pessoas_e_apoio, ajuda]
+
+
+# ---------------------------------------------------------------- pergunta
+
+class FamaErro(Exception):
+    def __init__(self, status, msg):
+        super().__init__(msg)
+        self.status, self.msg = status, msg
+
+
+def gasto_hoje(con):
+    hoje = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return con.execute("SELECT COALESCE(SUM(custo_usd), 0) FROM fama_uso WHERE em >= ?", (hoje,)).fetchone()[0]
+
+
+def usadas_no_mes(con, usuario):
+    """Perguntas respondidas (sem erro) da conta no mes corrente, em UTC."""
+    mes = datetime.now(timezone.utc).strftime("%Y-%m-01")
+    return con.execute("SELECT COUNT(*) FROM fama_uso WHERE usuario = ? AND em >= ? AND erro IS NULL",
+                       (usuario, mes)).fetchone()[0]
+
+
+def limpar(con):
+    """Conversa com mais de 30 dias sai (politica do YouTube para dado lido com a chave)."""
+    corte = (datetime.now(timezone.utc) - timedelta(days=GUARDA_DIAS)).isoformat(timespec="seconds")
+    velhas = [r[0] for r in con.execute("SELECT id FROM fama_conversa WHERE atualizada_em < ?", (corte,))]
+    for i in velhas:
+        con.execute("DELETE FROM fama_mensagem WHERE conversa_id = ?", (i,))
+        con.execute("DELETE FROM fama_conversa WHERE id = ?", (i,))
+    con.commit()
+
+
+def _contexto_lives(e, ids):
+    """Linha de contexto com as lives escolhidas, para a Fama nao precisar procurar."""
+    if not ids:
+        return ""
+    with closing(db.conectar(multithread=True)) as con:
+        fs = {f["id"]: f for f in ficha.todas(con) if e.live(f["id"], f["canal_id"])}
+    linhas = []
+    for i in ids:
+        f = fs.get(i)
+        linhas.append(f"- {i}: {_rotulo(f)} · {f['canal']} · {_data(f['inicio'])}" if f else f"- {i}")
+    return "Lives escolhidas:\n" + "\n".join(linhas) + "\n\n"
+
+
+def perguntar(con, e: Escopo, pergunta: str, lives: list[str], conversa_id: int | None):
+    """
+    Uma pergunta a Fama. Devolve a resposta, as fontes (das chamadas feitas)
+    e o custo. Guarda a conversa como texto (pergunta e resposta), sem os
+    resultados das ferramentas.
+    """
+    if desligada():
+        raise FamaErro(503, desligada())
+    if not pode(e):
+        raise FamaErro(403, "A Fama faz parte do plano Empresarial.")
+    if not e.admin and usadas_no_mes(con, e.usuario) >= LIMITE_MES:
+        raise FamaErro(429, f"Você usou as {LIMITE_MES} perguntas deste mês. O limite renova no dia 1.")
+    if gasto_hoje(con) >= TETO_DIA_USD:
+        raise FamaErro(429, "A Fama chegou ao limite de gasto de hoje. Volta amanhã.")
+    limpar(con)
+
+    agora = db.agora()
+    historico = []
+    if conversa_id is not None:
+        c = con.execute("SELECT * FROM fama_conversa WHERE id = ? AND usuario = ?", (conversa_id, e.usuario)).fetchone()
+        if not c:
+            raise FamaErro(404, "Conversa não encontrada.")
+        historico = [{"role": "user" if r["papel"] == "pessoa" else "assistant", "content": r["texto"]}
+                     for r in con.execute("SELECT papel, texto FROM fama_mensagem WHERE conversa_id = ? ORDER BY id", (conversa_id,))]
+    else:
+        conversa_id = con.execute("INSERT INTO fama_conversa (usuario, criada_em, atualizada_em) VALUES (?, ?, ?)",
+                                  (e.usuario, agora, agora)).lastrowid
+        con.commit()
+
+    lives = list(dict.fromkeys(lives))[:MAX_LIVES]
+    mensagens = historico + [{"role": "user", "content": _contexto_lives(e, lives) + pergunta}]
+    tools = ferramentas(e)
+
+    entrada = saida = lido = escrito = chamadas = 0
+    modelo_usado, fontes, final, erro = MODELO, [], None, None
+    try:
+        runner = anthropic.Anthropic().beta.messages.tool_runner(
+            model=MODELO,
+            max_tokens=16000,
+            system=SISTEMA,
+            tools=tools,
+            messages=mensagens,
+            max_iterations=MAX_VOLTAS,
+            cache_control={"type": "ephemeral"},
+            output_config={"effort": ESFORCO},
+            # se o modelo recusar, o proprio servidor tenta de novo num modelo de reserva
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+        for msg in runner:
+            chamadas += 1
+            u = msg.usage
+            entrada += u.input_tokens or 0
+            saida += u.output_tokens or 0
+            lido += getattr(u, "cache_read_input_tokens", 0) or 0
+            escrito += getattr(u, "cache_creation_input_tokens", 0) or 0
+            modelo_usado = msg.model or modelo_usado
+            for b in msg.content:
+                if b.type == "tool_use":
+                    alvo = b.input.get("video_id") or ",".join(b.input.get("ids") or []) or None
+                    fontes.append({"ferramenta": b.name, "rotulo": ROTULOS_FONTE.get(b.name, b.name), "live": alvo})
+            final = msg
+    except anthropic.RateLimitError:
+        erro = "Muita gente perguntando ao mesmo tempo. Tente de novo em um minuto."
+    except anthropic.APIStatusError as ex:
+        erro = f"O serviço de IA respondeu com erro ({ex.status_code}). Tente de novo."
+    except anthropic.APIConnectionError:
+        erro = "Não consegui falar com o serviço de IA. Confira a internet e tente de novo."
+
+    custo = custo_usd(modelo_usado, entrada, saida, lido, escrito)
+    con.execute("""INSERT INTO fama_uso (usuario, conversa_id, em, modelo, chamadas, entrada, saida, cache_lido, cache_escrito, custo_usd, erro)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                (e.usuario, conversa_id, agora, modelo_usado, chamadas, entrada, saida, lido, escrito, custo, erro))
+    con.commit()
+    if erro:
+        raise FamaErro(503, erro)
+
+    texto = "\n\n".join(b.text for b in final.content if b.type == "text").strip() if final else ""
+    if final is None or final.stop_reason == "refusal":
+        texto = "Não posso ajudar com isso. Pergunte sobre as suas lives ou sobre a Lively."
+    elif final.stop_reason == "tool_use":
+        texto = (texto + "\n\n" if texto else "") + "Precisei de consultas demais e parei antes de terminar. Tente uma pergunta mais específica."
+    elif final.stop_reason == "max_tokens":
+        texto += "\n\n(A resposta foi cortada por ser longa demais.)"
+    if not texto:
+        texto = "Não consegui montar uma resposta. Tente reformular a pergunta."
+
+    # fontes sem repeticao, na ordem em que foram consultadas
+    vistas, unicas = set(), []
+    for f in fontes:
+        k = (f["ferramenta"], f["live"])
+        if k not in vistas:
+            vistas.add(k)
+            unicas.append(f)
+
+    con.execute("INSERT INTO fama_mensagem (conversa_id, papel, texto, lives, em) VALUES (?, 'pessoa', ?, ?, ?)",
+                (conversa_id, pergunta, _json(lives), agora))
+    con.execute("INSERT INTO fama_mensagem (conversa_id, papel, texto, fontes, em) VALUES (?, 'fama', ?, ?, ?)",
+                (conversa_id, texto, _json(unicas), db.agora()))
+    con.execute("UPDATE fama_conversa SET atualizada_em = ? WHERE id = ?", (db.agora(), conversa_id))
+    con.commit()
+    return {"conversa": conversa_id, "resposta": texto, "fontes": unicas,
+            "uso": {"chamadas": chamadas, "entrada": entrada, "saida": saida, "cache_lido": lido,
+                    "custo_usd": round(custo, 4), "modelo": modelo_usado}}

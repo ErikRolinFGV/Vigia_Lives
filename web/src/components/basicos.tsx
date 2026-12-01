@@ -3,15 +3,9 @@ import { useSessao } from "../state/sessao";
 import s from "./ui.module.css";
 
 /** Balão de chat com três pontos: o logo atual da Lively (a deusa da repaginação ainda não entrou). */
-export function Logo({ size = 28, cor = "#DC2A25" }: { size?: number; cor?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" style={{ display: "block", flex: `0 0 ${size}px` }} aria-hidden>
-      <path d="M10 4h12a8 8 0 0 1 8 8v4a8 8 0 0 1-8 8h-9l-6 5v-5.6A8 8 0 0 1 2 16v-4a8 8 0 0 1 8-8z" fill={cor} />
-      <circle cx="10.5" cy="14" r="2.1" fill="#0B0C0E" />
-      <circle cx="16" cy="14" r="2.1" fill="#0B0C0E" />
-      <circle cx="21.5" cy="14" r="2.1" fill="#0B0C0E" />
-    </svg>
-  );
+/** Ícone da Lively (a deusa no quadrado azul), o mesmo da aba do navegador. `cor` ficou do balão do Vigia e não muda mais nada. */
+export function Logo({ size = 28 }: { size?: number; cor?: string }) {
+  return <img src="/icone-lively.svg?v=2" width={size} height={size} alt="" style={{ display: "block", flex: `0 0 ${size}px` }} />;
 }
 
 export function Wordmark({ size = 19 }: { size?: number }) {
