@@ -1,7 +1,7 @@
 // Exportar (arquivo para o pesquisador) e Publicar (link para terceiros).
 import { useEffect, useState } from "react";
 import { api, useApi } from "../../api/client";
-import type { Dossie, EstadoPublicacao, LiveDetalhe, Publicacao } from "../../api/types";
+import type { EstadoPublicacao, LiveDetalhe, Publicacao } from "../../api/types";
 import { Modal } from "../../components/Modal";
 import { apelido, dataCurta, n, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
@@ -25,7 +25,7 @@ const modalEstilo = { background: "var(--modal)", border: "1px solid var(--modal
 
 // ================================================================ exportar
 
-type Fmt = "csv" | "json" | "md";
+type Fmt = "csv" | "json";
 
 export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () => void }) {
   const { conta } = useSessao();
@@ -40,7 +40,7 @@ export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
       const nome = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || `export.${fmt}`;
       const txt = await r.text();
       const linhas = txt.split("\n");
-      const corte = fmt === "csv" ? linhas.slice(0, 6) : fmt === "json" ? linhas.slice(0, 14) : linhas.slice(0, 12);
+      const corte = fmt === "csv" ? linhas.slice(0, 6) : linhas.slice(0, 14);
       const nota = fmt === "csv" ? `primeiras ${corte.length - 1} de ${linhas.filter(Boolean).length - 1} linhas` : "início";
       if (vivo) setPrevia({ texto: corte.join("\n") + (linhas.length > corte.length ? "\n…" : ""), nota, nome });
     }).catch(() => vivo && setPrevia({ texto: "não consegui gerar a prévia", nota: "", nome: "" }));
@@ -50,8 +50,7 @@ export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
   const formatos: { id: Fmt; ext: string; nome: string; desc: string; bloq?: string }[] = [
     { id: "csv", ext: ".csv", nome: "Série minuto a minuto", desc: "Uma linha por janela de 60 s: tempo, espectadores, mensagens por minuto, participação e cota gasta. Para planilha ou BI. Janela sem resposta da API sai vazia, nunca interpolada.",
       bloq: live.tem_serie ? undefined : "Esta transmissão não tem série minuto a minuto no banco, então não há o que exportar neste formato." },
-    { id: "json", ext: ".json", nome: "Relatório completo", desc: `Leva todos os campos agregados${live.momentos.length ? `, os ${live.momentos.length} momentos detectados` : ""}, as seções da aba Dados, o dossiê (se gerado) e o custo da coleta por método da API. Para alimentar outro sistema.` },
-    { id: "md", ext: ".md", nome: "Relatório redigido", desc: "O dossiê em texto, com a conclusão e os achados. Para colar em documento ou apresentação." },
+    { id: "json", ext: ".json", nome: "Todos os números", desc: `Leva todos os campos agregados${live.momentos.length ? `, os ${live.momentos.length} momentos detectados` : ""}, as seções da página e o custo da coleta por método da API. Para alimentar outro sistema.` },
   ];
 
   return (
@@ -65,8 +64,8 @@ export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
           const sel = f.id === fmt && !f.bloq;
           return (
             <button key={f.id} type="button" disabled={!!f.bloq} onClick={() => setFmt(f.id)}
-              style={{ background: f.bloq ? "var(--s3)" : sel ? "var(--surface)" : "var(--s2)", border: `1px solid ${sel ? "var(--red)" : "var(--line)"}`, borderRadius: 6, padding: "15px 17px", cursor: f.bloq ? "default" : "pointer", display: "flex", alignItems: "flex-start", gap: 13, textAlign: "left", color: "inherit", transition: "border-color .18s ease, background .18s ease" }}>
-              <span style={{ width: 18, height: 18, flex: "0 0 18px", borderRadius: "50%", border: `2px solid ${f.bloq ? "var(--lineDash)" : sel ? "var(--red)" : "var(--ink4)"}`, background: sel ? "var(--red)" : "transparent", marginTop: 2 }} />
+              style={{ background: f.bloq ? "var(--s3)" : sel ? "var(--surface)" : "var(--s2)", border: `1px solid ${sel ? "var(--marca)" : "var(--line)"}`, borderRadius: 6, padding: "15px 17px", cursor: f.bloq ? "default" : "pointer", display: "flex", alignItems: "flex-start", gap: 13, textAlign: "left", color: "inherit", transition: "border-color .18s ease, background .18s ease" }}>
+              <span style={{ width: 18, height: 18, flex: "0 0 18px", borderRadius: "50%", border: `2px solid ${f.bloq ? "var(--lineDash)" : sel ? "var(--marca)" : "var(--ink4)"}`, background: sel ? "var(--marca)" : "transparent", marginTop: 2 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 9, flexWrap: "wrap", marginBottom: 3 }}>
                   <span className="mono" style={{ fontSize: 13.5, fontWeight: 500, color: f.bloq ? "var(--ink4)" : "var(--ink)" }}>{f.ext}</span>
@@ -99,7 +98,7 @@ export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
 
 // ================================================================ publicar
 
-export function PublicarModal({ live, dossie, fechar }: { live: LiveDetalhe; dossie: Dossie; fechar: () => void }) {
+export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () => void }) {
   const { conta, nomeConta } = useSessao();
   const est = useApi<EstadoPublicacao>(`/lives/${live.id}/publicacao`);
   const [feito, setFeito] = useState<Publicacao | null>(null);
@@ -130,12 +129,11 @@ export function PublicarModal({ live, dossie, fechar }: { live: LiveDetalhe; dos
     `${n(live.pessoas)} pessoas distintas no chat e ${n(live.mensagens_live)} mensagens`,
     live.momentos.length ? `Os ${live.momentos.length} momentos de reação, com link para o instante no vídeo` : "A constatação de que nenhum momento de reação passou do limiar",
     `A cobertura declarada: ${pct(live.cobertura)} da janela coletada${live.acompanhada != null ? `, ${pct(live.acompanhada)} da transmissão` : ""}`,
-    "A conclusão de como a live performou, com os insights e a recomendação",
     "Seu nome, instituição e ORCID no rodapé, se estiverem no perfil",
   ].filter(Boolean) as string[];
   const exclui = ["Cota consumida e custo por método da API", "Consulta de espectadores janela por janela", "Saúde do coletor e histórico de lives perdidas",
     "Comparação com outras transmissões do canal", "Texto do chat e qualquer identificador de autor"];
-  const texto = `${live.canal.nome} — ${apelido(live.titulo)}, ${dataCurta(live.inicio, conta.tz)}\n\n${dossie.veredito} ${dossie.veredito_sub}\n\nCobertura: ${pct(live.cobertura)} da janela coletada${live.acompanhada != null ? ` (${pct(live.acompanhada)} da transmissão acompanhada ao vivo)` : ""}.\nRelatório completo: ${url}`;
+  const texto = `${live.canal.nome} — ${apelido(live.titulo)}, ${dataCurta(live.inicio, conta.tz)}\n\n${live.pico != null ? `Pico de ${n(live.pico)} pessoas assistindo, ` : ""}${n(live.pessoas)} pessoas no chat e ${n(live.mensagens_live)} mensagens.\nCobertura: ${pct(live.cobertura)} da janela coletada${live.acompanhada != null ? ` (${pct(live.acompanhada)} da transmissão acompanhada ao vivo)` : ""}.\nRelatório completo: ${url}`;
   const passos = [
     "Uma linha na tabela de publicações guarda a transmissão, o endereço e a data de emissão. O relatório não é duplicado: o link lê o mesmo banco da coleta.",
     "A leitura pública passa por uma projeção que só devolve agregados. Cota, custo e autores não existem nessa resposta — não é filtro de interface, é o que a consulta devolve.",

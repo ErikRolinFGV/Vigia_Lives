@@ -256,7 +256,6 @@ export type RelatorioPublico = {
   momentos: Momento[];
   serie: { t: number[]; esp: (number | null)[]; part: (number | null)[] } | null;
   comunidade: SecComunidade;
-  dossie: Omit<Dossie, "entrada" | "nao_entrada"> | null;
   publicado: { em: string; autor_nome: string | null; instituicao: string | null; orcid: string | null };
   url_video: string;
   outro_link_sem_coleta: boolean;  // o mesmo conteúdo passou em outro link, sem coleta

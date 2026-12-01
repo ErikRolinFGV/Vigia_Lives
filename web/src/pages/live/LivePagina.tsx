@@ -1,31 +1,24 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BotaoYouTube, ContextoLinks } from "../../components/Ligacoes";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../../api/client";
-import type { Coletado, LiveDetalhe, Serie, SubAba } from "../../api/types";
+import type { LiveDetalhe, Serie, SubAba } from "../../api/types";
 import { useCrumbs } from "../../components/AppLayout";
 import { TAG } from "../../lib/estados";
-import { apelido, dataLonga, duracao, hora, nomeLive, pct } from "../../lib/format";
+import { apelido, dataLonga, duracao, nomeLive } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
 import { derivar } from "./derivados";
-import { SecaoAudiencia, SecaoChat, SecaoQualidade, SecaoResumo } from "./secoesSerie";
+import { SecaoAudiencia, SecaoChat, SecaoQualidade } from "./secoesSerie";
 import { Agendada, NaoEscolhida, Perdida } from "./Estados";
-import { SecaoPosicao } from "./SecaoPosicao";
 import { SecaoApoio, SecaoComparacao, SecaoComunidade, SecaoConversa, SecaoDepois, SecaoModeracao, SecaoMomentos, SecaoPessoas, SecaoVideo } from "./secoesNovas";
 import { AoVivo } from "./AoVivo";
-import { Relatorio, useDossie } from "./Relatorio";
+import { VisaoGeral } from "./VisaoGeral";
+import { ExportarModal, PublicarModal } from "./Entregas";
 import { AvisoDescartada, BotaoDescartar } from "./Descarte";
 import st from "./live.module.css";
 
-/** " (21:04 → 23:42)": de quando a quando a coleta esteve de pé, e quantas vezes caiu no meio. */
-function janelaColeta(c: Coletado, tz: string) {
-  if (!c || !c.length) return "";
-  const buracos = c.length - 1;
-  return ` (${hora(c[0][0], tz)} → ${hora(c[c.length - 1][1], tz)}${buracos ? `, ${buracos} ${buracos === 1 ? "interrupção" : "interrupções"}` : ""})`;
-}
-
 const NOMES_SUB: Record<SubAba, string> = {
-  resumo: "Resumo", audiencia: "Audiência", chat: "Chat",
+  resumo: "Visão geral", audiencia: "Audiência", chat: "Chat",
   pessoas: "Pessoas e apoio", contexto: "Vídeo e contexto", qualidade: "Qualidade da coleta", comparar: "Comparar",
 };
 
@@ -61,49 +54,66 @@ export function LivePagina() {
   return <LiveColetada live={l} serie={serie.dados} carregandoSerie={serie.carregando} reler={live.recarregar} />;
 }
 
+type Entrega = "exportar" | "publicar";
+
+function Compartilhar({ abrir }: { abrir: (e: Entrega) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const escolher = (e: Entrega) => { setAberto(false); abrir(e); };
+  return (
+    <div className={st.menuWrap} onKeyDown={e => { if (e.key === "Escape") setAberto(false); }}>
+      <button type="button" className={st.botaoPri} aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>Compartilhar ▾</button>
+      {aberto && (
+        <>
+          <div className={st.menuFundo} onClick={() => setAberto(false)} />
+          <div className={st.menu} role="menu">
+            <button type="button" role="menuitem" onClick={() => escolher("exportar")}>Exportar arquivo</button>
+            <button type="button" role="menuitem" onClick={() => escolher("publicar")}>Publicar link</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function LiveColetada({ live, serie, carregandoSerie, reler }: { live: LiveDetalhe; serie: Serie | null; carregandoSerie: boolean; reler: () => void }) {
   const s = serie;
   const { conta } = useSessao();
   const [q, setQ] = useSearchParams();
-  const aba = q.get("aba") === "relatorio" ? "relatorio" : "dados";
+  // comparar virou o botão do topo, que leva à página Comparar
+  const abas: SubAba[] = live.subabas.filter(k => k !== "comparar");
   const pedido = q.get("sub") as SubAba | null;
-  const sub: SubAba = pedido && live.subabas.includes(pedido) ? pedido : "resumo";
+  const sub: SubAba = pedido && abas.includes(pedido) ? pedido : "resumo";
   const d = useMemo(() => (serie ? derivar(serie) : null), [serie]);
-  const dos = useDossie(live.id);
+  const [entrega, setEntrega] = useState<Entrega | null>(null);
+  const abasRef = useRef<HTMLDivElement>(null);
 
-  const ir = (p: Record<string, string>) => setQ(prev => {
-    const n = new URLSearchParams(prev);
-    for (const [k, v] of Object.entries(p)) n.set(k, v);
-    return n;
-  }, { replace: true });
+  const ir = (k: SubAba, rolar = false) => {
+    setQ(prev => {
+      const n = new URLSearchParams(prev);
+      n.set("sub", k);
+      n.delete("aba");
+      return n;
+    }, { replace: true });
+    if (rolar) abasRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
-  const acompanhada = live.acompanhada;
-  const parcialJanela = acompanhada != null && acompanhada < 90;
-  const parcialCob = live.cobertura != null && live.cobertura < 90;
+  const noAr = live.duracao_s ?? live.janela_coletada_s;
 
   return (
     <div className={`${st.pagina} view-in`}>
       <div className={st.conteudo}>
-        <div style={{ padding: "32px 0 20px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
-            <span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
-              {live.canal.nome} · {dataLonga(live.inicio || live.agendada_para, conta.tz)} · {duracao(live.janela_coletada_s)} coletada{janelaColeta(live.coletado, conta.tz)}{live.duracao_s ? ` de ${duracao(live.duracao_s)} no ar` : ""}
+        <div className={st.topo}>
+          <div className={st.topoLinha}>
+            <span className={st.meta}>
+              {live.canal.nome} · {dataLonga(live.inicio || live.agendada_para, conta.tz)}{noAr ? ` · ${duracao(noAr)} no ar` : ""}
             </span>
-            {acompanhada != null && (
-              <div className={st.chip} style={{ background: parcialJanela ? "var(--ambT)" : "var(--okT)", borderColor: parcialJanela ? "var(--ambLine)" : "var(--okLine)" }}
-                title="Quanto da transmissão inteira teve o coletor ligado e respondendo (buracos de internet ou de coletor reiniciando não contam)">
-                <span className={st.chipDot} style={{ background: parcialJanela ? "var(--amb)" : "var(--ok)" }} />
-                <span className="tnum" style={{ color: parcialJanela ? "var(--ambInk)" : "var(--okInk)" }}>{pct(acompanhada)} da transmissão acompanhada</span>
-              </div>
-            )}
-            <div className={st.chip} style={{ background: parcialCob ? "var(--ambT)" : "var(--okT)", borderColor: parcialCob ? "var(--ambLine)" : "var(--okLine)" }}
-              title="Fração da janela de coleta (do primeiro ao último minuto coletado) em que o coletor estava ligado e respondendo">
-              <span className={st.chipDot} style={{ background: parcialCob ? "var(--amb)" : "var(--ok)" }} />
-              <span className="tnum" style={{ color: parcialCob ? "var(--ambInk)" : "var(--okInk)" }}>cobertura {pct(live.cobertura)} na janela coletada</span>
+            <div className={st.acoesTopo}>
+              {s && <Link to={`/yt/lives/${live.id}/replay`} className={st.botao}>Ver como foi ao vivo ↺</Link>}
+              <BotaoYouTube url={live.url} />
+              {live.subabas.includes("comparar") && <Link to={`/yt/comparar?ids=${encodeURIComponent(live.id)}`} className={st.botao}>Comparar</Link>}
+              <BotaoDescartar live={live} mudou={reler} />
+              <Compartilhar abrir={setEntrega} />
             </div>
-            {s && <Link to={`/yt/lives/${live.id}/replay`} className={st.replay}>Ver como foi ao vivo ↺</Link>}
-            <BotaoYouTube url={live.url} />
-            <BotaoDescartar live={live} mudou={reler} />
           </div>
           <h1 className={st.titulo}>
             {live.numero && <span className={st.num}>#{live.numero}</span>}
@@ -114,40 +124,30 @@ function LiveColetada({ live, serie, carregandoSerie, reler }: { live: LiveDetal
         <AvisoDescartada live={live} mudou={reler} />
         <ContextoLinks live={live} />
 
-        <div className={st.abas} role="tablist">
-          <button type="button" role="tab" aria-selected={aba === "dados"} className={st.aba} data-ativa={aba === "dados"} onClick={() => ir({ aba: "dados" })}>Dados da coleta</button>
-          <button type="button" role="tab" aria-selected={aba === "relatorio"} className={st.aba} data-ativa={aba === "relatorio"} onClick={() => ir({ aba: "relatorio" })}>
-            {dos.dados?.gerado ? "Relatório final ✓" : "Relatório final · não gerado"}
-          </button>
-        </div>
-
-        {aba === "dados" ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {live.subabas.length > 1 && (
-              <div className={st.seg} role="tablist">
-                {live.subabas.map(k => (
-                  <button key={k} type="button" role="tab" aria-selected={k === sub} className={st.segOpt} data-ativa={k === sub} onClick={() => ir({ sub: k })}>{NOMES_SUB[k]}</button>
-                ))}
-              </div>
-            )}
-            <div key={sub} style={{ display: "flex", flexDirection: "column", gap: 16, animation: "fadeIn .25s ease-out both" }}>
-              {carregandoSerie && live.tem_serie && !s ? <div className={st.carregando}>carregando a série…</div> : (
-                <>
-                  {sub === "resumo" && <><SecaoResumo live={live} s={s} /><SecaoMomentos live={live} /></>}
-                  {sub === "audiencia" && s && <><SecaoAudiencia live={live} s={s} /><SecaoDepois live={live} /></>}
-                  {sub === "chat" && s && d && <><SecaoChat s={s} d={d} /><SecaoConversa live={live} /><SecaoModeracao live={live} /></>}
-                  {sub === "pessoas" && <><SecaoPessoas live={live} /><SecaoApoio live={live} /><SecaoComunidade live={live} /></>}
-                  {sub === "contexto" && <><SecaoVideo live={live} s={s} /><SecaoComparacao live={live} /></>}
-                  {sub === "qualidade" && <SecaoQualidade live={live} s={s} d={d} />}
-                  {sub === "comparar" && <SecaoPosicao id={live.id} />}
-                </>
-              )}
-            </div>
+        {abas.length > 1 && (
+          <div className={st.abas} role="tablist" ref={abasRef}>
+            {abas.map(k => (
+              <button key={k} type="button" role="tab" aria-selected={k === sub} className={st.aba} data-ativa={k === sub} onClick={() => ir(k)}>{NOMES_SUB[k]}</button>
+            ))}
           </div>
-        ) : (
-          <Relatorio live={live} s={serie} estado={dos.dados} recarregar={dos.recarregar} />
         )}
+
+        <div key={sub} style={{ display: "flex", flexDirection: "column", gap: 16, animation: "fadeIn .25s ease-out both" }}>
+          {carregandoSerie && live.tem_serie && !s ? <div className={st.carregando}>carregando a série…</div> : (
+            <>
+              {sub === "resumo" && <VisaoGeral live={live} s={s} ir={k => ir(k, true)} />}
+              {sub === "audiencia" && s && <><SecaoAudiencia live={live} s={s} /><SecaoDepois live={live} /></>}
+              {sub === "chat" && s && d && <><SecaoChat s={s} d={d} /><SecaoMomentos live={live} /><SecaoConversa live={live} /><SecaoModeracao live={live} /></>}
+              {sub === "pessoas" && <><SecaoPessoas live={live} /><SecaoApoio live={live} /><SecaoComunidade live={live} /></>}
+              {sub === "contexto" && <><SecaoVideo live={live} s={s} /><SecaoComparacao live={live} /></>}
+              {sub === "qualidade" && <SecaoQualidade live={live} s={s} d={d} />}
+            </>
+          )}
+        </div>
       </div>
+
+      {entrega === "exportar" && <ExportarModal live={live} fechar={() => setEntrega(null)} />}
+      {entrega === "publicar" && <PublicarModal live={live} fechar={() => setEntrega(null)} />}
     </div>
   );
 }

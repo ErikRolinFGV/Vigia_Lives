@@ -1,9 +1,9 @@
-// Seções que saem da série minuto a minuto: Resumo, Audiência, Chat e
+// Seções que saem da série minuto a minuto: Audiência, Chat e
 // Qualidade da coleta. Os painéis com eixo de tempo dividem a mesma geometria
 // (geo 26) e o mesmo índice de hover.
 import type { LiveDetalhe, Momento, Serie } from "../../api/types";
 import { BarrasHtml, SerieChart, type Marca } from "../../components/charts";
-import { Grade, Kpis, NotaPainel, Painel, SemDado, useHoverSync } from "../../components/blocos";
+import { Grade, NotaPainel, Painel, SemDado, useHoverSync } from "../../components/blocos";
 import { passoTicks, px } from "../../lib/chart";
 import { duracao, hhmm, n, pct } from "../../lib/format";
 import type { Derivados } from "./derivados";
@@ -39,27 +39,6 @@ function PainelAudiencia({ s, live, hover }: { s: Serie; live: LiveDetalhe; hove
           every={passoTicks(s.t.length)} hoverIdx={hover.idx} marcas={marcasMomentos(live.momentos, s)} />
       </div>
     </Painel>
-  );
-}
-
-export function SecaoResumo({ live, s }: { live: LiveDetalhe; s: Serie | null }) {
-  const hover = useHoverSync(s?.t.length ?? 0, GEO);
-  const minutos = s ? s.t.length : null;
-  const nMom = live.momentos.length;
-  const kpis = [
-    { k: "Pico de audiência", v: n(live.pico), n: "assistindo ao mesmo tempo", c: "var(--aud)" },
-    { k: "Pessoas no chat", v: n(live.pessoas), n: live.pico ? `${pct((live.pessoas / live.pico) * 100)} do pico` : "pico não registrado", c: "var(--msg)" },
-    { k: "Mensagens", v: n(live.mensagens_live), n: minutos ? `${n(live.mensagens_live / minutos)} por minuto em média` : "durante a transmissão" },
-    { k: "Momentos", v: n(nMom), n: nMom ? "detectados na coleta" : "nenhum acima do limiar", c: nMom ? "var(--ink)" : "var(--ink3)" },
-  ];
-  return (
-    <>
-      <Kpis itens={kpis} />
-      {s ? <PainelAudiencia s={s} live={live} hover={hover} /> : (
-        <SemDado titulo="Esta coleta não tem série minuto a minuto"
-          texto="Nenhuma leitura de espectadores foi gravada para esta transmissão. Os totais acima vêm do chat coletado; a curva fica marcada em vez de preenchida com número estimado." />
-      )}
-    </>
   );
 }
 
@@ -141,7 +120,7 @@ export function SecaoQualidade({ live, s, d }: { live: LiveDetalhe; s: Serie | n
       </div>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 11, fontSize: 12.5, color: "var(--ink3)" }}>
         <span style={{ flex: 1, minWidth: 260, textWrap: "pretty" }}>
-          Esta faixa é a consulta de audiência. A cobertura de <b style={{ color: "var(--okInk)" }}>{pct(live.cobertura)}</b> do topo da página se refere à coleta do chat dentro da janela em que o coletor esteve ligado
+          Esta faixa é a consulta de audiência. A cobertura de <b style={{ color: "var(--okInk)" }}>{pct(live.cobertura)}</b> se refere à coleta do chat dentro da janela em que o coletor esteve ligado
           ({duracao(live.janela_coletada_s)}{live.duracao_s ? ` de ${duracao(live.duracao_s)} no ar` : ""}) — são duas medidas diferentes.
         </span>
         <span className="mono" style={{ flex: "0 0 auto" }}>custo desta coleta: {n(live.cota_unidades)} un. de cota</span>

@@ -12,8 +12,8 @@ import { useSessao } from "../../state/sessao";
 const MOTIVOS = ["Coleta muito parcial", "Reprise ou conteúdo repetido"];
 
 const pilula = {
-  fontSize: 12.5, fontWeight: 600, color: "var(--ink3)", border: "1px solid var(--line2)", borderRadius: 99,
-  padding: "4px 11px", background: "transparent", cursor: "pointer", whiteSpace: "nowrap" as const,
+  fontSize: 13, fontWeight: 600, color: "var(--ink3)", border: "1px solid var(--line2)", borderRadius: 4,
+  padding: "6px 12px", background: "transparent", cursor: "pointer", whiteSpace: "nowrap" as const,
 };
 
 /** Botão no topo da página de uma coleta encerrada que ainda não foi descartada. */

@@ -5,37 +5,18 @@
 .carregando { padding: 48px 0; color: var(--ink3); font-size: 14px; }
 .erro { background: var(--redT); border: 1px solid var(--redLine); border-radius: 6px; padding: 16px 18px; margin-top: 24px; font-size: 14px; }
 
-.chip { display: flex; align-items: center; gap: 6px; border: 1px solid; border-radius: 99px; padding: 4px 11px; font-size: 12px; font-weight: 600; }
-.chipDot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
-.replay {
-  margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink2); border: 1px solid var(--line2); border-radius: 4px;
-  padding: 7px 13px; text-decoration: none; white-space: nowrap; transition: border-color .18s ease, background .18s ease;
-}
-.replay:hover { border-color: var(--lineH); background: var(--surface); color: var(--ink); }
-
 .titulo {
   font-family: var(--fonte); font-size: clamp(24px, 3vw, 32px); line-height: 1.18; font-weight: 600;
   letter-spacing: -.025em; margin: 0; max-width: 60ch; text-wrap: pretty;
 }
 .num { font-family: var(--fonte); font-weight: 600; color: var(--ink3); margin-right: .35em; }
 
-.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 24px; overflow-x: auto; }
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 20px; overflow-x: auto; scroll-margin-top: 64px; }
 .aba {
   padding: 11px 16px; font-size: 14.5px; font-weight: 500; color: var(--ink3); border: 0; border-bottom: 2px solid transparent;
   background: none; cursor: pointer; margin-bottom: -1px; white-space: nowrap;
 }
-.aba[data-ativa="true"] { font-weight: 700; color: var(--ink); border-bottom-color: var(--red); }
-
-.seg {
-  display: flex; gap: 4px; flex-wrap: wrap; background: var(--s3); border: 1px solid var(--line); border-radius: 4px;
-  padding: 4px; width: fit-content; max-width: 100%;
-}
-.segOpt {
-  padding: 7px 14px; border-radius: 4px; font-size: 13.5px; font-weight: 500; color: var(--ink3); background: transparent;
-  border: 0; cursor: pointer; white-space: nowrap; transition: background .18s ease, color .18s ease;
-}
-.segOpt:hover { color: var(--ink); }
-.segOpt[data-ativa="true"] { font-weight: 700; color: var(--ink); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.aba[data-ativa="true"] { font-weight: 600; color: var(--ink); border-bottom-color: var(--marca); }
 
 /* estados (perdida, agendada, ao vivo) */
 .selo { display: flex; align-items: center; gap: 7px; border: 1px solid; border-radius: 99px; padding: 5px 12px; margin-bottom: 14px; width: fit-content; }
@@ -54,3 +35,57 @@
   cursor: pointer; background: none; text-decoration: none; white-space: nowrap; transition: border-color .18s ease, background .18s ease;
 }
 .botao:hover { border-color: var(--lineH); background: var(--surface); }
+
+/* topo da live coletada */
+.topo { padding: 28px 0 16px; }
+.topoLinha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.meta { font-size: 13px; color: var(--ink3); }
+.acoesTopo { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.botaoPri {
+  font-size: 13px; font-weight: 600; color: var(--onAccent); background: var(--accent); border: 1px solid var(--accent); border-radius: 4px;
+  padding: 6px 12px; cursor: pointer; white-space: nowrap; transition: background .15s ease;
+}
+.botaoPri:hover { background: var(--accentH); }
+.acoesTopo .botao { font-size: 13px; padding: 6px 12px; }
+.menuWrap { position: relative; }
+.menuFundo { position: fixed; inset: 0; z-index: 20; }
+.menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 21; min-width: 180px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--hoverShadow);
+  display: flex; flex-direction: column;
+}
+.menu button { text-align: left; background: none; border: 0; padding: 8px 12px; border-radius: 4px; font-size: 14px; cursor: pointer; color: var(--ink); }
+.menu button:hover, .menu button:focus-visible { background: var(--s3); }
+
+/* visão geral: KPIs e um cartão por seção */
+.visao { display: flex; flex-direction: column; gap: 16px; }
+.kpis {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--div);
+  border: 1px solid var(--line); border-radius: 6px; overflow: hidden; box-shadow: var(--cardShadow);
+}
+.kpi { background: var(--surface); padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kpi span { font-size: 12.5px; color: var(--ink3); }
+.kpi b { font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 980px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.secCartao { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--cardShadow); min-width: 0; }
+.secCab { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--div); }
+.secTitulo { margin: 0; font-size: 15px; font-weight: 600; }
+.mais { margin-left: auto; background: none; border: 0; color: var(--marcaInk); font-size: 13px; cursor: pointer; padding: 4px 0; white-space: nowrap; }
+.mais:hover { text-decoration: underline; }
+.miniKpis { display: flex; flex-wrap: wrap; gap: 8px 32px; padding: 12px 16px 4px; }
+.miniKpis div { display: flex; flex-direction: column; }
+.miniKpis span { font-size: 12px; color: var(--ink3); }
+.miniKpis b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.miniKpis small { font-size: 12px; color: var(--ink3); font-weight: 400; }
+.secGrafico { padding: 0 12px 8px; }
+.leitura { font-size: 12.5px; color: var(--ink2); text-align: right; min-height: 19px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
+.faixas { padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+.faixasRot { font-size: 12px; color: var(--ink3); }
+.faixaColeta { padding: 12px 16px 14px; }
+.faixaTrilho { display: flex; gap: 1px; height: 22px; }
+.faixaTrilho span { flex: 1; min-width: 0; border-radius: 1px; }
+.faixaEixo { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink3); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.legendaC { display: flex; gap: 16px; font-size: 12px; color: var(--ink3); margin-top: 8px; }
+.legendaC i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }

@@ -12,7 +12,6 @@ import { useSessao } from "../state/sessao";
 
 const card = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 6, padding: "20px 22px" } as const;
 const rot = { fontSize: 11.5, letterSpacing: ".06em", textTransform: "uppercase" as const, color: "var(--ink3)" };
-const COR = { aud: "var(--aud)", msg: "var(--msg)", part: "var(--part)", ink3: "var(--ink3)" } as const;
 
 export function Publico() {
   const { canal = "", slug = "" } = useParams();
@@ -31,7 +30,6 @@ export function Publico() {
   if (!r) return casca(<div style={{ padding: 48, color: "var(--ink3)" }}>carregando o relatório…</div>);
 
   const tz = conta.tz;
-  const d = r.dossie;
   const enquete = r.comunidade.enquetes.find(e => e.detalhe);
   const kpis = [
     { k: "Pico de audiência", v: n(r.pico), s: "assistindo ao mesmo tempo", c: "var(--aud)" },
@@ -73,14 +71,6 @@ export function Publico() {
         ))}
       </div>
 
-      {d && (
-        <div style={{ background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: 6, padding: "26px 28px" }}>
-          <div style={{ ...rot, marginBottom: 14 }}>Como essa live performou</div>
-          <div style={{ fontSize: "clamp(19px,2.2vw,25px)", lineHeight: 1.38, fontWeight: 600, letterSpacing: "-.015em", maxWidth: "44ch", textWrap: "pretty" }}>{d.veredito}</div>
-          <div style={{ fontSize: 15.5, color: "var(--ink2)", marginTop: 14, maxWidth: "62ch", textWrap: "pretty" }}>{d.veredito_sub}</div>
-        </div>
-      )}
-
       {r.serie && (
         <>
           <div style={{ ...card, background: "var(--audT)", borderColor: "var(--audLine)", paddingBottom: 8 }}>
@@ -92,28 +82,6 @@ export function Publico() {
             <div style={{ fontFamily: "var(--fonte)", fontSize: 15.5, fontWeight: 700 }}>Fração que escreveu no chat</div>
             <div style={{ fontSize: 12.5, color: "var(--ink3)", marginBottom: 6 }}>mesmo eixo de tempo do gráfico acima</div>
             <SerieChart vals={r.serie.part} times={r.serie.t} H={180} tipo="linha" cor="var(--part)" kind="pct" fs={13} every={passoTicks(r.serie.t.length)} />
-          </div>
-        </>
-      )}
-
-      {d && (
-        <>
-          <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-            {d.insights.map(i => (
-              <div key={i.titulo} style={{ ...card, borderLeft: "3px solid var(--msg)", borderRadius: 6, padding: "16px 19px" }}>
-                <div style={{ fontFamily: "var(--fonte)", fontSize: 15.5, fontWeight: 700, marginBottom: 5 }}>{i.titulo}</div>
-                <div style={{ fontSize: 14.5, color: "var(--ink2)", textWrap: "pretty" }}>{i.texto}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 16 }}>
-            {d.achados.map(a => (
-              <div key={a.rotulo} style={card}>
-                <div style={rot}>{a.rotulo}</div>
-                <div className="tnum" style={{ fontFamily: "var(--fonte)", fontSize: 30, fontWeight: 700, color: COR[a.cor], margin: "8px 0 4px" }}>{a.valor} <span style={{ fontSize: 13, fontWeight: 400, color: "var(--ink3)" }}>{a.unidade}</span></div>
-                <div style={{ fontSize: 13.5, color: "var(--ink2)", textWrap: "pretty" }}>{a.texto}</div>
-              </div>
-            ))}
           </div>
         </>
       )}

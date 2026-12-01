@@ -12,8 +12,8 @@ import { Erro } from "./basicos";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
 
 const pilula = {
-  fontSize: 12.5, fontWeight: 600, color: "var(--ink2)", border: "1px solid var(--line2)", borderRadius: 99,
-  padding: "4px 11px", background: "var(--s3)", textDecoration: "none", whiteSpace: "nowrap" as const,
+  fontSize: 13, fontWeight: 600, color: "var(--ink2)", border: "1px solid var(--line2)", borderRadius: 4,
+  padding: "6px 12px", background: "var(--surface)", textDecoration: "none", whiteSpace: "nowrap" as const,
 };
 
 /** Abre a live (no minuto do trecho, se for um) em outra aba. */

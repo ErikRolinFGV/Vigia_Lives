@@ -13,7 +13,8 @@ from pydantic import BaseModel
 from collector import db, yt
 
 from .. import dossie, secoes
-from ..deps import conexao
+from ..deps import conexao, escopo
+from ..escopo import Escopo
 from ..transmissoes import SEM_COLETA, acompanhada_pct, janela_coletada_s, medir, serie
 from .. import trechos
 from .lives import _live_ou_404, detalhe
@@ -73,7 +74,7 @@ def _arquivo(conteudo, nome, tipo):
 
 
 @router.get("/lives/{video_id}/export.{fmt}")
-def exportar(video_id: str, fmt: str, con: sqlite3.Connection = Depends(conexao)):
+def exportar(video_id: str, fmt: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     """
     Arquivo para o pesquisador: leva tudo o que a coleta guardou, inclusive
     custo de cota, mas nunca texto de chat nem identificador de autor.
@@ -94,12 +95,11 @@ def exportar(video_id: str, fmt: str, con: sqlite3.Connection = Depends(conexao)
         return _arquivo(buf.getvalue(), base + ".csv", "text/csv; charset=utf-8")
     if fmt == "json":
         obj = {
-            "transmissao": detalhe(video_id, con),
+            "transmissao": detalhe(video_id, con, e),
             "serie": serie(con, video_id),
             "secoes": {k: f(con, video_id, "publica") for k, f in secoes.SECOES.items()},
             "custo_cota": {r["metodo"]: r["u"] for r in con.execute(
                 "SELECT metodo, SUM(custo_unidades) u FROM coleta_log WHERE video_id=? GROUP BY metodo", (video_id,))},
-            "dossie": dossie.ler(con, video_id),
             "gerado_em": db.agora(),
         }
         return _arquivo(json.dumps(obj, ensure_ascii=False, indent=2), base + ".json", "application/json")
@@ -181,8 +181,9 @@ def publico(canal_slug: str, slug: str, con: sqlite3.Connection = Depends(conexa
     c = con.execute("SELECT nome, handle, foto_url FROM canal WHERE canal_id=?", (l["canal_id"],)).fetchone()
     s = serie(con, vid)
     chat = secoes._chat(con, vid)
-    d = dossie.ler(con, vid)
-    det = detalhe(vid, con)
+    # a publicacao ja autoriza esta live; o detalhe so da o trecho e o aviso
+    # de outro link sem coleta (um booleano), entao le o canal inteiro
+    det = detalhe(vid, con, Escopo(con, {"usuario": "publico", "papel": "admin"}))
     return {
         "canal": {"nome": c["nome"], "handle": c["handle"], "foto": c["foto_url"]},
         "titulo": l["titulo"], "inicio": l["inicio_real"], "duracao_s": l["duracao_segundos"],
@@ -193,7 +194,6 @@ def publico(canal_slug: str, slug: str, con: sqlite3.Connection = Depends(conexa
             "SELECT offset_segundos t, tipo, magnitude, url_timestamp url FROM momento WHERE video_id=? AND offset_segundos >= 0 ORDER BY offset_segundos", (vid,))],
         "serie": {"t": s["t"], "esp": s["esp"], "part": s["part"]} if s else None,
         "comunidade": secoes.comunidade(con, vid, "publica"),
-        "dossie": {k: d[k] for k in ("veredito", "veredito_sub", "insights", "recomendacao", "achados", "modelo", "gerado_em")} if d else None,
         "publicado": {"em": p["emitido_em"], "autor_nome": p["autor_nome"], "instituicao": p["instituicao"], "orcid": p["orcid"]},
         "url_video": trechos.url_video(vid, ini=(det.get("trecho") or {}).get("ini")),
         # o mesmo conteudo passou ao mesmo tempo em outro link sem coleta:
