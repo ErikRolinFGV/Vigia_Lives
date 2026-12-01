@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from collector import config, db, processo, registro, yt
 
+from .. import fama
 from ..deps import LIMITE_SLOTS, conexao, escopo
 from ..escopo import NOME_PLANO, Escopo
 
@@ -26,11 +27,15 @@ def _nao_subiu(msg):
 
 @router.get("/plano")
 def plano(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """O plano da conta e o que ela ja usou dele: canais proprios e perguntas a Fama."""
     vigiados = [r[0] for r in con.execute("SELECT canal_id FROM canal WHERE vigiado = 1 AND removido_em IS NULL")]
+    acesso = con.execute("SELECT expira_em FROM acesso WHERE usuario = ?", (e.usuario,)).fetchone()
+    base = {"papel": e.papel, "expira_em": acesso["expira_em"] if acesso else None, "fama": fama.uso(con, e)}
     if e.admin:
-        return {"nome": "Pesquisa", "limite_slots": LIMITE_SLOTS, "em_uso": len(vigiados)}
+        # admin: a capacidade e a da Lively inteira, nao a de um plano
+        return {**base, "nome": "Administrador", "limite_slots": LIMITE_SLOTS, "em_uso": len(vigiados)}
     nome = "Visitante" if e.papel == "visitante" else NOME_PLANO.get(e.plano or "gratuito", "Gratuito")
-    return {"nome": nome, "limite_slots": e.limite_proprio or LIMITE_SLOTS,
+    return {**base, "nome": nome, "limite_slots": e.limite_proprio or LIMITE_SLOTS,
             "em_uso": sum(1 for c in vigiados if c in e.proprios)}
 
 

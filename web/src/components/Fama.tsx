@@ -1,15 +1,26 @@
 // Fama: o botão e o painel da assistente de IA (plano Empresarial).
 // A Fama só responde com números agregados e indica os momentos; quem não é
 // do plano Empresarial vê o aviso do plano no lugar da conversa.
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { api, useApi } from "../api/client";
-import type { FamaEstado, FamaFonte, FamaResposta, Ficha, ListaFichas } from "../api/types";
-import { dataCurta, nomeLive } from "../lib/format";
+import type { FamaConversa, FamaConversaResumo, FamaEstado, FamaFonte, FamaResposta, Ficha, ListaFichas } from "../api/types";
+import { dataCurta, dataHora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./Fama.module.css";
 
 type Modo = "lives" | "ajuda";
+type Vista = "conversa" | "historico";
+
+// a ultima conversa, para voltar a ela ao reabrir (ou recarregar) dentro de 12 h
+const CHAVE_ULTIMA = "lively.fama.ultima";
+const RETOMAR_MS = 12 * 3600 * 1000;
+function lerUltima(): { id: number; em: number } | null {
+  try { const v = localStorage.getItem(CHAVE_ULTIMA); return v ? JSON.parse(v) : null; } catch { return null; }
+}
+function gravarUltima(id: number | null) {
+  try { if (id == null) localStorage.removeItem(CHAVE_ULTIMA); else localStorage.setItem(CHAVE_ULTIMA, JSON.stringify({ id, em: Date.now() })); } catch { /* sem storage */ }
+}
 type Msg = { papel: "pessoa" | "fama"; texto: string; fontes?: FamaFonte[]; erro?: boolean };
 
 const SUGESTOES: Record<Modo, string[]> = {
@@ -85,6 +96,41 @@ function Escolher({ fichas, ids, max, mudar, fechar }: { fichas: Ficha[]; ids: s
   );
 }
 
+function Historico({ abrir, atual }: { abrir: (id: number) => void; atual: number | null }) {
+  const { conta } = useSessao();
+  const lista = useApi<{ conversas: FamaConversaResumo[]; guarda_dias: number }>("/fama/conversas");
+  const [apagando, setApagando] = useState<number | null>(null);
+  const apagar = async (id: number) => {
+    await api(`/fama/conversas/${id}`, { method: "DELETE" }).catch(() => undefined);
+    if (id === lerUltima()?.id) gravarUltima(null);
+    setApagando(null);
+    lista.recarregar();
+  };
+  if (!lista.dados) return <div className={s.vazio}>{lista.erro ? lista.erro.message : "…"}</div>;
+  return (
+    <div className={s.historico}>
+      {!lista.dados.conversas.length && <div className={s.vazio}>Nenhuma conversa ainda.</div>}
+      {lista.dados.conversas.map(c => (
+        <div key={c.id} className={s.hItem} data-atual={c.id === atual}>
+          <button type="button" className={s.hAbrir} onClick={() => abrir(c.id)}>
+            <span className={s.hTitulo}>{c.titulo}</span>
+            <span className={s.hMeta}>{dataHora(c.atualizada_em, conta.tz)} · {c.perguntas} {c.perguntas === 1 ? "pergunta" : "perguntas"}</span>
+          </button>
+          {apagando === c.id ? (
+            <span className={s.hConfirma}>
+              <button type="button" onClick={() => apagar(c.id)}>Apagar</button>
+              <button type="button" onClick={() => setApagando(null)}>Manter</button>
+            </span>
+          ) : (
+            <button type="button" className={s.hApagar} onClick={() => setApagando(c.id)} aria-label="Apagar conversa" title="Apagar conversa">×</button>
+          )}
+        </div>
+      ))}
+      <div className={s.hNota}>As conversas ficam guardadas por {lista.dados.guarda_dias} dias.</div>
+    </div>
+  );
+}
+
 function Painel({ fechar }: { fechar: () => void }) {
   const { pathname } = useLocation();
   const estado = useApi<FamaEstado>("/fama/estado");
@@ -103,7 +149,36 @@ function Painel({ fechar }: { fechar: () => void }) {
   const [conversa, setConversa] = useState<number | null>(null);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
+  const [vista, setVista] = useState<Vista>("conversa");
+  const [usadas, setUsadas] = useState<number | null>(null);
   const fim = useRef<HTMLDivElement>(null);
+  const retomou = useRef(false);
+
+  const limite = estado.dados?.limite_mes ?? null;
+  const usadasMes = usadas ?? estado.dados?.usadas_mes ?? 0;
+  const restantes = limite != null ? Math.max(0, limite - usadasMes) : null;
+
+  const abrir = useCallback(async (id: number) => {
+    try {
+      const c = await api<FamaConversa>(`/fama/conversas/${id}`);
+      setMsgs(c.mensagens.map(m => ({ papel: m.papel, texto: m.texto, fontes: m.fontes ?? undefined })));
+      setConversa(c.id);
+      const ultima = [...c.mensagens].reverse().find(m => m.papel === "pessoa");
+      if (ultima?.lives?.length) { setIds(ultima.lives); setModo("lives"); }
+      gravarUltima(c.id);
+    } catch {
+      gravarUltima(null);
+    }
+    setVista("conversa");
+  }, []);
+
+  // volta para a conversa de ate 12 h atras (o painel fechado ou a pagina recarregada nao perdem nada)
+  useEffect(() => {
+    if (!liberada || retomou.current) return;
+    retomou.current = true;
+    const u = lerUltima();
+    if (u && Date.now() - u.em < RETOMAR_MS) abrir(u.id);
+  }, [liberada, abrir]);
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs, pensando]);
   useEffect(() => {
@@ -116,7 +191,7 @@ function Painel({ fechar }: { fechar: () => void }) {
 
   const enviar = async (pergunta: string) => {
     const p = pergunta.trim();
-    if (!p || pensando) return;
+    if (!p || pensando || restantes === 0) return;
     setMsgs(m => [...m, { papel: "pessoa", texto: p }]);
     setTexto("");
     setPensando(true);
@@ -126,6 +201,8 @@ function Painel({ fechar }: { fechar: () => void }) {
         body: JSON.stringify({ pergunta: p, lives: modo === "lives" ? ids : [], conversa }),
       });
       setConversa(r.conversa);
+      gravarUltima(r.conversa);
+      setUsadas(usadasMes + 1);
       setMsgs(m => [...m, { papel: "fama", texto: r.resposta, fontes: r.fontes }]);
     } catch (e) {
       setMsgs(m => [...m, { papel: "fama", texto: (e as Error).message, erro: true }]);
@@ -134,14 +211,19 @@ function Painel({ fechar }: { fechar: () => void }) {
     }
   };
   const submeter = (e: FormEvent) => { e.preventDefault(); enviar(texto); };
-  const nova = () => { setMsgs([]); setConversa(null); };
+  const nova = () => { setMsgs([]); setConversa(null); gravarUltima(null); setVista("conversa"); };
 
   return (
     <aside className={s.painel} role="dialog" aria-label="Fama">
       <div className={s.cab}>
         <img src="/logo.svg" alt="" className={s.cabLogo} />
         <span className={s.cabNome}>Fama</span>
-        {msgs.length > 0 && <button type="button" className={s.cabNova} onClick={nova}>Nova conversa</button>}
+        {liberada && (
+          <span className={s.cabAcoes}>
+            <button type="button" className={s.cabBotao} data-on={vista === "historico"} onClick={() => setVista(v => (v === "historico" ? "conversa" : "historico"))}>Histórico</button>
+            {(msgs.length > 0 || vista === "historico") && <button type="button" className={s.cabBotao} onClick={nova}>Nova conversa</button>}
+          </span>
+        )}
         <button type="button" className={s.fechar} onClick={fechar} aria-label="Fechar">×</button>
       </div>
 
@@ -150,6 +232,8 @@ function Painel({ fechar }: { fechar: () => void }) {
           <img src="/logo.svg" alt="" />
           <b>{estado.dados?.texto ?? estado.erro?.message ?? "A Fama não está disponível."}</b>
         </div>
+      ) : vista === "historico" ? (
+        <Historico abrir={abrir} atual={conversa} />
       ) : (
         <>
           <div className={s.ctx}>
@@ -200,12 +284,17 @@ function Painel({ fechar }: { fechar: () => void }) {
             <div ref={fim} />
           </div>
 
+          {restantes != null && restantes <= 20 && (
+            <div className={s.restam} data-zero={restantes === 0}>
+              {restantes === 0 ? `Você usou as ${limite} perguntas deste mês.` : `Restam ${restantes} ${restantes === 1 ? "pergunta" : "perguntas"} este mês.`}
+            </div>
+          )}
           <form className={s.entrada} onSubmit={submeter}>
             <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={1} maxLength={2000}
               placeholder={modo === "ajuda" ? "Pergunte sobre a Lively" : ids.length ? "Pergunte sobre estas lives" : "Pergunte sobre as suas lives"}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(texto); } }}
               aria-label="Pergunta para a Fama" />
-            <button type="submit" disabled={!texto.trim() || pensando} aria-label="Enviar">↑</button>
+            <button type="submit" disabled={!texto.trim() || pensando || restantes === 0} aria-label="Enviar">↑</button>
           </form>
         </>
       )}

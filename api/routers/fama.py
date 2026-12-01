@@ -37,6 +37,18 @@ def perguntar(corpo: Pergunta, con: sqlite3.Connection = Depends(conexao), e: Es
         raise HTTPException(x.status, x.msg)
 
 
+@router.get("/fama/conversas")
+def listar(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    fama.limpar(con)
+    return {"conversas": fama.conversas(con, e.usuario), "guarda_dias": fama.GUARDA_DIAS}
+
+
+@router.delete("/fama/conversas/{conversa_id}", status_code=204)
+def apagar(conversa_id: int, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    if not fama.apagar(con, e.usuario, conversa_id):
+        raise HTTPException(404, "Conversa não encontrada.")
+
+
 @router.get("/fama/conversas/{conversa_id}")
 def conversa(conversa_id: int, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     c = con.execute("SELECT * FROM fama_conversa WHERE id = ? AND usuario = ?", (conversa_id, e.usuario)).fetchone()

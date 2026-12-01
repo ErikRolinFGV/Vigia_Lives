@@ -173,7 +173,7 @@ export function AppLayout() {
           </main>
         </div>
 
-        {conta && <ContaDrawer fechar={() => setConta(false)} mostrarTrocar={false} />}
+        {conta && <ContaDrawer fechar={() => setConta(false)} />}
         {ajuda && <AjudaDrawer fechar={() => setAjuda(false)} />}
         {vigia && <VigiaModal saude={saude} fechar={() => setVigia(false)} />}
         <Fama />

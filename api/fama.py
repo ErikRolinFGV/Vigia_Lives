@@ -408,6 +408,40 @@ def usadas_no_mes(con, usuario):
                        (usuario, mes)).fetchone()[0]
 
 
+def uso(con, e: Escopo):
+    """Perguntas do mes, limite e quando renova; o admin ve tambem o gasto do mes."""
+    agora = datetime.now(timezone.utc)
+    prox = (agora.replace(day=1) + timedelta(days=32)).replace(day=1)
+    out = {"incluida": pode(e), "usadas": usadas_no_mes(con, e.usuario),
+           "limite": None if e.admin else LIMITE_MES, "renova_em": prox.strftime("%Y-%m-%d")}
+    if e.admin:
+        out["gasto_mes_usd"] = round(con.execute(
+            "SELECT COALESCE(SUM(custo_usd), 0) FROM fama_uso WHERE em >= ?", (agora.strftime("%Y-%m-01"),)).fetchone()[0], 2)
+    return out
+
+
+def conversas(con, usuario, limite=50):
+    """As conversas da conta, da mais recente: a primeira pergunta vira o titulo."""
+    rows = con.execute(
+        """SELECT c.id, c.criada_em, c.atualizada_em,
+                  (SELECT texto FROM fama_mensagem WHERE conversa_id = c.id AND papel = 'pessoa' ORDER BY id LIMIT 1) titulo,
+                  (SELECT COUNT(*) FROM fama_mensagem WHERE conversa_id = c.id AND papel = 'pessoa') perguntas
+           FROM fama_conversa c WHERE c.usuario = ?
+           ORDER BY c.atualizada_em DESC LIMIT ?""", (usuario, limite)).fetchall()
+    return [{"id": r["id"], "titulo": r["titulo"], "perguntas": r["perguntas"],
+             "criada_em": r["criada_em"], "atualizada_em": r["atualizada_em"]} for r in rows if r["perguntas"]]
+
+
+def apagar(con, usuario, conversa_id):
+    c = con.execute("SELECT id FROM fama_conversa WHERE id = ? AND usuario = ?", (conversa_id, usuario)).fetchone()
+    if not c:
+        return False
+    con.execute("DELETE FROM fama_mensagem WHERE conversa_id = ?", (conversa_id,))
+    con.execute("DELETE FROM fama_conversa WHERE id = ?", (conversa_id,))
+    con.commit()
+    return True
+
+
 def limpar(con):
     """Conversa com mais de 30 dias sai (politica do YouTube para dado lido com a chave)."""
     corte = (datetime.now(timezone.utc) - timedelta(days=GUARDA_DIAS)).isoformat(timespec="seconds")

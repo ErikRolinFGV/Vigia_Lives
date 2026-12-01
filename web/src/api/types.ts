@@ -5,6 +5,10 @@ export type Plano = {
   nome: string;
   limite_slots: number;
   em_uso: number;
+  papel?: "admin" | "usuario" | "visitante";
+  expira_em?: string | null;
+  // perguntas à Fama no mês; limite null = sem limite (admin)
+  fama?: { incluida: boolean; usadas: number; limite: number | null; renova_em: string; gasto_mes_usd?: number };
 };
 
 // perdida: devia ser coletada e não foi (falha). nao_escolhida: ninguém escolheu coletar (decisão).
@@ -303,7 +307,9 @@ export type Comparacao = FichaBase & { fichas: Ficha[]; detalhes: Record<string,
 
 // ---- Fama, a assistente de IA (api/fama.py)
 
-export type FamaEstado = { liberada: boolean; motivo: "plano" | "desligada" | null; texto: string | null; max_lives?: number };
+export type FamaEstado = { liberada: boolean; motivo: "plano" | "desligada" | null; texto: string | null; max_lives?: number; limite_mes?: number | null; usadas_mes?: number };
+export type FamaConversaResumo = { id: number; titulo: string; perguntas: number; criada_em: string; atualizada_em: string };
+export type FamaConversa = { id: number; mensagens: { papel: "pessoa" | "fama"; texto: string; em: string; lives: string[] | null; fontes: FamaFonte[] | null }[] };
 export type FamaFonte = { ferramenta: string; rotulo: string; live: string | null };
 export type FamaResposta = {
   conversa: number; resposta: string; fontes: FamaFonte[];

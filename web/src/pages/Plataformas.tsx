@@ -68,7 +68,7 @@ export function Plataformas() {
         </div>
       </div>
 
-      {conta && <ContaDrawer fechar={() => setConta(false)} mostrarTrocar={false} />}
+      {conta && <ContaDrawer fechar={() => setConta(false)} />}
     </div>
   );
 }

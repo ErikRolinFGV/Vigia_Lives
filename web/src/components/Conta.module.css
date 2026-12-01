@@ -1,0 +1,54 @@
+/* Sua conta: painel lateral no estilo das telas da Lively (cartões brancos, cantos de 4–6 px). */
+.painel {
+  margin-left: auto; height: 100%; width: min(420px, 100%); background: var(--surface); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; overflow-y: auto; animation: entrar .2s ease-out both;
+}
+@keyframes entrar { from { transform: translateX(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+.topo { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--div); }
+.titulo { flex: 1; font-size: 17px; font-weight: 600; }
+.corpo { padding: 20px; display: flex; flex-direction: column; gap: 24px; flex: 1; }
+.rodape { padding: 14px 20px 20px; border-top: 1px solid var(--div); }
+
+.quem { display: flex; align-items: center; gap: 14px; }
+.foto { cursor: pointer; flex: 0 0 auto; border-radius: 50%; }
+.foto:focus-within { outline: 2px solid var(--marca); outline-offset: 2px; }
+.quemTexto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.nomeLinha { display: flex; align-items: baseline; gap: 10px; min-width: 0; max-width: 100%; }
+.nome { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.nomeEdit { display: flex; gap: 8px; width: 100%; }
+.sub { font-size: 13px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.link { background: none; border: 0; padding: 0; font-size: 13px; color: var(--marcaInk); cursor: pointer; }
+.link:hover { text-decoration: underline; }
+
+.rotulo { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
+.cartao { border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; background: var(--s2); }
+.planoTopo { display: flex; flex-direction: column; gap: 2px; }
+.planoNome { font-size: 20px; font-weight: 600; }
+.medidor { display: flex; flex-direction: column; gap: 6px; }
+.medidorLinha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.medidorLinha span:first-child { color: var(--ink2); }
+.barra { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.barra i { display: block; height: 100%; border-radius: 3px; transition: width .4s ease; }
+.mudo { color: var(--ink3); font-size: 13px; }
+.nota { font-size: 12.5px; color: var(--ink3); }
+
+.grupo { display: flex; flex-direction: column; gap: 12px; }
+.campoRot { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); }
+.campo {
+  height: 34px; border: 1px solid var(--line2); border-bottom-color: var(--ink3); border-radius: 4px; padding: 0 10px;
+  background: var(--surface); color: var(--ink); font-size: 14px; min-width: 0; width: 100%;
+}
+.campo:focus { outline: none; border-color: var(--marca); box-shadow: 0 0 0 1px var(--marca); }
+.erro { font-size: 12px; color: var(--redInk); }
+.linhaCampo { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 14px; color: var(--ink2); }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; justify-self: start; }
+.seg button { background: none; border: 0; padding: 6px 14px; font-size: 13.5px; color: var(--ink2); cursor: pointer; }
+.seg button[data-on="true"] { background: var(--marcaT); color: var(--marcaInk); font-weight: 600; }
+.botaoPri { background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: 0 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.botaoPri:hover { background: var(--accentH); }
+
+.sair {
+  width: 100%; height: 38px; border: 1px solid var(--line2); border-radius: 4px; background: var(--surface);
+  color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.sair:hover { border-color: var(--redLine); color: var(--redInk); }
