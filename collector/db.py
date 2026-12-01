@@ -183,6 +183,8 @@ def migrar(con):
     _add_coluna(con, "acesso", "google_sub", "TEXT")
     # plano da conta fixa (papel usuario): gratuito, pesquisador ou empresarial
     _add_coluna(con, "acesso", "plano", "TEXT")
+    # quando a conta viu (ou fechou) o tutorial do app: nulo = abre sozinho na proxima entrada
+    _add_coluna(con, "acesso", "tutorial_visto_em", "TEXT")
     con.execute("UPDATE acesso SET plano = 'gratuito' WHERE papel = 'usuario' AND plano IS NULL")
     con.execute("CREATE UNIQUE INDEX IF NOT EXISTS acesso_email ON acesso(email) WHERE email IS NOT NULL")
     con.execute("CREATE UNIQUE INDEX IF NOT EXISTS acesso_google ON acesso(google_sub) WHERE google_sub IS NOT NULL")

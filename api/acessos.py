@@ -155,7 +155,7 @@ def situacao(c):
 def publica(c):
     """O que a interface pode saber da conta (nunca o hash)."""
     return {"usuario": c["usuario"], "papel": c["papel"], "plano": c.get("plano"), "expira_em": c["expira_em"],
-            "email": c.get("email")}
+            "email": c.get("email"), "tutorial_visto": bool(c.get("tutorial_visto_em"))}
 
 
 def _plano_de(papel, plano, atual=None):

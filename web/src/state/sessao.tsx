@@ -17,7 +17,7 @@ export type Conta = {
   notif: Notif;
 };
 
-export type Acesso = { usuario: string; papel: "admin" | "usuario" | "visitante"; plano?: "gratuito" | "pesquisador" | "empresarial" | null; expira_em: string | null; email?: string | null };
+export type Acesso = { usuario: string; papel: "admin" | "usuario" | "visitante"; plano?: "gratuito" | "pesquisador" | "empresarial" | null; expira_em: string | null; email?: string | null; tutorial_visto?: boolean };
 
 type Sessao = {
   logado: boolean;
@@ -30,6 +30,7 @@ type Sessao = {
   sair: () => void;
   atualizar: (p: Partial<Conta>) => void;
   setTema: (t: Tema) => void;
+  marcarTutorial: () => void;   // a conta já viu o tutorial: não abre mais sozinho
   alternarTema: () => void;
   nomeConta: string;
   iniciais: string;
@@ -104,6 +105,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const atualizar = useCallback((p: Partial<Conta>) =>
     setEstado(s => ({ ...s, conta: { ...s.conta, ...p } })), []);
   const alternarTema = useCallback(() => setTemaState(t => (t === "claro" ? "escuro" : "claro")), []);
+  const marcarTutorial = useCallback(() => {
+    setAcesso(a => (a ? { ...a, tutorial_visto: true } : a));
+    api("/auth/tutorial", { method: "POST" }).catch(() => { /* sem rede: abre de novo na próxima entrada */ });
+  }, []);
 
   const valor = useMemo<Sessao>(() => {
     const email = acesso?.usuario || estado.conta.email || "pesquisa@vigia.app";
@@ -114,10 +119,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       logado: !!acesso, verificando, acesso, admin: acesso?.papel === "admin",
       conta: { ...estado.conta, email },
       tema, entrar, sair, atualizar,
-      setTema: setTemaState, alternarTema,
+      setTema: setTemaState, alternarTema, marcarTutorial,
       nomeConta, iniciais,
     };
-  }, [estado, acesso, verificando, tema, entrar, sair, atualizar, alternarTema]);
+  }, [estado, acesso, verificando, tema, entrar, sair, atualizar, alternarTema, marcarTutorial]);
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

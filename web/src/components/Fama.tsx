@@ -341,7 +341,7 @@ export function Fama() {
   return (
     <>
       {!aberto && (
-        <button type="button" className={s.botao} onClick={abrir} data-imprimir="nao">
+        <button type="button" className={s.botao} onClick={abrir} data-imprimir="nao" data-tour="fama">
           <span className={s.disco}><img src="/logo-azul.svg" alt="" /></span>
           Perguntar à Fama
         </button>

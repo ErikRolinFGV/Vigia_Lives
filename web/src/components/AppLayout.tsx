@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
@@ -6,7 +6,7 @@ import { useSessao } from "../state/sessao";
 import { useSaude } from "../state/saude";
 import { ContaBotao, ThemeToggle } from "./basicos";
 import { ContaDrawer } from "./ContaDrawer";
-import { AjudaDrawer } from "./AjudaDrawer";
+import { Tutorial, passosDoTutorial } from "./Tutorial";
 import { Fama } from "./Fama";
 import { VigiaModal } from "./ModaisCanal";
 import s from "./layout.module.css";
@@ -21,7 +21,7 @@ export type Crumb = {
   tag?: { t: string; bg: string; bd: string; ink: string; dot?: string };
 };
 
-type Shell = { setCrumbs: (c: Crumb[]) => void; abrirAjuda: () => void };
+type Shell = { setCrumbs: (c: Crumb[]) => void; abrirTutorial: () => void };
 const ShellCtx = createContext<Shell | null>(null);
 
 /** A página declara o próprio caminho (depois de "Canais"). */
@@ -86,7 +86,7 @@ const ICONE: Record<string, ReactNode> = {
 
 function Item({ to, icone, rotulo, ativo, conta }: { to: string; icone: string; rotulo: string; ativo: boolean; conta?: number }) {
   return (
-    <Link to={to} className={`${s.item} ${ativo ? s.on : ""}`} aria-current={ativo ? "page" : undefined}>
+    <Link to={to} className={`${s.item} ${ativo ? s.on : ""}`} aria-current={ativo ? "page" : undefined} data-tour={icone}>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>{ICONE[icone]}</svg>{rotulo}
       {!!conta && <span className={s.conta} aria-label={`${conta} ao vivo`}>{conta}</span>}
     </Link>
@@ -95,16 +95,22 @@ function Item({ to, icone, rotulo, ativo, conta }: { to: string; icone: string; 
 
 export function AppLayout() {
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
-  const [ajuda, setAjuda] = useState(false);
+  const [tutorial, setTutorial] = useState(false);
   const [conta, setConta] = useState(false);
   const [busca, setBusca] = useState("");
   const nav = useNavigate();
   const { pathname } = useLocation();
-  const { admin } = useSessao();
+  const { admin, acesso, marcarTutorial } = useSessao();
   const [vigia, setVigia] = useState(false);
   const saude = useSaude();
   const plano = useApi<Plano>("/plano");
   const temFama = !!plano.dados?.fama?.incluida;
+  // primeira entrada da conta: o tutorial abre sozinho, uma vez (depois, pelo "?")
+  const primeiraVez = acesso?.tutorial_visto === false && !plano.carregando;
+  useEffect(() => {
+    if (primeiraVez) { setTutorial(true); marcarTutorial(); }
+  }, [primeiraVez, marcarTutorial]);
+  const fecharTutorial = useCallback(() => setTutorial(false), []);
   const v = saude?.vigia;
   const dePe = !!v?.de_pe;
   const nColetas = saude?.coletas?.length ?? 0;
@@ -120,7 +126,7 @@ export function AppLayout() {
   };
 
   return (
-    <ShellCtx.Provider value={{ setCrumbs, abrirAjuda: () => setAjuda(true) }}>
+    <ShellCtx.Provider value={{ setCrumbs, abrirTutorial: () => setTutorial(true) }}>
       <div className={s.app}>
         <header className={s.topo} data-imprimir="nao">
           <Link to="/yt/inicio" className={s.marca} aria-label="Lively, início">
@@ -131,10 +137,10 @@ export function AppLayout() {
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><circle cx="7" cy="7" r="5" fill="none" stroke="#616161" strokeWidth="1.5" /><path d="M11 11l3.5 3.5" stroke="#616161" strokeWidth="1.5" strokeLinecap="round" /></svg>
             <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Pesquisar lives" aria-label="Pesquisar lives" />
           </form>
-          <div className={s.direita}>
+          <div className={s.direita} data-tour="conta">
             {admin && <SeloRegistro />}
             <ThemeToggle />
-            <button type="button" className={s.ajuda} onClick={() => setAjuda(true)} aria-label="Ajuda">?</button>
+            <button type="button" className={s.ajuda} onClick={() => setTutorial(true)} aria-label="Como usar a Lively" title="Como usar a Lively">?</button>
             <ContaBotao onClick={() => setConta(true)} />
           </div>
         </header>
@@ -182,7 +188,7 @@ export function AppLayout() {
         </div>
 
         {conta && <ContaDrawer fechar={() => setConta(false)} />}
-        {ajuda && <AjudaDrawer fechar={() => setAjuda(false)} />}
+        {tutorial && <Tutorial passos={passosDoTutorial(temFama)} fechar={fecharTutorial} />}
         {vigia && <VigiaModal saude={saude} fechar={() => setVigia(false)} />}
         <Fama />
       </div>

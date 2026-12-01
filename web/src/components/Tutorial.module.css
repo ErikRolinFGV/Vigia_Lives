@@ -1,0 +1,54 @@
+/* Tutorial: o app escurecido de fundo, um recorte no que está sendo explicado e o cartão com a seta. */
+.camada { position: fixed; inset: 0; z-index: 100; }
+.escuro { position: absolute; inset: 0; background: rgba(12, 16, 40, .55); animation: aparecer .2s ease; }
+.recorte {
+  position: absolute; border-radius: 6px; pointer-events: none;
+  box-shadow: 0 0 0 2px #F0B54A, 0 0 0 200vmax rgba(12, 16, 40, .55);
+  transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease;
+}
+
+.cartao {
+  position: absolute; width: min(340px, calc(100vw - 24px)); padding: 18px 20px 14px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .24); animation: aparecer .2s ease;
+}
+.centro { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 24px)); padding: 26px 26px 16px; }
+
+/* a seta é um quadrado girado; só as duas bordas de fora aparecem */
+.seta { position: absolute; width: 12px; height: 12px; background: var(--surface); border: 1px solid var(--line); transform: rotate(45deg); }
+.cartao[data-lado="direita"] .seta { left: -7px; margin-top: -6px; border-top-color: transparent; border-right-color: transparent; }
+.cartao[data-lado="esquerda"] .seta { right: -7px; margin-top: -6px; border-bottom-color: transparent; border-left-color: transparent; }
+.cartao[data-lado="abaixo"] .seta { top: -7px; margin-left: -6px; border-right-color: transparent; border-bottom-color: transparent; }
+.cartao[data-lado="acima"] .seta { bottom: -7px; margin-left: -6px; border-top-color: transparent; border-left-color: transparent; }
+
+.fechar {
+  position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: 4px; background: none;
+  color: var(--ink3); font-size: 20px; line-height: 1; cursor: pointer;
+}
+.fechar:hover { background: var(--s3); color: var(--ink); }
+
+.logo { width: 52px; height: 52px; border-radius: 50%; background: var(--marca); display: grid; place-items: center; overflow: hidden; margin-bottom: 14px; }
+.logo img { width: 62px; height: auto; display: block; }
+
+.titulo { margin: 0 0 6px; padding-right: 26px; font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; }
+.centro .titulo { font-size: 19px; }
+.texto { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink2); text-wrap: pretty; }
+.nota { margin: 10px 0 0; padding-left: 10px; border-left: 2px solid #F0B54A; font-size: 13px; line-height: 1.45; color: var(--ink3); text-wrap: pretty; }
+
+.rodape { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.pontos { flex: 1; display: flex; gap: 5px; align-items: center; }
+.pontos i { width: 6px; height: 6px; border-radius: 3px; background: var(--line2); transition: width .2s ease, background .2s ease; }
+.pontos i[data-on] { width: 16px; background: var(--marca); }
+
+.secundario, .primario { font-size: 13.5px; font-weight: 600; border-radius: 4px; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
+.secundario { color: var(--ink2); background: none; border: 1px solid var(--line2); }
+.secundario:hover { border-color: var(--lineH); }
+.primario { color: var(--onAccent); background: var(--accent); border: 1px solid var(--accent); }
+.primario:hover { background: var(--accentH); }
+
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .recorte { transition: none; }
+  .cartao, .escuro { animation: none; }
+}

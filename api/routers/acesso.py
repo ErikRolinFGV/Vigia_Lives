@@ -2,6 +2,7 @@
 import hmac
 import os
 import sqlite3
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -125,3 +126,14 @@ def eu(req: Request, con: sqlite3.Connection = Depends(conexao)):
     if not c:
         raise HTTPException(401, "Entre com sua conta.")
     return acessos.publica(c)
+
+
+@router.post("/auth/tutorial", status_code=204)
+def tutorial_visto(req: Request, con: sqlite3.Connection = Depends(conexao)):
+    """A conta viu ou fechou o tutorial: ele nao abre mais sozinho (o "?" continua abrindo)."""
+    c = acessos.valida(con, req.cookies.get(acessos.COOKIE))
+    if not c:
+        raise HTTPException(401, "Entre com sua conta.")
+    con.execute("UPDATE acesso SET tutorial_visto_em = COALESCE(tutorial_visto_em, ?) WHERE usuario = ?",
+                (datetime.now(timezone.utc).isoformat(timespec="seconds"), c["usuario"]))
+    con.commit()

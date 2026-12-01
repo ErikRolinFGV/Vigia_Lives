@@ -105,6 +105,7 @@ Páginas
 - Comparar: de 2 a 4 lives lado a lado.
 - Página de uma live: a Visão geral mostra os KPIs e uma seção por assunto (Audiência, Chat, Pessoas e apoio, Qualidade da coleta), cada uma com um gráfico. "Todas as métricas" abre a aba completa da seção. "Ver como foi ao vivo" repassa a live minuto a minuto. "Compartilhar" exporta os números (.csv ou .json) ou publica um link público, que só mostra números agregados.
 - Um link do YouTube que transmitiu mais de um conteúdo (jogo e pós-jogo, por exemplo) vira trechos, e cada trecho tem a própria página. "Ajustar o corte" muda onde um trecho termina.
+- O "?" no topo abre o tutorial: um passo a passo rápido pelo menu, pela Fama e pela conta. Ele abre sozinho na primeira entrada de cada conta.
 
 Créditos da Fama
 - Cada conta do plano Empresarial tem 300 créditos por mês, que renovam no dia 1. Uma pergunta gasta 1, um relatório 5 e uma comparação dentro do relatório 2. O saldo aparece em "Sua conta".
