@@ -152,7 +152,7 @@ export function RelatorioVista({ r, publico = false, topo, fim }: { r: Relatorio
             {r.momentos.map(m => (
               <div key={`${m.tipo}${m.t}`} className={s.momento}>
                 <b className="tnum">{m.hora}</b>
-                <span>{m.texto}</span>
+                <span>{m.contexto && <b className={s.contexto}>{m.contexto}</b>}{m.texto}</span>
                 <a href={m.link} target="_blank" rel="noopener noreferrer" className={s.ver}>Ver no YouTube ↗</a>
               </div>
             ))}

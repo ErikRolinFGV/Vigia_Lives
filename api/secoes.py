@@ -120,6 +120,48 @@ def _palavras_caracteristicas(rows, ini, fim, total_global, n_global, n=4):
     return [formas[k].most_common(1)[0][0] for k in melhores if score[k] > 0]
 
 
+RE_MENCAO = re.compile(r"@[\w.\-]+")
+RE_LINK = re.compile(r"(?:https?://|www\.)\S+", re.I)
+
+
+def amostra_momento(con, video_id, t, n=60, antes=60, depois=120):
+    """
+    O que foi escrito na janela de um momento (a mesma das palavras
+    caracteristicas), para a Fama dizer o contexto de um pico ou de uma
+    queda. Decisao do Erik (04/12/2026): a IA le O QUE foi dito, nunca QUEM
+    disse. Por isso:
+      - so o texto: nada de autor, pseudonimo ou papel;
+      - @mencoes e links saem (podem apontar pessoas);
+      - mensagem repetida vira uma linha com a contagem: o que o chat
+        inteiro grita pesa mais que uma frase solta.
+    Metade da amostra sao as mais repetidas; a outra metade, frases com
+    conteudo espalhadas pela janela. Devolve na ordem do tempo.
+    """
+    rows = con.execute(
+        f"""SELECT offset_segundos o, texto FROM mensagem
+            WHERE video_id = ? AND offset_segundos >= ? AND offset_segundos < ? AND texto IS NOT NULL
+              AND tipo IN ({",".join("?" * len(TIPOS_TEXTO))})
+            ORDER BY offset_segundos""",
+        (video_id, max(0, t - antes), t + depois, *TIPOS_TEXTO)).fetchall()
+    vezes, forma, quando = Counter(), {}, {}
+    for r in rows:
+        txt = " ".join(RE_LINK.sub("[link]", RE_MENCAO.sub("@…", r["texto"])).split())[:200]
+        k = T.sem_acento(txt.lower())
+        if not re.search(r"\w", k.replace("link", "")):
+            continue  # so mencao, link ou pontuacao
+        vezes[k] += 1
+        forma.setdefault(k, txt)
+        quando.setdefault(k, r["o"])
+    repetidas = [k for k, c in vezes.most_common(n // 2) if c >= 2]
+    resto = [k for k in sorted(quando, key=quando.get)
+             if k not in repetidas and len(re.findall(r"\w", k)) >= 12]
+    passo = max(1, len(resto) / max(1, n - len(repetidas)))
+    soltas = [resto[int(i * passo)] for i in range(min(len(resto), n - len(repetidas)))]
+    escolhidas = sorted(set(repetidas) | set(soltas), key=quando.get)
+    return {"mensagens": len(rows),
+            "amostra": [{"texto": forma[k], "vezes": vezes[k]} for k in escolhidas]}
+
+
 def momentos(con, video_id, versao):
     s = serie_live(con, video_id)
     rows = _chat(con, video_id)

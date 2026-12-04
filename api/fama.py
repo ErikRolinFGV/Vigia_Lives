@@ -5,10 +5,12 @@ Roda dentro da API da Lively: o vai e volta entre a pergunta, as ferramentas
 e a resposta e o tool runner do SDK da Anthropic, e as ferramentas leem o
 banco com as permissoes da conta que perguntou.
 
-Regras combinadas com o Erik (20/10 e 01/12/2026):
-  - So numeros agregados. Nenhuma ferramenta devolve texto de mensagem nem
-    identificador de autor. Para o "porque", a Fama indica o momento
-    (horario e link) e a pessoa vai conferir.
+Regras combinadas com o Erik (20/10, 01/12 e 04/12/2026):
+  - Nenhuma ferramenta devolve quem escreveu (autor, pseudonimo, nome, @).
+  - Numeros agregados, com uma excecao desde 04/12: para o "porque" de um
+    momento, mensagens_do_momento traz uma amostra do TEXTO escrito naquela
+    janela (secoes.amostra_momento), sem autor. A Fama resume o assunto e
+    da o link do momento para a pessoa conferir.
   - Todo numero da resposta vem de uma ferramenta. As fontes mostradas na
     tela saem das chamadas feitas, nao do texto do modelo.
   - Conversas ficam no banco da Lively e somem em 30 dias (politica do
@@ -82,8 +84,11 @@ Números:
 - Uma hipótese só entra se os números a sustentarem (por exemplo, a audiência de um canal rival subindo enquanto a da live cai) e precisa ser chamada de hipótese.
 
 Chat:
-- Você não lê as mensagens nem sabe quem escreveu. Só tem números: quantidades, palavras e emojis mais frequentes, tom calculado por regras.
-- Quando perguntarem o que disseram ou por que algo aconteceu, indique o momento (horário e o link do campo "link") para a pessoa assistir e conferir.
+- Você nunca sabe quem escreveu, só o que foi escrito. As outras ferramentas trazem números do chat: quantidades, palavras e emojis mais frequentes, tom calculado por regras.
+- Quando perguntarem o que disseram ou por que algo aconteceu num momento (um pico, uma queda ou um horário), use mensagens_do_momento e diga o assunto em uma frase, por exemplo "pelo chat, a torcida reagia à eliminação nos pênaltis".
+- É uma amostra: apresente como o que o chat dizia, não como fato do jogo. Se ela não deixar o assunto claro, diga isso.
+- Resuma com as suas palavras: não copie mensagens, não repita ofensas e não fale de quem escreveu.
+- Junto do assunto, dê o link do momento para a pessoa assistir e conferir.
 
 Escopo:
 - Use as lives escolhidas pela pessoa. Se precisar de outra, procure com listar_lives; você só enxerga as lives desta conta.
@@ -111,7 +116,7 @@ Créditos da Fama
 - Cada conta do plano Empresarial tem 300 créditos por mês, que renovam no dia 1. Uma pergunta gasta 1, um relatório 5 e uma comparação dentro do relatório 2. O saldo aparece em "Sua conta".
 
 Relatórios
-- Na página de uma live, "Gerar relatório" pede à Fama o relatório daquela transmissão: resumo, KPIs, audiência, chat, público, momentos para assistir e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos.
+- Na página de uma live, "Gerar relatório" pede à Fama o relatório daquela transmissão: resumo, KPIs, audiência, chat, público, momentos para assistir (cada um com o assunto do chat naquele minuto) e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos.
 - Os relatórios ficam na página "Relatórios", com as versões anteriores. No fim de cada um, "Comparar com outras lives" acrescenta uma comparação resumida.
 - "Baixar PDF" salva o relatório; "Publicar link" cria um link público com ele.
 
@@ -120,7 +125,8 @@ Planos
 - O app não tem página de planos nem de preços: para mudar de plano, a pessoa fala com a equipe da Lively.
 
 Privacidade
-- Quem escreve no chat é guardado com um código, nunca com o nome. A Fama não lê nenhuma mensagem: só números."""
+- Quem escreve no chat é guardado com um código, nunca com o nome.
+- Para explicar um momento, a Fama lê uma amostra do que foi escrito naquela janela, sem saber quem escreveu. O resto do chat ela só vê em números."""
 
 
 # ---------------------------------------------------------------- utilitarios
@@ -172,6 +178,7 @@ ROTULOS_FONTE = {
     "listar_lives": "Lista de lives", "ficha": "Ficha", "comparar": "Comparação",
     "audiencia": "Audiência minuto a minuto", "momentos": "Momentos", "concorrencia": "Concorrência",
     "chat_agregado": "Chat (números)", "pessoas_e_apoio": "Pessoas e apoio", "ajuda": "Ajuda da Lively",
+    "mensagens_do_momento": "O que o chat dizia",
 }
 
 
@@ -305,7 +312,7 @@ def ferramentas(e: Escopo):
 
     @beta_tool
     def momentos(video_id: str) -> str:
-        """Os momentos detectados na live: picos de reação do chat e quedas de audiência, com horário, as palavras mais frequentes naquele minuto e o link do vídeo naquele instante.
+        """Os momentos detectados na live: picos de reação do chat e quedas de audiência, com horário, as palavras que mais subiram naquele minuto e o link do vídeo naquele instante. Para saber o assunto de um momento, use mensagens_do_momento.
 
         Args:
             video_id: id da live.
@@ -326,6 +333,25 @@ def ferramentas(e: Escopo):
                           "espectadores": x["espectadores"], "palavras": x["palavras"], "link": links.get(x["t"])}
                          for x in m["lista"]],
         })
+
+    @beta_tool
+    def mensagens_do_momento(video_id: str, minuto: int) -> str:
+        """Uma amostra do que foi escrito no chat em volta de um minuto da live (do minuto anterior até dois minutos depois), para entender o assunto de um pico, de uma queda ou de um horário que a pessoa perguntou. Só o texto, nunca quem escreveu; a mesma mensagem repetida vem uma vez, com quantas vezes apareceu.
+
+        Args:
+            video_id: id da live.
+            minuto: minuto de live do momento: o campo "tempo" 2:58 é o minuto 178.
+        """
+        t = max(0, int(minuto)) * 60
+        with closing(abrir(video_id)) as con:
+            a = secoes.amostra_momento(con, video_id, t)
+            ini = inicio(con, video_id)
+            link = trechos.link_youtube(video_id, t, trechos.inicio_no_video(con, video_id))
+        if not a["amostra"]:
+            return _json({"hora": _hora(ini, t), "tempo": _tempo(t), "mensagens_na_janela": a["mensagens"],
+                          "aviso": "Ninguém escreveu nessa janela, ou o chat não foi coletado nela."})
+        return _json({"hora": _hora(ini, t), "tempo": _tempo(t), "link": link,
+                      "mensagens_na_janela": a["mensagens"], "amostra": a["amostra"]})
 
     @beta_tool
     def concorrencia(video_id: str) -> str:
@@ -397,7 +423,8 @@ def ferramentas(e: Escopo):
         defs = [f"- {m['rotulo']}: {m['descricao']}" for m in ficha.definicoes()]
         return AJUDA + "\n\nMétricas da ficha\n" + "\n".join(defs)
 
-    return [listar_lives, ficha_live, comparar, audiencia, momentos, concorrencia, chat_agregado, pessoas_e_apoio, ajuda]
+    return [listar_lives, ficha_live, comparar, audiencia, momentos, mensagens_do_momento, concorrencia, chat_agregado,
+            pessoas_e_apoio, ajuda]
 
 
 # ---------------------------------------------------------------- pergunta

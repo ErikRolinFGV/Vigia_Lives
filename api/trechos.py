@@ -245,3 +245,17 @@ def gravar(con, video_id, cortes):
                        ON CONFLICT(video_id) DO UPDATE SET cortes=excluded.cortes, atualizado_em=excluded.atualizado_em""",
                     (video_id, json.dumps(sorted(set(int(c) for c in cortes))), db.agora()))
     con.commit()
+
+
+def inicio_no_video(con, tid):
+    """Onde o trecho comeca dentro do video, em segundos (0 para um video inteiro)."""
+    v, n = separar(tid)
+    if n is None:
+        return 0
+    l = con.execute("SELECT * FROM main.live WHERE video_id = ?", (v,)).fetchone()
+    return next((t["ini"] for t in trechos(con, l) if t["n"] == n), 0) if l else 0
+
+
+def link_youtube(tid, t, ini_trecho=0):
+    """O video no YouTube aos `t` segundos do trecho (ou da live inteira)."""
+    return f"https://youtube.com/watch?v={separar(tid)[0]}&t={int(ini_trecho + t)}s"

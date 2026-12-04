@@ -46,6 +46,7 @@
 .momento:last-child { border-bottom: 0; }
 .momento b { font-size: 16px; }
 .momento span { font-size: 14px; color: var(--ink2); }
+.momento .contexto { display: block; font-size: 15px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
 .ver { font-size: 13px; font-weight: 600; color: var(--marcaInk); border: 1px solid var(--line2); border-radius: 4px; padding: 5px 10px; white-space: nowrap; text-decoration: none; }
 .ver:hover { border-color: var(--marca); text-decoration: none; }
 @media (max-width: 560px) { .momento { grid-template-columns: 52px minmax(0, 1fr); } .momento .ver { grid-column: 2; justify-self: start; } }

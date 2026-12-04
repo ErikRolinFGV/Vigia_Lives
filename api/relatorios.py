@@ -39,18 +39,8 @@ def _visiveis(e: Escopo):
         return [f for f in ficha.todas(con) if e.live(f["id"], f["canal_id"])]
 
 
-def _link(video_id, t, ini_trecho):
-    v, _ = trechos.separar(video_id)
-    return f"https://youtube.com/watch?v={v}&t={int(ini_trecho + t)}s"
-
-
-def _ini_trecho(con, video_id):
-    """Onde o trecho comeca dentro do video (0 para um video inteiro)."""
-    v, n = trechos.separar(video_id)
-    if n is None:
-        return 0
-    l = con.execute("SELECT * FROM main.live WHERE video_id = ?", (v,)).fetchone()
-    return next((t["ini"] for t in trechos.trechos(con, l) if t["n"] == n), 0) if l else 0
+_link = trechos.link_youtube
+_ini_trecho = trechos.inicio_no_video
 
 
 # ---------------------------------------------------------------- dados (codigo)
@@ -160,7 +150,8 @@ Regras:
 - Use só números que estão no JSON. Pode arredondar (720.135 vira "720 mil"), mas nunca invente nem estime.
 - Fale só desta live. Não compare com outras lives nem com a média do canal: a comparação é pedida à parte.
 - Horários no relógio de Brasília, como no campo "hora" (ex.: 21h32).
-- Você não sabe o que as pessoas escreveram: só tem quantidades, palavras frequentes e o tom calculado por regras. Não invente o motivo de uma reação.
+- Cada item de "momentos" traz "amostra_do_chat": o que foi escrito naquela janela, sem quem escreveu (a mesma mensagem repetida vem uma vez, com "vezes"). Em "contextos", escreva para cada momento, com o mesmo "t", uma frase de até 15 palavras com o assunto do chat ali (ex.: "Torcida reagindo à eliminação nos pênaltis."). Resuma com as suas palavras: não copie mensagens, não repita ofensas e não fale de quem escreveu. Se a amostra não deixar o assunto claro, escreva "O chat não deixa claro o motivo."
+- Fora dos contextos, não invente o motivo de uma reação.
 - Só cite ressalvas no resumo se a coleta for parcial ("parcial" verdadeiro) ou acompanhada abaixo de 90%.
 - "resumo": exatamente 3 itens, cada um com até 25 palavras, o mais importante primeiro.
 - "audiencia", "chat", "publico": um parágrafo de até 60 palavras cada, sobre o que os números daquela seção mostram."""
@@ -172,13 +163,28 @@ SCHEMA = {
         "audiencia": {"type": "string"},
         "chat": {"type": "string"},
         "publico": {"type": "string"},
+        "contextos": {"type": "array", "items": {
+            "type": "object", "properties": {"t": {"type": "integer"}, "contexto": {"type": "string"}},
+            "required": ["t", "contexto"], "additionalProperties": False}},
     },
-    "required": ["resumo", "audiencia", "chat", "publico"],
+    "required": ["resumo", "audiencia", "chat", "publico", "contextos"],
     "additionalProperties": False,
 }
 
 
-def _entrada(d):
+def _amostras(video_id, ts):
+    """
+    O que foi escrito na janela de cada momento, sem autor (decisao de
+    04/12/2026), so para a Fama ler: a amostra nao fica guardada no
+    relatorio, que pode virar link publico. Fica so a frase dela.
+    """
+    with closing(db.conectar(multithread=True)) as con:
+        if trechos.preparar(con, video_id) is None:
+            return {}
+        return {t: secoes.amostra_momento(con, video_id, t, n=40)["amostra"] for t in ts}
+
+
+def _entrada(d, amostras=None):
     """O que a Fama le: os numeros sem as series inteiras (a audiencia vai em pontos de 10 min)."""
     s = d["serie"]
     pontos = []
@@ -187,20 +193,29 @@ def _entrada(d):
             bloco = [x for x in s["esp"][i:i + 10] if x is not None]
             if bloco:
                 pontos.append({"hora": _hora(d["inicio_iso"], s["t"][i]), "espectadores_media": round(sum(bloco) / len(bloco))})
-    return json.dumps({k: d[k] for k in ("cab", "kpis", "chat", "publico", "momentos", "ressalvas")}
-                      | {"audiencia_a_cada_10_min": pontos}, ensure_ascii=False, default=str)
+    momentos = [m | {"amostra_do_chat": (amostras or {}).get(m["t"], [])} for m in d["momentos"]]
+    return json.dumps({k: d[k] for k in ("cab", "kpis", "chat", "publico", "ressalvas")}
+                      | {"momentos": momentos, "audiencia_a_cada_10_min": pontos}, ensure_ascii=False, default=str)
 
 
 def gerar(con, e: Escopo, video_id):
     """Gera a proxima versao do relatorio da live para esta conta."""
     fama.checar(con, e, "relatorio")
     d = dados(e, video_id)
-    textos, msg = fama.chamar_json(SISTEMA, _entrada(d), SCHEMA)
+    amostras = _amostras(video_id, [m["t"] for m in d["momentos"]])
+    textos, msg = fama.chamar_json(SISTEMA, _entrada(d, amostras), SCHEMA)
     erro = None if textos else "a Fama recusou ou devolveu um formato inválido"
     fama.registrar(con, e.usuario, "relatorio", *fama.uso_da_mensagem(msg), erro=erro)
     if not textos:
         raise FamaErro(422, "A Fama não conseguiu escrever este relatório. Tente de novo; nenhum crédito foi gasto.")
     textos["resumo"] = [t for t in textos.get("resumo", []) if t][:3]
+    # o assunto de cada momento vai para o proprio momento; a amostra lida fica de fora
+    contextos = {c["t"]: c["contexto"].strip() for c in textos.pop("contextos", []) if (c.get("contexto") or "").strip()}
+    for m in d["momentos"]:
+        if amostras.get(m["t"]) and contextos.get(m["t"]):
+            m["contexto"] = contextos[m["t"]]
+    if any(m.get("contexto") for m in d["momentos"]):
+        d["ressalvas"].append("Assunto dos momentos resumido pela Fama de uma amostra do chat, sem autores")
     versao = (con.execute("SELECT COALESCE(MAX(versao), 0) FROM fama_relatorio WHERE usuario = ? AND video_id = ?",
                           (e.usuario, video_id)).fetchone()[0]) + 1
     conteudo = d | {"textos": textos}

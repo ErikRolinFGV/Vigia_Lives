@@ -319,7 +319,8 @@ export type FamaResposta = {
 
 // ---- Relatórios da Fama (api/relatorios.py)
 
-export type RelatorioMomento = { t: number; hora: string; tempo: string; tipo: "queda_audiencia" | "pico_chat" | "recorde"; texto: string; link: string };
+// contexto: o assunto do chat naquele minuto, resumido pela Fama (relatórios desde 04/12/2026)
+export type RelatorioMomento = { t: number; hora: string; tempo: string; tipo: "queda_audiencia" | "pico_chat" | "recorde"; texto: string; link: string; contexto?: string };
 export type RelatorioComparacao = {
   modo: "parecidas" | "canal" | "escolhidas"; grupo: string; n: number;
   linhas: ({ id: string; nome: string; canal: string; data: string; eu: boolean } & Record<string, number | string | boolean | null>)[];
