@@ -17,7 +17,7 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
     },
     {
       alvo: "canais", lado: "direita", titulo: "Comece pelos canais",
-      texto: "Adicione um canal pelo @. A Lively segue a agenda dele e ouve as próximas lives sozinha, mesmo com o app fechado.",
+      texto: "Busque um canal pelo nome ou cole o @. A Lively segue a agenda dele e ouve as próximas lives sozinha, mesmo com o app fechado.",
       nota: "Só dá para ouvir o que ainda vai ao ar: o chat some quando a live acaba.",
     },
     {

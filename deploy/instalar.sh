@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Instala o Vigia num servidor Linux, como servicos do usuario (sem sudo,
+# Instala a Lively num servidor Linux, como servicos do usuario (sem sudo,
 # a nao ser o "loginctl enable-linger" do fim). Rode da raiz do projeto:
 #
 #     bash deploy/instalar.sh
 #
 # Pode rodar de novo depois de um git pull: refaz o ambiente e a interface
-# e reinstala os servicos. NAO liga o vigia: a troca do PC para o servidor
-# e manual (deploy/README.md, "A troca"), para nunca haver dois vigias.
+# e reinstala os servicos. NAO liga o servico de coleta (lively): a troca do
+# PC para o servidor e manual (deploy/README.md, "A troca"), para nunca haver
+# dois ligados ao mesmo tempo.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,34 +35,48 @@ passo "interface (web/dist)"
 (cd web && npm ci --silent && npm run build --silent)
 
 passo "configuracao do servidor no .env"
-# o botao "ligar vigia" da interface liga o servico, em vez de um processo solto
-grep -q '^VIGIA_LIGAR_CMD=' .env || printf '\nVIGIA_LIGAR_CMD=systemctl --user start vigia\n' >> .env
+# o botao "Ligar a Lively" da interface liga o servico, em vez de um processo
+# solto. As variaveis com o nome antigo (antes de 07/12/2026) saem ou mudam.
+sed -i -e '/^VIGIA_LIGAR_CMD=/d' -e 's/^VIGIA_HOST=/LIVELY_HOST=/' -e 's/^VIGIA_PORTA=/LIVELY_PORTA=/' .env
+grep -q '^LIVELY_LIGAR_CMD=' .env || printf '\nLIVELY_LIGAR_CMD=systemctl --user start lively\n' >> .env
 mkdir -p data
 
 passo "servicos (systemctl --user)"
 DESTINO="$HOME/.config/systemd/user"
 mkdir -p "$DESTINO"
-for u in vigia.service vigia-api.service vigia-backup.service vigia-backup.timer; do
+# Ate 07/12/2026 os servicos tinham outro nome (vigia*). Saem aqui; se o de
+# coleta estava ligado, o novo sobe no lugar dele. Os coletores em andamento
+# seguem (KillMode=process) e o servico novo os reconhece pelo pid.
+LIGAR_COLETA=0
+if systemctl --user is-active --quiet vigia.service; then LIGAR_COLETA=1; fi
+for u in vigia.service vigia-api.service vigia-backup.timer vigia-backup.service; do
+  systemctl --user disable --now "$u" 2>/dev/null || true
+  rm -f "$DESTINO/$u"
+done
+if [ -f data/vigia.log ] && [ ! -f data/lively.log ]; then mv data/vigia.log data/lively.log; fi
+for u in lively.service lively-api.service lively-backup.service lively-backup.timer; do
   sed "s#@RAIZ@#$RAIZ#g" "deploy/systemd/$u" > "$DESTINO/$u"
 done
 systemctl --user daemon-reload
-systemctl --user enable --now vigia-api.service vigia-backup.timer
-# o vigia fica habilitado para subir no boot, mas nao e ligado agora
-systemctl --user enable vigia.service
+systemctl --user enable --now lively-api.service lively-backup.timer
+# o de coleta fica habilitado para subir no boot, mas nao e ligado agora
+# (a nao ser que ja estivesse ligado com o nome antigo)
+systemctl --user enable lively.service
+if [ "$LIGAR_COLETA" = 1 ]; then systemctl --user start lively.service; fi
 
 passo "conferencia final"
 .venv/bin/python -m collector.checar --sem-cota || true
 
 cat <<FIM
 
-Instalado. A API esta em http://127.0.0.1:8000 (systemctl --user status vigia-api).
+Instalado. A API esta em http://127.0.0.1:8000 (systemctl --user status lively-api).
 
 Falta, uma vez so:
   1. Servicos no boot sem login: sudo loginctl enable-linger $USER
-  2. nginx e HTTPS na frente da API: deploy/nginx/vigia.conf
+  2. nginx e HTTPS na frente da API: deploy/nginx/lively.conf
   3. Sua conta de admin: .venv/bin/python -m api.acessos criar SEU_NOME --admin --escolher
-  4. Girar o data/vigia.log toda semana:
-       sed -e "s#@RAIZ@#$RAIZ#g" -e "s#@USUARIO@#$USER#g" deploy/logrotate/vigia | sudo tee /etc/logrotate.d/vigia >/dev/null
-  5. Ligar o vigia SO depois de desligar o do PC (deploy/README.md, "A troca"):
-       systemctl --user start vigia
+  4. Girar o data/lively.log toda semana (se existir /etc/logrotate.d/vigia, apague):
+       sed -e "s#@RAIZ@#$RAIZ#g" -e "s#@USUARIO@#$USER#g" deploy/logrotate/lively | sudo tee /etc/logrotate.d/lively >/dev/null
+  5. Ligar a coleta SO depois de pausar a do PC (deploy/README.md, "A troca"):
+       systemctl --user start lively
 FIM

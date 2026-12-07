@@ -50,12 +50,51 @@ def _add_coluna(con, tabela, coluna, tipo):
         con.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}")
 
 
+def _nomes_antigos(con):
+    """
+    Banco de antes do nome Lively (07/12/2026): troca os nomes uma vez so.
+    A API e o servico podem subir juntos: a troca acontece com o banco
+    travado para escrita, e quem chega depois ja encontra os nomes novos.
+    """
+    def tabela(nome):
+        return con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (nome,)).fetchone()
+
+    def antigos():
+        return "vigiado" in _colunas(con, "canal") or tabela("vigia_batimento")
+
+    if not antigos():
+        return
+    con.commit()
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        if not antigos():
+            return
+        colunas = _colunas(con, "canal")
+        for velho, novo in (("vigiado", "acompanhado"), ("vigiado_desde", "acompanhado_desde")):
+            if velho in colunas:
+                con.execute(f"ALTER TABLE canal RENAME COLUMN {velho} TO {novo}")
+        if tabela("vigia_batimento"):
+            con.execute("ALTER TABLE vigia_batimento RENAME TO servico_batimento")
+        if tabela("evento"):
+            con.execute("""UPDATE evento SET
+                    origem = CASE origem WHEN 'vigia' THEN 'servico' ELSE origem END,
+                    detalhe = replace(replace(detalhe, 'vigilancia', 'acompanhamento'), 'vigia.py', 'servico.py')
+                WHERE origem = 'vigia' OR detalhe LIKE '%vigi%'""")
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        if con.in_transaction:
+            con.commit()
+
+
 def migrar(con):
     """
     Migracao leve e idempotente, para bancos criados antes de uma coluna
     ou tabela existir. Roda em toda conexao, e idempotente e so preenche
     colunas novas na primeira vez que elas aparecem.
     """
+    _nomes_antigos(con)
     con.execute("""CREATE TABLE IF NOT EXISTS enquete (
         enquete_id TEXT PRIMARY KEY, video_id TEXT NOT NULL,
         offset_segundos INTEGER, pergunta TEXT, status TEXT, opcoes TEXT,
@@ -67,18 +106,18 @@ def migrar(con):
     # E a apolice contra o proximo campo que a API tiver e o codigo ignorar.
     _add_coluna(con, "mensagem", "bruto", "TEXT")
 
-    # v2: canal vigiado. Vigiar e uma assinatura sobre o canal; parar de
-    # vigiar preenche removido_em e nao apaga coleta nenhuma.
-    novo_vigiado = "vigiado" not in _colunas(con, "canal")
-    _add_coluna(con, "canal", "vigiado", "INTEGER NOT NULL DEFAULT 0")
-    _add_coluna(con, "canal", "vigiado_desde", "TEXT")
+    # v2: canal acompanhado. Acompanhar e uma assinatura sobre o canal; parar de
+    # acompanhar preenche removido_em e nao apaga coleta nenhuma.
+    novo_acompanhado = "acompanhado" not in _colunas(con, "canal")
+    _add_coluna(con, "canal", "acompanhado", "INTEGER NOT NULL DEFAULT 0")
+    _add_coluna(con, "canal", "acompanhado_desde", "TEXT")
     _add_coluna(con, "canal", "removido_em", "TEXT")
     _add_coluna(con, "canal", "foto_url", "TEXT")      # snippet.thumbnails
     _add_coluna(con, "canal", "foto_local", "TEXT")    # upload do usuario
-    if novo_vigiado:
-        # canais que ja tem coleta estavam sob vigilancia desde a primeira
+    if novo_acompanhado:
+        # canais que ja tem coleta estavam sob acompanhamento desde a primeira
         con.execute(
-            """UPDATE canal SET vigiado = 1, vigiado_desde = (
+            """UPDATE canal SET acompanhado = 1, acompanhado_desde = (
                    SELECT MIN(COALESCE(l.coleta_inicio, l.criado_em)) FROM live l
                    WHERE l.canal_id = canal.canal_id)
                WHERE EXISTS (SELECT 1 FROM live l WHERE l.canal_id = canal.canal_id)""")
@@ -91,9 +130,9 @@ def migrar(con):
     # 0 nao coletar, NULL segue o modo do canal.
     _add_coluna(con, "canal", "modo_coleta", "TEXT NOT NULL DEFAULT 'todas'")
     _add_coluna(con, "live", "coletar", "INTEGER")
-    # processo do coletor em andamento (o vigia confere antes de subir outro)
+    # processo do coletor em andamento (o servico confere antes de subir outro)
     _add_coluna(con, "live", "coletor_pid", "INTEGER")
-    # live colada pelo link, de canal que nao e vigiado: o vigia acompanha
+    # live colada pelo link, de canal que nao e acompanhado: o servico acompanha
     # so ela, e o canal fica fora da lista de canais (nao ocupa slot)
     _add_coluna(con, "live", "avulsa", "INTEGER NOT NULL DEFAULT 0")
     # cortes de um video que carregou mais de uma transmissao (api/trechos.py).
@@ -119,15 +158,15 @@ def migrar(con):
         desde TEXT NOT NULL, visto_em TEXT NOT NULL)""")
     _add_coluna(con, "sumida", "voltou_em", "TEXT")
 
-    # batimento do vigia: uma linha so, atualizada a cada ciclo. E o que a
+    # batimento do servico: uma linha so, atualizada a cada ciclo. E o que a
     # interface consulta antes de dizer "coleta de pe".
-    con.execute("""CREATE TABLE IF NOT EXISTS vigia_batimento (
+    con.execute("""CREATE TABLE IF NOT EXISTS servico_batimento (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         iniciado_em TEXT NOT NULL, ultimo_ciclo TEXT NOT NULL, pid INTEGER)""")
-    # a interface pede para desligar; o vigia confere a cada poucos segundos
+    # a interface pede para desligar; o servico confere a cada poucos segundos
     # e, ao sair, marca encerrado_em (a interface nao espera os 5 min)
-    _add_coluna(con, "vigia_batimento", "parar_pedido_em", "TEXT")
-    _add_coluna(con, "vigia_batimento", "encerrado_em", "TEXT")
+    _add_coluna(con, "servico_batimento", "parar_pedido_em", "TEXT")
+    _add_coluna(con, "servico_batimento", "encerrado_em", "TEXT")
 
     # v2: dados publicos do video e do canal, lidos durante e depois da live.
     # fase: 'durante' (polling do coletor), 'pos' (jobs depois do fim, com
@@ -154,7 +193,7 @@ def migrar(con):
         comentario_id TEXT PRIMARY KEY, video_id TEXT NOT NULL,
         autor_pid TEXT, texto TEXT, likes INTEGER, respostas INTEGER,
         publicado_em TEXT, coletado_em TEXT NOT NULL);
-    -- lives do canal lidas da playlist de uploads, vigiadas ou nao
+    -- lives do canal lidas da playlist de uploads, acompanhadas ou nao
     CREATE TABLE IF NOT EXISTS video_publico (
         video_id TEXT PRIMARY KEY, canal_id TEXT NOT NULL, titulo TEXT,
         publicado_em TEXT, agendada_para TEXT, inicio TEXT, fim TEXT,
@@ -204,7 +243,7 @@ def migrar(con):
         usuario TEXT NOT NULL, video_id TEXT NOT NULL, em TEXT NOT NULL,
         PRIMARY KEY (usuario, video_id));
     """)
-    # avisos e erros do vigia, dos coletores e da API (collector/registro.py):
+    # avisos e erros do servico, dos coletores e da API (collector/registro.py):
     # o que o admin le na pagina Registro quando a Lively roda numa VM
     con.executescript("""
     CREATE TABLE IF NOT EXISTS evento (
@@ -245,7 +284,7 @@ def migrar(con):
 
     # detectada_em: quando a plataforma soube da transmissao pela primeira
     # vez. E o que separa PERDIDA (sabiamos e ninguem coletou) de uma live
-    # antiga que so apareceu depois de acabar (nao vigiada).
+    # antiga que so apareceu depois de acabar (nao acompanhada).
     if "detectada_em" not in _colunas(con, "live"):
         _add_coluna(con, "live", "detectada_em", "TEXT")
         con.execute("UPDATE live SET detectada_em = COALESCE(coleta_inicio, criado_em)")

@@ -1,6 +1,6 @@
 """
 Confere se esta maquina esta pronta para rodar a Lively, antes de ligar o
-vigia nela (deploy/README.md). Nao muda nada, a nao ser 1 unidade de cota
+servico nela (deploy/README.md). Nao muda nada, a nao ser 1 unidade de cota
 para testar a chave (pule com --sem-cota).
 
     python -m collector.checar
@@ -76,15 +76,15 @@ def main():
         con = db.conectar()
         ok = con.execute("PRAGMA quick_check").fetchone()[0]
         n_lives = con.execute("SELECT COUNT(*) FROM live").fetchone()[0]
-        n_canais = con.execute("SELECT COUNT(*) FROM canal WHERE vigiado = 1 AND removido_em IS NULL").fetchone()[0]
-        linha(OK if ok == "ok" else FALHA, "banco", f"{config.CAMINHO_DB} · {n_lives} lives · {n_canais} canais vigiados"
+        n_canais = con.execute("SELECT COUNT(*) FROM canal WHERE acompanhado = 1 AND removido_em IS NULL").fetchone()[0]
+        linha(OK if ok == "ok" else FALHA, "banco", f"{config.CAMINHO_DB} · {n_lives} lives · {n_canais} canais acompanhados"
               + ("" if ok == "ok" else f" · defeito: {ok}"))
-        b = con.execute("SELECT ultimo_ciclo, pid, encerrado_em FROM vigia_batimento WHERE id = 1").fetchone()
+        b = con.execute("SELECT ultimo_ciclo, pid, encerrado_em FROM servico_batimento WHERE id = 1").fetchone()
         if b and not b["encerrado_em"]:
             t = yt.parse_ts(b["ultimo_ciclo"])
             if t and (datetime.now(timezone.utc) - t).total_seconds() < 300 and processo.vivo(b["pid"]):
-                linha(AVISO, "vigia", f"um vigia ja esta de pe neste banco (pid {b['pid']}). "
-                                      "Dois vigias com a mesma chave coletam em dobro")
+                linha(AVISO, "servico", f"a Lively ja esta ligada neste banco (pid {b['pid']}). "
+                                        "Ligada duas vezes com a mesma chave, ela coleta em dobro")
         # sem conta admin ninguem entra na interface (api/acessos.py)
         agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
         n_admin = con.execute("""SELECT COUNT(*) FROM acesso WHERE papel = 'admin' AND revogado_em IS NULL
@@ -137,7 +137,7 @@ def main():
 
 
 def _fim():
-    print("pronto para ligar o vigia" if not _falhas else f"{_falhas} conferencia(s) falharam: corrija antes de ligar o vigia")
+    print("pronto para ligar a Lively" if not _falhas else f"{_falhas} conferencia(s) falharam: corrija antes de ligar a Lively")
     sys.exit(1 if _falhas else 0)
 
 

@@ -15,7 +15,7 @@ from . import trechos
 # declarar. Acima, COLETADA.
 LIMIAR_PARCIAL = 90.0
 # link marcado que sumiu (privado/indisponivel) e nao voltou ate esta hora depois
-# do horario marcado: o vigia para de conferir (vigilancia._conferir_sumidas) e a
+# do horario marcado: o servico para de conferir (acompanhamento._conferir_sumidas) e a
 # live sai de "agendada"
 FORA_APOS = timedelta(hours=3)
 JANELA = 60
@@ -42,15 +42,15 @@ def estado(l):
     parcial        coleta feita, cobertura abaixo do limiar
     agendada       anunciada, ainda nao comecou (escolhida ou nao: ver
                    `coletar` no resumo)
-    perdida        devia ser coletada e ninguem coletou (vigia parado, PC
+    perdida        devia ser coletada e ninguem coletou (servico parado, PC
                    desligado, cota): uma falha, e a tela diz isso
     nao_escolhida  no ar ou encerrada sem coleta porque ninguem escolheu
                    coletar: decisao, nao falha
-    privada        foi ao ar privada (o vigia viu a pagina pedir login): sem
+    privada        foi ao ar privada (o servico viu a pagina pedir login): sem
                    chat publico, nao havia o que coletar
     fora_do_link   marcada, mas o link sumiu na hora (privado ou indisponivel)
                    e nao voltou: o conteudo, se foi ao ar, foi em outro link
-    None           live que so foi descoberta depois de acabar: nao vigiada,
+    None           live que so foi descoberta depois de acabar: nao acompanhada,
                    fica fora da lista do canal (aparece so na comparacao)
     """
     if l["coleta_inicio"] and not l["coleta_fim"]:
@@ -380,7 +380,7 @@ def resumo_live(d):
                  "comecou_como": d.get("_link_titulo", d["titulo"]),
                  "inicio": d.get("_link_inicio", d["inicio_real"]),
                  "fim": d.get("_link_fim", d["fim_real"])},
-        # colada pelo link, de canal que nao e vigiado
+        # colada pelo link, de canal que nao e acompanhado
         "avulsa": bool(d["avulsa"]),
     }
 

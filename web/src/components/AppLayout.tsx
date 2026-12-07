@@ -8,7 +8,7 @@ import { ContaBotao, ThemeToggle } from "./basicos";
 import { ContaDrawer } from "./ContaDrawer";
 import { Tutorial, passosDoTutorial } from "./Tutorial";
 import { Fama } from "./Fama";
-import { VigiaModal } from "./ModaisCanal";
+import { ServicoModal } from "./ModaisCanal";
 import s from "./layout.module.css";
 import { BarraCarregando } from "./Carregando";
 import { useApi } from "../api/client";
@@ -41,7 +41,7 @@ export function useShell() {
 }
 
 // quando o admin abriu o Registro pela última vez: o selo conta o que veio depois
-export const CHAVE_VISTO = "vigia.registro.visto";
+export const CHAVE_VISTO = "lively.registro.visto";
 
 /** Só para o admin: aparece quando houve erro depois da última vez que ele abriu o Sistema. */
 function SeloRegistro() {
@@ -101,7 +101,7 @@ export function AppLayout() {
   const nav = useNavigate();
   const { pathname } = useLocation();
   const { admin, acesso, marcarTutorial } = useSessao();
-  const [vigia, setVigia] = useState(false);
+  const [servico, setServico] = useState(false);
   const saude = useSaude();
   const plano = useApi<Plano>("/plano");
   const temFama = !!plano.dados?.fama?.incluida;
@@ -111,7 +111,7 @@ export function AppLayout() {
     if (primeiraVez) { setTutorial(true); marcarTutorial(); }
   }, [primeiraVez, marcarTutorial]);
   const fecharTutorial = useCallback(() => setTutorial(false), []);
-  const v = saude?.vigia;
+  const v = saude?.servico;
   const dePe = !!v?.de_pe;
   const nColetas = saude?.coletas?.length ?? 0;
   const rotulo = v?.parando ? "Pausando…" : v?.ligando ? "Ligando…"
@@ -156,7 +156,7 @@ export function AppLayout() {
             <Item to="/yt/comparar" icone="comparar" rotulo="Comparar" ativo={em("/yt/comparar")} />
             {admin && <><div className={s.sep} /><Item to="/yt/registro" icone="sistema" rotulo="Sistema" ativo={em("/yt/registro")} /></>}
             {/* o estado do serviço: o admin liga e pausa; os outros só veem */}
-            <button type="button" className={s.servico} disabled={!saude || transicao || !admin} onClick={() => setVigia(true)}>
+            <button type="button" className={s.servico} disabled={!saude || transicao || !admin} onClick={() => setServico(true)}>
               <span className={s.ponto} style={dePe && !v?.parando
                 ? { background: "#3347C9", animation: nColetas ? "pulseDot 2.4s ease-in-out infinite" : undefined }
                 : { background: "var(--latao)", animation: transicao ? "pulseDot 1.2s ease-in-out infinite" : undefined }} />
@@ -189,7 +189,7 @@ export function AppLayout() {
 
         {conta && <ContaDrawer fechar={() => setConta(false)} />}
         {tutorial && <Tutorial passos={passosDoTutorial(temFama)} fechar={fecharTutorial} />}
-        {vigia && <VigiaModal saude={saude} fechar={() => setVigia(false)} />}
+        {servico && <ServicoModal saude={saude} fechar={() => setServico(false)} />}
         <Fama />
       </div>
     </ShellCtx.Provider>

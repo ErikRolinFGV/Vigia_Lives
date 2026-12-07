@@ -7,7 +7,7 @@ export class ErroApi extends Error {
 }
 
 // sessão expirada ou revogada no meio do uso: a SessaoProvider volta ao login
-export const SEM_SESSAO = "vigia:sem-sessao";
+export const SEM_SESSAO = "lively:sem-sessao";
 
 // quantas chamadas estão em andamento: a barra de progresso do topo lê isto
 let pendentes = 0;

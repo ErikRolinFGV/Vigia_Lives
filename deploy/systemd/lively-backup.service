@@ -1,7 +1,7 @@
 # Copia diaria do banco em data/backups, mantendo as 14 mais novas.
-# Disparado por vigia-backup.timer.
+# Disparado por lively-backup.timer.
 [Unit]
-Description=Vigia - copia diaria do banco
+Description=Lively - copia diaria do banco
 
 [Service]
 Type=oneshot

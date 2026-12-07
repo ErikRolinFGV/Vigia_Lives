@@ -1,13 +1,13 @@
 """
-Registro do que acontece no vigia, nos coletores e na API.
+Registro do que acontece no servico, nos coletores e na API.
 
 Antes era so print: no PC dava para olhar o terminal, numa VM ninguem olha.
-Agora tudo continua saindo na tela (e em data/vigia.log, como antes), e o
+Agora tudo continua saindo na tela (e em data/lively.log, como antes), e o
 que e aviso ou erro tambem vai para a tabela `evento` do banco, com a
 origem, a live e o traceback. O admin le isso na pagina Registro da
 interface (GET /api/operacao/eventos), sem precisar entrar na maquina.
 
-    log = registro.Registro("vigia")
+    log = registro.Registro("servico")
     log("ciclo ok")                     # so na tela
     log.aviso("RSS fora, sigo")         # tela + banco
     log.erro("agenda falhou", e)        # tela + banco, com o traceback de e
@@ -38,7 +38,7 @@ def _agora():
 
 class Registro:
     def __init__(self, origem, video_id=None):
-        self.origem = origem          # 'vigia', 'coletor' ou 'api'
+        self.origem = origem          # 'servico', 'coletor' ou 'api'
         self.video_id = video_id
         self._ultimos = {}            # (nivel, video, msg) -> (id da linha, quando)
 
@@ -100,7 +100,7 @@ class Registro:
 
 
 def limpar(con):
-    """Apaga eventos com mais de GUARDAR. O vigia chama a cada ciclo (e barato)."""
+    """Apaga eventos com mais de GUARDAR. O servico chama a cada ciclo (e barato)."""
     corte = (datetime.now(timezone.utc) - GUARDAR).isoformat(timespec="seconds")
     con.execute("DELETE FROM evento WHERE ultimo_em < ?", (corte,))
     con.commit()

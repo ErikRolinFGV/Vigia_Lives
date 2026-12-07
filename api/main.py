@@ -6,7 +6,7 @@ API da Lively.
     lives-api --host 0.0.0.0  # aceita conexao de outras maquinas
 
 No servidor, a API fica em 127.0.0.1 atras do nginx (deploy/README.md);
-VIGIA_HOST e VIGIA_PORTA no .env valem como padrao.
+LIVELY_HOST e LIVELY_PORTA no .env valem como padrao.
 
 Toda rota /api pede login (api/acessos.py), menos o proprio login e o link
 publico de relatorio (/api/r/...). O que cada conta ve e muda esta em
@@ -111,8 +111,8 @@ def main():
     import threading
     import uvicorn
     p = argparse.ArgumentParser(description="API da Lively")
-    p.add_argument("--host", default=os.environ.get("VIGIA_HOST", "127.0.0.1"))
-    p.add_argument("--porta", type=int, default=int(os.environ.get("VIGIA_PORTA", "8000")))
+    p.add_argument("--host", default=os.environ.get("LIVELY_HOST", "127.0.0.1"))
+    p.add_argument("--porta", type=int, default=int(os.environ.get("LIVELY_PORTA", "8000")))
     p.add_argument("--reload", action="store_true", help="recarrega ao editar o codigo")
     a = p.parse_args()
     threading.Thread(target=_aquecer, name="aquecer-fichas", daemon=True).start()

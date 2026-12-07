@@ -10,7 +10,7 @@ transmissao ("FLAVIA SARAIVA E LORRANE OLIVEIRA NA FINAL! | MUNDIAL DE
 GINASTICA ARTISTICA | 4o DIA"). Titulos diferentes demais para o nucleo:
 nada foi coletado.
 
-Aqui ficam as duas regras, para o vigia (que passa a coletar o gemeo) e a
+Aqui ficam as duas regras, para o servico (que passa a coletar o gemeo) e a
 API (que liga os dois na tela) decidirem igual.
 """
 import re

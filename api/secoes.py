@@ -597,7 +597,7 @@ def depois(con, video_id, versao):
     fim = yt.parse_ts(l["fim_real"]) if l["fim_real"] else None
     for rot in ("+1 h", "+6 h", "+24 h", "+2 d", "+3 d", "+5 d", "+7 d"):
         x = pos.get(rot)
-        # quanto depois do fim a leitura foi feita de verdade: com o vigia
+        # quanto depois do fim a leitura foi feita de verdade: com o servico
         # parado na hora marcada, ela sai atrasada, e a tela diz isso
         lido = yt.parse_ts(x["coletado_em"]) if x else None
         pontos.append({"rotulo": rot, "views": x["views"] if x else None, "coletado_em": x["coletado_em"] if x else None,
@@ -636,7 +636,7 @@ def comparacao(con, video_id, versao, n_anteriores=5):
         elif c and c["detectada_em"] and c["fim_real"] and c["detectada_em"] <= c["fim_real"]:
             st = "perdida"
         else:
-            st = "não vigiada"
+            st = "não acompanhada"
         return {"id": r["video_id"], "inicio": r["inicio"], "titulo": r["titulo"], "views": r["views"], "likes": r["likes"],
                 "comentarios": r["comentarios"], "duracao_s": int((b - a).total_seconds()) if a and b else None,
                 "atraso_s": int((a - ag).total_seconds()) if a and ag else None, "coleta": st, "esta": esta}

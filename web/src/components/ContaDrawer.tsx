@@ -1,6 +1,6 @@
 // Sua conta: quem você é, o plano com o que já usou dele, a assinatura dos
 // relatórios públicos e as preferências. Só o que funciona de verdade: o
-// faturamento, os avisos por e-mail e a exclusão de conta do Vigia saíram.
+// faturamento, os avisos por e-mail e a exclusão de conta do protótipo saíram.
 import { useEffect, useState } from "react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -119,7 +119,7 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
             </div>
             {p && (
               <>
-                <Medidor rotulo={admin ? "Canais vigiados na Lively" : "Canais próprios"} usado={p.em_uso} limite={p.limite_slots} />
+                <Medidor rotulo={admin ? "Canais acompanhados na Lively" : "Canais próprios"} usado={p.em_uso} limite={p.limite_slots} />
                 {f && (f.incluida ? (
                   <Medidor rotulo="Créditos da Fama este mês" usado={f.usadas} limite={f.limite}
                     nota={[

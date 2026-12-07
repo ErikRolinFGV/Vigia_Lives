@@ -1,5 +1,5 @@
 """
-Copia do banco, segura com o vigia e os coletores gravando.
+Copia do banco, segura com o servico e os coletores gravando.
 
     python -m collector.backup                    # data/backups/lives-AAAA-MM-DD.db
     python -m collector.backup --para copia.db    # num arquivo escolhido

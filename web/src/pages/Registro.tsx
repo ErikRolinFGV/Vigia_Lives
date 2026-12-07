@@ -1,4 +1,4 @@
-// Registro do sistema: avisos e erros do vigia, dos coletores e da API
+// Registro do sistema: avisos e erros do serviço, dos coletores e da API
 // (collector/registro.py). Só o admin vê. É o que substitui olhar o terminal
 // quando a Lively roda numa VM.
 import { useEffect, useState } from "react";
@@ -11,7 +11,7 @@ import s from "./canais.module.css";
 import { Carregando } from "../components/Carregando";
 
 export type Evento = {
-  id: number; em: string; ultimo_em: string; nivel: "aviso" | "erro" | "critico"; origem: "vigia" | "coletor" | "api";
+  id: number; em: string; ultimo_em: string; nivel: "aviso" | "erro" | "critico"; origem: "servico" | "coletor" | "api";
   video_id: string | null; titulo: string | null; mensagem: string; detalhe: string | null; repeticoes: number;
 };
 
@@ -20,7 +20,7 @@ const NIVEL = {
   erro: { t: "erro", bg: "var(--redT)", bd: "var(--redLine)", ink: "var(--redInk)" },
   aviso: { t: "aviso", bg: "var(--ambT)", bd: "var(--ambLine)", ink: "var(--ambInk)" },
 };
-const ORIGEM = { vigia: "vigia", coletor: "coletor", api: "API" };
+const ORIGEM = { servico: "serviço", coletor: "coletor", api: "API" };
 
 function Linha({ e, tz }: { e: Evento; tz: string }) {
   const [aberto, setAberto] = useState(false);
@@ -80,7 +80,7 @@ export function Registro() {
         <div style={{ padding: "36px 0 6px" }}>
           <h1 className={s.h1}>Registro do sistema</h1>
           <p style={{ margin: 0, fontSize: 15, color: "var(--ink2)", textWrap: "pretty", maxWidth: 760 }}>
-            Avisos e erros do vigia, dos coletores e da API. O que se repete em poucos minutos vira uma linha só.
+            Avisos e erros do serviço, dos coletores e da API. O que se repete em poucos minutos vira uma linha só.
             {dados && ` Ficam guardados ${dados.guardados_dias} dias.`}
           </p>
         </div>
@@ -94,7 +94,7 @@ export function Registro() {
             </select>
             <select aria-label="Origem" value={origem} onChange={e => setOrigem(e.target.value)} style={sel}>
               <option value="">Todas as origens</option>
-              <option value="vigia">Vigia</option>
+              <option value="servico">Serviço</option>
               <option value="coletor">Coletores</option>
               <option value="api">API</option>
             </select>

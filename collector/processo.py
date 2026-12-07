@@ -1,4 +1,4 @@
-"""Processo vivo nesta maquina? Usado pelo vigia e pela API (so stdlib)."""
+"""Processo vivo nesta maquina? Usado pelo servico e pela API (so stdlib)."""
 import os
 import sys
 

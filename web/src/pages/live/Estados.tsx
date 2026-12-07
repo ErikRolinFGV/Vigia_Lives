@@ -22,10 +22,10 @@ function Selo({ texto, bg, bd, ink, dot }: { texto: string; bg: string; bd: stri
 export function Perdida({ live, reler }: { live: LiveDetalhe; reler: () => void }) {
   const { conta } = useSessao();
   const agora = live.ao_vivo;
-  const dePe = !!useSaude()?.vigia.de_pe;
+  const dePe = !!useSaude()?.servico.de_pe;
   // foi ao ar privada (a página do vídeo pedia login): não é falha
   const privada = live.estado === "privada";
-  // no ar, escolhida e com o vigia de pé: o coletor sobe no próximo ciclo
+  // no ar, escolhida e com a Lively ligada: o coletor sobe no próximo ciclo
   const subindo = agora && dePe && live.coletar;
   useEffect(() => {
     if (!agora) return;
@@ -56,8 +56,8 @@ export function Perdida({ live, reler }: { live: LiveDetalhe; reler: () => void 
               ? "Enquanto esteve no ar, a página do vídeo pedia login: só o canal via. Sem público, não havia chat nem audiência para coletar. Nada foi perdido; o canal publicou o vídeo depois."
               : agora
               ? subindo
-                ? "O vigia sobe um coletor no próximo ciclo, em até 1 minuto. Esta tela atualiza sozinha. O chat de antes disso não volta."
-                : "Cada minuto que passa sem coletor é chat que deixa de existir. O vigia não está de pé para subir um coletor."
+                ? "A Lively sobe um coletor no próximo ciclo, em até 1 minuto. Esta tela atualiza sozinha. O chat de antes disso não volta."
+                : "Cada minuto que passa sem coletor é chat que deixa de existir. A Lively está em pausa e não vai subir um coletor."
               : "Não há chat, não há curva de audiência e não haverá relatório. O chat só existe enquanto a live está no ar, e essa janela fechou."}
           </p>
         </div>
@@ -68,7 +68,7 @@ export function Perdida({ live, reler }: { live: LiveDetalhe; reler: () => void 
             <div className={st.kv}><span>Canal</span><b>{live.canal.nome}</b></div>
             <div className={st.kv}><span>Transmissão</span><b style={{ textAlign: "right", maxWidth: "60%" }}>{nomeLive(live.titulo, 2)}</b></div>
             <div className={st.kv}><span>{agora ? "No ar desde" : privada ? "No ar, privada" : "Janela perdida"}</span><b className={st.kvMono}>{janela}</b></div>
-            <div className={st.kv}><span>Motivo</span><b>{privada ? `privada: o vigia viu a página pedir login${live.sumida ? ` (${hora(live.sumida.desde, conta.tz)} a ${hora(live.sumida.visto_em, conta.tz)})` : ""}` : subindo ? "coletor subindo" : "nenhum coletor estava de pé"}</b></div>
+            <div className={st.kv}><span>Motivo</span><b>{privada ? `privada: a Lively viu a página pedir login${live.sumida ? ` (${hora(live.sumida.desde, conta.tz)} a ${hora(live.sumida.visto_em, conta.tz)})` : ""}` : subindo ? "coletor subindo" : "nenhum coletor estava de pé"}</b></div>
             <div className={st.kv}><span>Detectada em</span><b className={st.kvMono}>{dataHora(live.detectada_em, conta.tz)}, na aba de transmissões</b></div>
             <div className={st.kv}><span>Cota consumida</span><b className={st.kvMono} style={{ color: "var(--ink3)" }}>0 un. — nada foi coletado</b></div>
           </div>
@@ -127,7 +127,7 @@ function ForaDoLink({ live }: { live: LiveDetalhe }) {
   const { conta } = useSessao();
   const s = live.sumida;
   const outros = live.mesmo_jogo.filter(m => m.estado && m.estado !== "agendada" && m.estado !== "fora_do_link");
-  // o vigia ja desistiu deste link (FORA_APOS na API): a tela conta o que houve, nao o que vai acontecer
+  // a Lively ja desistiu deste link (FORA_APOS na API): a tela conta o que houve, nao o que vai acontecer
   const fim = live.estado === "fora_do_link";
   const semColeta = outros.some(o => o.estado === "perdida" || o.estado === "nao_escolhida");
   const titulo = s ? SUMIDA[s.motivo] : "O conteúdo desta live foi para outro link";
@@ -137,8 +137,8 @@ function ForaDoLink({ live }: { live: LiveDetalhe }) {
       <div style={{ fontSize: 14, color: "var(--ink2)", textWrap: "pretty", marginBottom: outros.length ? 14 : 0 }}>
         {s?.motivo === "privada" && <>A página do vídeo pede login: só o canal consegue ver. </>}
         {s && (fim
-          ? <>O vigia percebeu às {hora(s.desde, conta.tz)} e conferiu até {hora(s.visto_em, conta.tz)}; o link não voltou. </>
-          : <>O vigia percebeu às {hora(s.desde, conta.tz)} e confere de novo a cada ciclo; se o canal reabrir este link, o coletor sobe sozinho. </>)}
+          ? <>A Lively percebeu às {hora(s.desde, conta.tz)} e conferiu até {hora(s.visto_em, conta.tz)}; o link não voltou. </>
+          : <>A Lively percebeu às {hora(s.desde, conta.tz)} e confere de novo a cada ciclo; se o canal reabrir este link, o coletor sobe sozinho. </>)}
         {outros.length
           ? <>O conteúdo desta live {outros.some(o => o.estado === "no_ar") ? "está passando" : "passou"} em outro link do canal{semColeta ? ", que ficou sem coleta" : ""}.{fim ? "" : " Esta live não reserva cota."}</>
           : fim ? <>Não apareceu outro link do canal com este conteúdo no horário.</> : s ? <>Enquanto isso, ela não reserva cota.</> : null}
@@ -161,7 +161,7 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
   const { conta, admin } = useSessao();
   // custo e cota são do sistema: só o admin vê (04/12/2026)
   const { dados: p } = useApi<Previsao>(admin ? `/lives/${live.id}/previsao` : null);
-  const dePe = !!useSaude()?.vigia.de_pe;
+  const dePe = !!useSaude()?.servico.de_pe;
   const custoPct = p ? (p.custo / p.cota_dia) * 100 : 0;
   const resPct = p ? (p.reservado / p.cota_dia) * 100 : 0;
   const dia = p?.dia_cota ? dataCurta(p.dia_cota + "T12:00:00Z", "UTC").slice(0, 5) : "—";
@@ -206,7 +206,7 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
             <div style={{ fontSize: 14, color: "var(--ink2)", textWrap: "pretty" }}>
               {dePe
                 ? "Não há nada a configurar nem a apertar. Quando a transmissão subir, um coletor entra no ar junto com ela."
-                : "O vigia está parado. Se ele não estiver de pé quando a transmissão subir, ela será perdida: o chat não pode ser coletado depois."}
+                : "A Lively está em pausa. Se continuar assim quando a transmissão subir, ela será perdida: o chat não pode ser coletado depois."}
             </div>
           </div>
           <BotaoColetar l={live} mudou={reler} />
@@ -252,7 +252,7 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
               <div style={{ marginTop: "auto", fontSize: 12.5, color: "var(--ink3)", textWrap: "pretty" }}>
                 {p.outras.length
                   ? `A cota é de uma única chave de API, então transmissões de canais diferentes no mesmo dia dividem o mesmo teto. Há ${n(p.outras.length)} ${p.outras.length === 1 ? "outra coleta prevista" : "outras coletas previstas"} para esta data.`
-                  : "Nenhuma outra coleta prevista para esta data. A cota é de uma única chave de API e vale para todos os canais vigiados."}
+                  : "Nenhuma outra coleta prevista para esta data. A cota é de uma única chave de API e vale para todos os canais acompanhados."}
                 {" "}O dia da cota vira à meia-noite do horário do Pacífico.
               </div>
             </div>
@@ -267,7 +267,7 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
 export function NaoEscolhida({ live, reler }: { live: LiveDetalhe; reler: () => void }) {
   const { conta } = useSessao();
   const agora = live.ao_vivo;
-  const dePe = !!useSaude()?.vigia.de_pe;
+  const dePe = !!useSaude()?.servico.de_pe;
   return (
     <div className={`${st.pagina} view-in`}>
       <div className={st.estreito}>
@@ -290,8 +290,8 @@ export function NaoEscolhida({ live, reler }: { live: LiveDetalhe; reler: () => 
           <div className={st.cartao} style={{ borderLeft: "3px solid var(--red)", display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
             <div style={{ flex: 1, minWidth: 220, fontSize: 14, color: "var(--ink2)", textWrap: "pretty" }}>
               {dePe
-                ? "O vigia sobe um coletor no próximo ciclo, em até 1 minuto. A coleta gasta cota a partir daí."
-                : "O vigia está parado: ligue-o no topo da página para a coleta começar."}
+                ? "A Lively sobe um coletor no próximo ciclo, em até 1 minuto. A coleta gasta cota a partir daí."
+                : "A Lively está em pausa: ligue-a no menu lateral para a coleta começar."}
             </div>
             <BotaoColetar l={live} mudou={reler} />
           </div>

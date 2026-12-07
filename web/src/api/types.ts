@@ -39,7 +39,7 @@ export type LiveResumo = {
   // ini/fim em segundos desde o início do vídeo, fim null = até o fim
   trecho: { n: number; total: number; video_id: string; ini: number; fim: number | null } | null;
   nucleo: string;   // título sem "AO VIVO"/campeonato: identifica o mesmo jogo
-  avulsa: boolean;  // colada pelo link, de canal que não é vigiado
+  avulsa: boolean;  // colada pelo link, de canal que não é acompanhado
   // o link (vídeo do YouTube) de onde vem e como ele começou: diz "quem é quem"
   // quando o canal reaproveita um link para outra transmissão
   link: LinkOrigem;
@@ -56,7 +56,7 @@ export type LinkLido = {
   id: string;
   titulo: string | null;
   canal: string | null;
-  canal_vigiado: boolean;
+  canal_acompanhado: boolean;
   agendada_para: string | null;
   no_ar: boolean;
   ja_marcada: boolean;
@@ -83,8 +83,8 @@ export type Canal = {
   handle: string | null;
   foto: string | null;
   url: string;
-  vigiado: boolean;
-  vigiado_desde: string | null;
+  acompanhado: boolean;
+  acompanhado_desde: string | null;
   agenda_lida_em: string | null;
   modo_coleta: ModoColeta;
   estado: "no_ar" | "fora_do_ar" | "aguardando";
@@ -98,11 +98,23 @@ export type Canal = {
   pico: number | null;
   // espaço de cada conta (api/escopo.py)
   dono: string | null;          // quem adicionou; nulo = o admin
-  pode_gerenciar: boolean;      // modo, foto e parar de vigiar
+  pode_gerenciar: boolean;      // modo, foto e parar de acompanhar
   compartilhado: boolean;       // o admin liberou este canal para a conta
 };
 
 export type CanalDetalhe = Canal & { lives: LiveResumo[] };
+
+/** Um canal do YouTube na busca de "Acompanhar canal" (e na confirmação). */
+export type CanalSugestao = {
+  id: string;
+  nome: string;
+  handle: string | null;
+  foto: string | null;
+  inscritos: string | null;     // como o YouTube escreve: "42 mi de inscritos"
+  verificado: boolean;
+  url: string;
+  situacao: "acompanha" | "outra_conta" | null;
+};
 
 export type ListaCanais = { limite_slots: number; em_uso: number; canais: Canal[] };
 
@@ -196,7 +208,7 @@ export type Pilares = {
   } | null;
   visualizacoes: {
     ao_fim: number | null; h24: number | null; h24_lida_em: string | null; d7: number | null; ultima: number | null;
-    // lida_em: a leitura saiu bem depois da hora marcada (vigia parado)
+    // lida_em: a leitura saiu bem depois da hora marcada (Lively em pausa)
     pontos: { rotulo: string; views: number; lida_em: string | null }[];
     curtidas: number | null; comentarios: number | null;
     mudancas: { t: number | null; tipo: string; depois_da_live: boolean }[];
@@ -300,7 +312,7 @@ export type SecDepois = {
 };
 
 export type SecComparacao = {
-  lives: { id: string; inicio: string; titulo: string; views: number | null; likes: number | null; comentarios: number | null; duracao_s: number | null; atraso_s: number | null; coleta: "coletada" | "perdida" | "não vigiada"; esta: boolean }[];
+  lives: { id: string; inicio: string; titulo: string; views: number | null; likes: number | null; comentarios: number | null; duracao_s: number | null; atraso_s: number | null; coleta: "coletada" | "perdida" | "não acompanhada"; esta: boolean }[];
   contadores_em: string | null;
   concorrencia: { quando: string; total: number; lista: { canal: string; titulo: string; espectadores: number; esta: boolean }[] } | null;
 };

@@ -94,9 +94,9 @@ export function CanalPagina() {
           <div style={{ flex: 1, minWidth: 220 }}>
             <h1 className={s.h1}>{c.nome}</h1>
             <div className="mono" style={{ fontSize: 13, color: "var(--ink3)" }}>
-              {c.handle || c.id} · {c.vigiado ? `vigiado desde ${dataCurta(c.vigiado_desde, conta.tz)}` : "não vigiado"}
+              {c.handle || c.id} · {c.acompanhado ? `acompanhado desde ${dataCurta(c.acompanhado_desde, conta.tz)}` : "não acompanhado"}
             </div>
-            {!c.vigiado && c.lives.some(l => l.avulsa) && (
+            {!c.acompanhado && c.lives.some(l => l.avulsa) && (
               <div style={{ fontSize: 13, color: "var(--ink3)", marginTop: 4, textWrap: "pretty" }}>
                 Aqui ficam só as lives coletadas pelo link. A agenda deste canal não é lida e ele não ocupa slot.
               </div>
@@ -110,11 +110,11 @@ export function CanalPagina() {
             </div>
             {coletadas.length >= 2 && <Link className={s.botaoLinha} to={`/yt/comparar?ids=${encodeURIComponent(coletadas.slice(-4).join(","))}`} title="Abre as últimas coletas deste canal lado a lado">Comparar lives</Link>}
             <a className={s.botaoLinha} href={c.url} target="_blank" rel="noopener noreferrer">Abrir no YouTube <span>↗</span></a>
-            {c.vigiado && c.pode_gerenciar && <button type="button" className={`${s.botaoLinha} ${s.botaoPerigo}`} onClick={() => setParar(true)}>Parar de vigiar</button>}
+            {c.acompanhado && c.pode_gerenciar && <button type="button" className={`${s.botaoLinha} ${s.botaoPerigo}`} onClick={() => setParar(true)}>Parar de acompanhar</button>}
           </div>
         </div>
 
-        {c.vigiado && (
+        {c.acompanhado && (
           <div className={admin ? s.dois : undefined} style={{ marginBottom: 16 }}>
             <div className={s.resumo} style={{ gap: 12 }}>
               <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>O que coletar</div>
@@ -144,7 +144,7 @@ export function CanalPagina() {
             </span>
             <div style={{ fontFamily: "var(--fonte)", fontSize: 19, fontWeight: 700, letterSpacing: "-.015em" }}>De pé, esperando a primeira transmissão</div>
             <div style={{ fontSize: 14.5, color: "var(--ink2)", maxWidth: "52ch", textWrap: "pretty" }}>
-              O vigia já está acompanhando {c.handle || c.nome}. Quando uma live subir, um coletor entra no ar junto com ela e esta tela passa a listar as transmissões.
+              A Lively já está acompanhando {c.handle || c.nome}. Quando uma live subir, um coletor entra no ar junto com ela e esta tela passa a listar as transmissões.
             </div>
             <div className="mono" style={{ fontSize: 12, color: "var(--ink3)", marginTop: 2 }}>nenhuma transmissão anterior será recuperada</div>
           </div>

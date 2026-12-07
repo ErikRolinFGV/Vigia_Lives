@@ -139,7 +139,7 @@ ALVO = {"+1 h": 3600, "+6 h": 21600, "+24 h": 86400, "+2 d": 172800, "+3 d": 259
 
 
 def _atrasada(p):
-    """Leitura feita bem depois da hora marcada (vigia parado): a tela diz quando foi lida."""
+    """Leitura feita bem depois da hora marcada (servico parado): a tela diz quando foi lida."""
     alvo, d = ALVO.get(p["rotulo"]), p.get("depois_s")
     return bool(alvo and d is not None and d > alvo * 1.5 and d - alvo > 3600)
 
@@ -154,7 +154,7 @@ def _visualizacoes(con, video_id, mudancas):
     for p in d["pontos"]:
         if p["views"] is None:
             continue
-        # o vigia parado fez varios pontos atrasados de uma vez (+24 h e +7 d no
+        # o servico parado fez varios pontos atrasados de uma vez (+24 h e +7 d no
         # mesmo minuto): fica um, com o rotulo mais perto da hora em que foi lido
         if pontos and p["coletado_em"] and pontos[-1]["_em"] and \
                 abs((yt.parse_ts(p["coletado_em"]) - yt.parse_ts(pontos[-1]["_em"])).total_seconds()) < 600:

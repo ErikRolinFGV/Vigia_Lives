@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from collector import config, db, gemeas, vigilancia, yt
+from collector import config, db, gemeas, acompanhamento, yt
 
 from .. import pilares, secoes
 from ..deps import conexao, escopo
@@ -41,7 +41,7 @@ def _resumo(con, l):
     for d in lives_do_canal(con, l["canal_id"]):
         if d["video_id"] == l["video_id"]:
             return resumo_live(d)
-    # live que nao entra na lista (nao vigiada): sem numero
+    # live que nao entra na lista (nao acompanhada): sem numero
     return None
 
 
@@ -51,7 +51,7 @@ def _descarte_video(con, video_id):
 
 
 def _sumida(con, video_id):
-    """O que a pagina do video disse quando o videos.list parou de devolver a live (vigia)."""
+    """O que a pagina do video disse quando o videos.list parou de devolver a live (servico)."""
     s = con.execute("SELECT motivo, desde, visto_em FROM sumida WHERE video_id = ? AND voltou_em IS NULL",
                     (video_id,)).fetchone()
     return dict(s) if s else None
@@ -307,16 +307,16 @@ def _estimar(con, canal_id, cache):
 
 
 # Leitura de agenda: videos.list em lote (1 un.) a cada 5 min por canal
-# vigiado, mais a leitura diaria de uploads. ~300 un. por canal por dia.
+# acompanhado, mais a leitura diaria de uploads. ~300 un. por canal por dia.
 AGENDA_DIA_POR_CANAL = 24 * 12 + 12
 
 
 def _escolhidas_agendadas(con):
-    """Lives agendadas que vao virar coleta: de canal vigiado ou coladas pelo link."""
+    """Lives agendadas que vao virar coleta: de canal acompanhado ou coladas pelo link."""
     return con.execute(
         """SELECT l.video_id, l.titulo, l.agendada_para, l.canal_id, l.status, c.nome canal
            FROM live l JOIN canal c ON c.canal_id = l.canal_id
-           WHERE l.status = 'agendada' AND ((c.vigiado = 1 AND c.removido_em IS NULL) OR l.avulsa = 1)
+           WHERE l.status = 'agendada' AND ((c.acompanhado = 1 AND c.removido_em IS NULL) OR l.avulsa = 1)
              AND l.agendada_para IS NOT NULL
              AND (l.coletar = 1 OR (l.coletar IS NULL AND c.modo_coleta = 'todas'))""").fetchall()
 
@@ -338,7 +338,7 @@ def cota_por_dia(con, e: Escopo | None = None):
     """
     cache, dias = {}, {}
     agora = datetime.now(timezone.utc)
-    n_canais = con.execute("SELECT COUNT(*) FROM canal WHERE vigiado = 1 AND removido_em IS NULL").fetchone()[0]
+    n_canais = con.execute("SELECT COUNT(*) FROM canal WHERE acompanhado = 1 AND removido_em IS NULL").fetchone()[0]
     hoje = _dia_cota(agora.isoformat())
     for o in _escolhidas_agendadas(con):
         ini = yt.parse_ts(o["agendada_para"])
@@ -421,7 +421,7 @@ class Escolha(BaseModel):
 def escolher(video_id: str, corpo: Escolha, con: sqlite3.Connection = Depends(conexao)):
     """
     Marca a live para coletar ou nao. Vale para agendada e para live no ar
-    sem coletor ("Coletar agora": o vigia sobe o coletor no proximo ciclo).
+    sem coletor ("Coletar agora": o servico sobe o coletor no proximo ciclo).
     Live encerrada ou com coleta feita nao muda: a escolha so faz sentido
     antes de o chat acabar.
     """
@@ -512,18 +512,18 @@ def _ler_video(con, video_id):
 @router.post("/lives/link/ler")
 def ler_link(corpo: Link, con: sqlite3.Connection = Depends(conexao)):
     """O que o link e, antes de confirmar: titulo, canal, horario. 1 unidade."""
-    video_id = vigilancia.id_do_link(corpo.link)
+    video_id = acompanhamento.id_do_link(corpo.link)
     if not video_id:
         raise HTTPException(422, "Não reconheci o link. Cole o endereço da live no YouTube (watch?v=…, youtu.be/… ou /live/…).")
     item = _ler_video(con, video_id)
     snip, lsd = item.get("snippet", {}), item["liveStreamingDetails"]
-    c = con.execute("SELECT vigiado, removido_em FROM canal WHERE canal_id=?", (snip.get("channelId"),)).fetchone()
+    c = con.execute("SELECT acompanhado, removido_em FROM canal WHERE canal_id=?", (snip.get("channelId"),)).fetchone()
     ja = con.execute("SELECT coletar, avulsa FROM live WHERE video_id=?", (video_id,)).fetchone()
     return {
         "id": video_id,
         "titulo": snip.get("title"),
         "canal": snip.get("channelTitle"),
-        "canal_vigiado": bool(c and c["vigiado"] and not c["removido_em"]),
+        "canal_acompanhado": bool(c and c["acompanhado"] and not c["removido_em"]),
         "agendada_para": lsd.get("scheduledStartTime"),
         "no_ar": bool(lsd.get("actualStartTime")),
         "ja_marcada": bool(ja and ja["coletar"]),
@@ -533,10 +533,10 @@ def ler_link(corpo: Link, con: sqlite3.Connection = Depends(conexao)):
 @router.post("/lives/link", status_code=201)
 def coletar_link(corpo: Link, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     """
-    Marca a live do link para coleta. Canal nao vigiado nao vira canal da
-    lista nem ocupa slot: o vigia acompanha so esta live.
+    Marca a live do link para coleta. Canal nao acompanhado nao vira canal da
+    lista nem ocupa slot: o servico acompanha so esta live.
     """
-    video_id = vigilancia.id_do_link(corpo.link)
+    video_id = acompanhamento.id_do_link(corpo.link)
     if not video_id:
         raise HTTPException(422, "Não reconheci o link.")
     lida = _lidas.pop(video_id, None)
@@ -546,7 +546,7 @@ def coletar_link(corpo: Link, con: sqlite3.Connection = Depends(conexao), e: Esc
         item = _ler_video(con, video_id)
         _lidas.pop(video_id, None)
     try:
-        avulsa = vigilancia.coletar_avulsa(con, item)
+        avulsa = acompanhamento.coletar_avulsa(con, item)
     except yt.ErroCota:
         raise HTTPException(503, "A cota diária da API do YouTube acabou. Tente de novo amanhã.")
     if not e.admin:

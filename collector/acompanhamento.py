@@ -1,5 +1,5 @@
 """
-Canal vigiado: resolver, passar a vigiar e ler a agenda.
+Canal acompanhado: resolver, passar a acompanhar e ler a agenda.
 
 Custo de cota:
   - resolver @handle: zero (pagina publica do canal)
@@ -7,7 +7,7 @@ Custo de cota:
   - agenda: zero para ler a aba /streams, 1 unidade para confirmar ate 50
     videos de uma vez com videos.list
 
-E o mesmo codigo que o vigia (processo permanente) usa a cada ciclo e que
+E o mesmo codigo que o servico (processo permanente) usa a cada ciclo e que
 a API chama quando alguem cola um @handle.
 """
 import re
@@ -48,11 +48,11 @@ def completar_canal(con, canal_id):
     return item
 
 
-def vigiar(con, entrada):
+def acompanhar(con, entrada):
     """
-    Passa a vigiar um canal a partir de @handle, UC... ou url. Devolve o
-    canal_id. Vigiar de novo um canal que ja foi removido reativa a
-    assinatura; a data de inicio da vigilancia passa a ser agora, porque
+    Passa a acompanhar um canal a partir de @handle, UC... ou url. Devolve o
+    canal_id. Acompanhar de novo um canal que ja foi removido reativa a
+    assinatura; a data de inicio do acompanhamento passa a ser agora, porque
     nada e retroativo.
     """
     canal_id = yt.resolver_canal_id(entrada)
@@ -60,9 +60,9 @@ def vigiar(con, entrada):
     agora = db.agora()
     con.execute(
         """UPDATE canal SET
-             vigiado_desde = CASE WHEN vigiado = 1 AND removido_em IS NULL
-                                  THEN vigiado_desde ELSE ? END,
-             vigiado = 1, removido_em = NULL
+             acompanhado_desde = CASE WHEN acompanhado = 1 AND removido_em IS NULL
+                                  THEN acompanhado_desde ELSE ? END,
+             acompanhado = 1, removido_em = NULL
            WHERE canal_id = ?""",
         (agora, canal_id))
     con.commit()
@@ -71,7 +71,7 @@ def vigiar(con, entrada):
 
 def parar(con, canal_id):
     """Libera o slot. Coletas, relatorios e links publicados continuam."""
-    con.execute("UPDATE canal SET vigiado = 0, removido_em = ? WHERE canal_id = ?",
+    con.execute("UPDATE canal SET acompanhado = 0, removido_em = ? WHERE canal_id = ?",
                 (db.agora(), canal_id))
     con.commit()
 
@@ -89,11 +89,11 @@ def _conferir_sumidas(con, pedidos, itens, avisar=None):
     Lives marcadas para coletar, ja na hora e sem coleta rodando, que o
     videos.list em lote nao devolveu. Le cada uma sozinha (1 unidade); se
     ainda nao vem, pergunta a pagina publica do video (sem cota). No ar pela
-    pagina: vira ao_vivo e o vigia sobe o coletor, que tenta o videos.list
+    pagina: vira ao_vivo e o servico sobe o coletor, que tenta o videos.list
     de novo a cada ciclo ate o YouTube voltar a devolver a live.
 
     Sumiu de vez (privada ou indisponivel) e o conteudo abriu em outro link
-    do canal no mesmo horario (gemeas.pelo_horario): o vigia passa a coletar
+    do canal no mesmo horario (gemeas.pelo_horario): o servico passa a coletar
     o outro link. Em 23/10 a ginastica foi ao ar assim e ficou sem coleta.
 
     Devolve os itens recuperados pela leitura individual.
@@ -185,7 +185,7 @@ def _seguir_gemea(con, l, avisar=None):
         con.commit()
         if avisar:
             avisar(f"ATENÇÃO: o conteúdo da live marcada {l['video_id']} abriu em outro link, {g['video_id']} "
-                   f"({g['titulo']}): o vigia passa a coletar esse link")
+                   f"({g['titulo']}): a Lively passa a coletar esse link")
 
 
 _faltas_antes: dict[str, frozenset] = {}
@@ -287,29 +287,29 @@ def id_do_link(texto):
 
 def coletar_avulsa(con, item):
     """
-    Marca para coleta uma live colada pelo link. Canal vigiado: so escolhe a
-    live, como na agenda. Canal que nao e vigiado: entra no banco sem
-    vigilancia (fora da lista de canais, sem slot) e a live fica avulsa:
-    o vigia acompanha so ela ate subir e coleta como qualquer outra.
+    Marca para coleta uma live colada pelo link. Canal acompanhado: so escolhe a
+    live, como na agenda. Canal que nao e acompanhado: entra no banco sem
+    acompanhamento (fora da lista de canais, sem slot) e a live fica avulsa:
+    o servico acompanha so ela ate subir e coleta como qualquer outra.
     Devolve True se a live ficou avulsa.
     """
     canal_id = item["snippet"]["channelId"]
-    c = con.execute("SELECT vigiado, removido_em, foto_url FROM canal WHERE canal_id=?", (canal_id,)).fetchone()
-    vigiado = bool(c and c["vigiado"] and not c["removido_em"])
+    c = con.execute("SELECT acompanhado, removido_em, foto_url FROM canal WHERE canal_id=?", (canal_id,)).fetchone()
+    acompanhado = bool(c and c["acompanhado"] and not c["removido_em"])
     if c is None or not c["foto_url"]:
         completar_canal(con, canal_id)  # nome, foto e inscritos: 1 unidade
     gravar_live(con, item)
     con.execute("UPDATE live SET coletar = 1, parar_pedido_em = NULL, avulsa = MAX(avulsa, ?) WHERE video_id = ?",
-                (0 if vigiado else 1, item["id"]))
+                (0 if acompanhado else 1, item["id"]))
     con.commit()
-    return not vigiado
+    return not acompanhado
 
 
 def acompanhar_avulsas(con, avisar=None):
     """
     Rele as lives avulsas que ainda nao acabaram (agendada ou no ar), todas
     num lote so (1 unidade). E o que a leitura da agenda faz pelas lives de
-    canal vigiado: descobrir que a live subiu, mudou de horario ou acabou.
+    canal acompanhado: descobrir que a live subiu, mudou de horario ou acabou.
     """
     ids = [r[0] for r in con.execute(
         "SELECT video_id FROM live WHERE avulsa = 1 AND status IN ('agendada','ao_vivo')")]

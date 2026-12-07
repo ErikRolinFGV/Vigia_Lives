@@ -3,14 +3,14 @@ import { api } from "../api/client";
 
 export type Saude = {
   api: string;
-  vigia: { de_pe: boolean; desde: string | null; ultimo_ciclo: string | null; parando: boolean; ligando: boolean };
+  servico: { de_pe: boolean; desde: string | null; ultimo_ciclo: string | null; parando: boolean; ligando: boolean };
   coletas_ativas: number;
   coletas: { id: string; titulo: string | null; desde: string; canal: string; unidades: number; ultima_hora: number }[];
   ultima_chamada_youtube: string | null;
 };
 
 // Um estado só para o app inteiro: o cabeçalho, a home e a tela da live
-// mostram o mesmo vigia. Relê sozinho enquanto alguém estiver olhando.
+// mostram o mesmo serviço. Relê sozinho enquanto alguém estiver olhando.
 const RELER_MS = 15_000;
 let atual: Saude | null = null;
 const ouvintes = new Set<(s: Saude | null) => void>();
@@ -21,7 +21,7 @@ function publicar(s: Saude | null) {
   ouvintes.forEach(f => f(s));
 }
 
-/** Relê agora. Sem resposta da API, não afirma que o vigia está de pé. */
+/** Relê agora. Sem resposta da API, não afirma que a Lively está ligada. */
 export function recarregarSaude() {
   return api<Saude>("/operacao/saude").then(publicar, () => publicar(null));
 }

@@ -1,7 +1,5 @@
 # Lively — monitoramento de lives do YouTube
 
-> Antes se chamava Vigia. O nome segue em pedaços internos (o processo `collector/vigia.py`, os serviços de `deploy/`, as chaves do navegador e o nome do repositório), que mudam em outro passo.
-
 A Lively acompanha os canais escolhidos, coleta as lives enquanto estão no ar e
 mostra o que aconteceu: quanta gente assistiu, minuto a minuto, quanto da
 audiência escreveu no chat, os momentos em que o chat reagiu e o apoio pago.
@@ -15,10 +13,10 @@ canais e começa a coletar sozinho quando a live sobe.
 
 ## O que ele faz
 
-**Vigiar canais.** Você cola o @ de um canal e escolhe o que coletar: todas
-as lives ou só as que marcar. O vigia lê a agenda da aba /streams do canal
+**Acompanhar canais.** Você cola o @ de um canal e escolhe o que coletar: todas
+as lives ou só as que marcar. A Lively lê a agenda da aba /streams do canal
 (sem gastar cota), confirma em lote com a API e sobe um coletor por live no ar.
-Uma live solta, de um canal que você não vigia, também pode ser coletada pelo
+Uma live solta, de um canal que você não acompanha, também pode ser coletada pelo
 link.
 
 **Coletar.** Durante a live, o coletor guarda:
@@ -92,9 +90,10 @@ lives-api                        # API em http://127.0.0.1:8000
 cd web && npm install && npm run dev    # interface em http://localhost:5173
 ```
 
-Na interface, o botão do cabeçalho liga o vigia. Ele roda como processo
-próprio: fechar ou reiniciar a API não interrompe uma coleta em andamento.
-Sem o vigia de pé nada é coletado, e a interface avisa. Depois de
+Na interface, o botão no fim do menu lateral liga a Lively (o serviço de
+coleta, `collector/servico.py`). Ele roda como processo próprio: fechar ou
+reiniciar a API não interrompe uma coleta em andamento. Com a Lively em
+pausa nada é coletado, e a interface avisa. Depois de
 `npm run build`, a própria API serve a interface.
 
 O login é de verdade: contas criadas pela linha de comando
@@ -102,7 +101,7 @@ O login é de verdade: contas criadas pela linha de comando
 **usuário** é a conta fixa de quem usa a Lively de verdade: tem um espaço
 próprio (os canais que adiciona e as lives que cola pelo link), mais os
 canais que o admin compartilhar. O **visitante** é igual, mas expira sozinho
-e vigia até 3 canais: é a conta para alguém experimentar a Lively.
+e acompanha até 3 canais: é a conta para alguém experimentar a Lively.
 
 Com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env`, a tela de entrada
 mostra "Continuar com o Google". Só entra quem tem o e-mail ligado a uma
@@ -151,13 +150,13 @@ serviços do systemd, nginx com HTTPS, contas, backup diário e a troca do PC pa
 
 | pasta | o que tem |
 |---|---|
-| `collector/` | coletor, vigia, cliente da API do YouTube, banco e relatório da camada 0. Só a biblioteca padrão do Python |
+| `collector/` | coletor, serviço de coleta, cliente da API do YouTube, banco e relatório da camada 0. Só a biblioteca padrão do Python |
 | `api/` | API FastAPI: canais, transmissões, trechos, ficha e comparação, dossiê, exportação e link público |
 | `web/` | interface em React + Vite + TypeScript, temas claro e escuro |
 | `deploy/` | serviços do systemd, nginx e script de instalação para servidor Linux ([guia](deploy/README.md)) |
 | `docs/` | plano da v2 e decisões tomadas, com o porquê de cada uma ([plano_v2.md](docs/plano_v2.md)) |
 | `design_handoff_vigia_pesquisa/` | protótipo e especificação de design |
-| `data/` | banco SQLite e log do vigia (fora do git) |
+| `data/` | banco SQLite e log do serviço, `lively.log` (fora do git) |
 
 ## Decisões técnicas
 
@@ -188,7 +187,7 @@ lives-coletar --video VIDEO_ID            # coletar uma live no ar
 lives-coletar --canal @canal              # esperar a live do canal subir
 lives-report --video VIDEO_ID             # relatório da live coletada
 lives-quota --dias 7                      # auditoria de cota
-python -m collector.backup                # copia segura do banco, com o vigia rodando
+python -m collector.backup                # copia segura do banco, com a Lively ligada
 python -m collector.checar                # esta maquina esta pronta para a Lively?
 lives-demo && lives-report --video DEMO_SINTETICO   # testar sem chave nem live
 ```

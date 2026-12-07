@@ -1,15 +1,15 @@
 """
-Vigia: o processo que ninguem chama e que nao pode parar.
+Servico da Lively: o processo que ninguem chama e que nao pode parar.
 
-    lives-vigia                 # roda ate Ctrl+C
-    lives-vigia --ciclo 30      # segundos entre ciclos (padrao 60)
+    lives-servico                 # roda ate Ctrl+C
+    lives-servico --ciclo 30      # segundos entre ciclos (padrao 60)
 
-Tambem sobe e para pela interface (POST /api/operacao/vigia/ligar|desligar):
-desligar grava um pedido no banco, e o vigia sai sozinho em poucos segundos.
+Tambem sobe e para pela interface (POST /api/operacao/servico/ligar|desligar):
+desligar grava um pedido no banco, e o servico sai sozinho em poucos segundos.
 
 A cada ciclo:
   1. grava o batimento (a interface so diz "coleta de pe" se ele existir)
-  2. le a agenda de cada canal vigiado: a cada 5 min, ou a cada ciclo se
+  2. le a agenda de cada canal acompanhado: a cada 5 min, ou a cada ciclo se
      uma live esta para comecar (aba /streams e de graca; a confirmacao em
      lote com videos.list custa 1 unidade)
   3. sobe um coletor para cada live no ar sem coletor (todas, ou so as
@@ -18,11 +18,11 @@ A cada ciclo:
      para sempre na interface
   5. roda os jobs vencidos de depois da live (+1 h ... +7 d)
   6. uma vez por dia, le a playlist de uploads de cada canal (comparacao)
-  7. rele as lives coladas pelo link (avulsas, de canal nao vigiado): a cada
+  7. rele as lives coladas pelo link (avulsas, de canal nao acompanhado): a cada
      ciclo perto do horario, a cada 5 min no ar, a cada 30 min longe dele
 
 Cada coletor e um processo separado (python -m collector.collector):
-se um deles cair, o vigia e as outras coletas seguem.
+se um deles cair, o servico e as outras coletas seguem.
 """
 import argparse
 import os
@@ -33,7 +33,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 try:  # instalado como pacote
-    from . import config, db, processo, publico, registro, report, vigilancia, yt
+    from . import config, db, processo, publico, registro, report, acompanhamento, yt
 except ImportError:  # rodando o arquivo direto
     import config
     import db
@@ -41,7 +41,7 @@ except ImportError:  # rodando o arquivo direto
     import publico
     import registro
     import report
-    import vigilancia
+    import acompanhamento
     import yt
 
 AGENDA_CADA = timedelta(minutes=5)
@@ -61,11 +61,11 @@ _coletores: dict[str, subprocess.Popen] = {}
 def _sinal(sig, frame):
     global _parar
     _parar = True
-    print("\n[vigia] encerrando: os coletores em andamento continuam ate o fim de cada live")
+    print("\n[lively] encerrando: os coletores em andamento continuam ate o fim de cada live")
 
 
 # log("...") so na tela; log.aviso/log.erro tambem no banco (pagina Registro)
-log = registro.Registro("vigia")
+log = registro.Registro("servico")
 
 
 def _agora():
@@ -79,7 +79,7 @@ def _velho(iso, idade):
 
 def batimento(con, iniciado_em):
     con.execute(
-        """INSERT INTO vigia_batimento (id, iniciado_em, ultimo_ciclo, pid) VALUES (1,?,?,?)
+        """INSERT INTO servico_batimento (id, iniciado_em, ultimo_ciclo, pid) VALUES (1,?,?,?)
            ON CONFLICT(id) DO UPDATE SET iniciado_em=excluded.iniciado_em,
              ultimo_ciclo=excluded.ultimo_ciclo, pid=excluded.pid, encerrado_em=NULL""",
         (iniciado_em, db.agora(), os.getpid()))
@@ -88,7 +88,7 @@ def batimento(con, iniciado_em):
 
 def _pedido_parar(con):
     """A interface pediu para desligar?"""
-    r = con.execute("SELECT parar_pedido_em FROM vigia_batimento WHERE id = 1").fetchone()
+    r = con.execute("SELECT parar_pedido_em FROM servico_batimento WHERE id = 1").fetchone()
     return bool(r and r[0])
 
 
@@ -123,10 +123,10 @@ def _live_quente(con, canal_id):
 
 def ler_agendas(con):
     for c in con.execute("SELECT canal_id, nome, agenda_lida_em, uploads_lidos_em FROM canal "
-                         "WHERE vigiado = 1 AND removido_em IS NULL").fetchall():
+                         "WHERE acompanhado = 1 AND removido_em IS NULL").fetchall():
         if _velho(c["agenda_lida_em"], AGENDA_CADA) or _live_quente(con, c["canal_id"]):
             try:
-                n = vigilancia.sincronizar_agenda(con, c["canal_id"], avisar=log)
+                n = acompanhamento.sincronizar_agenda(con, c["canal_id"], avisar=log)
                 if n:
                     log(f"agenda de {c['nome']}: {n} transmissões")
             except yt.ErroCota:
@@ -162,7 +162,7 @@ def ler_avulsas(con):
     if _avulsas_lidas_em and agora - _avulsas_lidas_em < cada:
         return
     try:
-        vigilancia.acompanhar_avulsas(con, avisar=log)
+        acompanhamento.acompanhar_avulsas(con, avisar=log)
         _avulsas_lidas_em = agora
     except yt.ErroCota:
         raise
@@ -171,13 +171,13 @@ def ler_avulsas(con):
 
 
 def subir_coletores(con):
-    """Uma live no ar, de canal vigiado ou colada pelo link, sem coletor vivo: sobe um."""
+    """Uma live no ar, de canal acompanhado ou colada pelo link, sem coletor vivo: sobe um."""
     no_ar = con.execute(
         """SELECT l.video_id, l.titulo, l.coleta_inicio, l.coleta_fim, l.coletor_pid
            FROM live l JOIN canal c ON c.canal_id = l.canal_id
            WHERE l.status = 'ao_vivo'
-             -- canal vigiado, ou live colada pelo link (canal nao vigiado)
-             AND ((c.vigiado = 1 AND c.removido_em IS NULL) OR l.avulsa = 1)
+             -- canal acompanhado, ou live colada pelo link (canal nao acompanhado)
+             AND ((c.acompanhado = 1 AND c.removido_em IS NULL) OR l.avulsa = 1)
              -- encerrada pela interface: a decisao de parar vale ate o fim da live
              AND l.parar_pedido_em IS NULL
              -- escolhida, ou o canal coleta todas e esta nao foi tirada
@@ -186,7 +186,7 @@ def subir_coletores(con):
         p = _coletores.get(l["video_id"])
         if p and p.poll() is None:
             continue
-        # coletor subido por um vigia anterior (reiniciado no meio da live):
+        # coletor subido por um servico anterior (reiniciado no meio da live):
         # segue vivo, entao nao sobe outro para o mesmo video
         if l["coleta_inicio"] and not l["coleta_fim"] and l["coletor_pid"] and processo.vivo(l["coletor_pid"]):
             continue
@@ -196,7 +196,7 @@ def subir_coletores(con):
             # outra opcao para o argparse, e o coletor morria ao subir
             [sys.executable, "-m", "collector.collector", f"--video={l['video_id']}"],
             cwd=str(config.RAIZ),
-            # o coletor recebe o proprio Ctrl+C; o do vigia nao o derruba
+            # o coletor recebe o proprio Ctrl+C; o do servico nao o derruba
             creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
         )
 
@@ -214,7 +214,7 @@ def fechar_orfas(con):
         if p and p.poll() is None:
             continue
         if p is None and l["coletor_pid"] and processo.vivo(l["coletor_pid"]):
-            continue  # coletor de um vigia anterior, ainda rodando
+            continue  # coletor de um servico anterior, ainda rodando
         ultima = con.execute("SELECT MAX(chamado_em) FROM coleta_log WHERE video_id=?", (l["video_id"],)).fetchone()[0]
         # coletor recem-subido ainda sem chamada: espera o proximo ciclo
         if p is None and not _velho(ultima, timedelta(minutes=3)):
@@ -243,7 +243,7 @@ def ciclo(con, iniciado_em):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Vigia dos canais: sobe coletores quando uma live entra no ar")
+    p = argparse.ArgumentParser(description="Servico da Lively: acompanha os canais e sobe coletores quando uma live entra no ar")
     p.add_argument("--ciclo", type=int, default=60, help="segundos entre ciclos")
     a = p.parse_args()
     if not config.API_KEY:
@@ -254,7 +254,7 @@ def main():
     con = db.conectar()
     iniciado = db.agora()
     # pedido de parada antigo nao vale para este processo
-    con.execute("UPDATE vigia_batimento SET parar_pedido_em = NULL WHERE id = 1")
+    con.execute("UPDATE servico_batimento SET parar_pedido_em = NULL WHERE id = 1")
     con.commit()
     log(f"de pé. Ciclo de {a.ciclo}s. Ctrl+C para parar.")
     while not _parar:
@@ -268,7 +268,7 @@ def main():
             log.erro("ciclo falhou, sigo no próximo", e)
         _esperar(con, a.ciclo)
     # os coletores em andamento seguem ate o fim de cada live
-    con.execute("UPDATE vigia_batimento SET encerrado_em = ?, parar_pedido_em = NULL WHERE id = 1", (db.agora(),))
+    con.execute("UPDATE servico_batimento SET encerrado_em = ?, parar_pedido_em = NULL WHERE id = 1", (db.agora(),))
     con.commit()
     con.close()
     log("parado")

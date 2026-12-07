@@ -22,7 +22,7 @@ export function Plataformas() {
 
   const cinza = { chipBg: "var(--s3)", chipInk: "var(--ink3)", ink: "var(--ink2)", bg: "var(--s2)", border: "var(--line)", line: "var(--line)", op: 0.55, subInk: "var(--ink4)" };
   const lista = [
-    { nome: "YouTube", path: siYoutube.path, cor: "#FF0033", chip: "DISPONÍVEL", chipBg: "var(--redT)", chipInk: "var(--redInk)", accent: "#DC2A25", bg: "var(--surface)", ink: "var(--ink)", border: "var(--redLine)", line: "var(--line2)", op: 1, subInk: "var(--ink2)", sub: `${plano.emUso} canais vigiados`, ativa: true },
+    { nome: "YouTube", path: siYoutube.path, cor: "#FF0033", chip: "DISPONÍVEL", chipBg: "var(--redT)", chipInk: "var(--redInk)", accent: "#DC2A25", bg: "var(--surface)", ink: "var(--ink)", border: "var(--redLine)", line: "var(--line2)", op: 1, subInk: "var(--ink2)", sub: `${plano.emUso} canais acompanhados`, ativa: true },
     { nome: "Twitch", path: siTwitch.path, cor: "#9AA0A9", chip: "EM BREVE", accent: "var(--lineH)", sub: "sem coleta", ativa: false, ...cinza },
     { nome: "TikTok Live", path: siTiktok.path, cor: "#9AA0A9", chip: "EM BREVE", accent: "var(--lineH)", sub: "sem coleta", ativa: false, ...cinza },
     { nome: "Kick", path: siKick.path, cor: "#9AA0A9", chip: "EM BREVE", accent: "var(--lineH)", sub: "sem coleta", ativa: false, ...cinza },

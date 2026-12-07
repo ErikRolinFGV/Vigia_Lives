@@ -54,7 +54,7 @@ lives-quota   = "collector.quota:main"
 lives-agenda  = "collector.agenda:main"
 lives-demo    = "collector.seed_demo:main"
 lives-api     = "api.main:main"
-lives-vigia   = "collector.vigia:main"
+lives-servico = "collector.servico:main"
 
 [tool.setuptools]
 packages = ["collector", "api", "api.routers"]

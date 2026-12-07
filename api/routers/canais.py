@@ -1,6 +1,7 @@
-"""Canais vigiados, agenda e foto do canal."""
+"""Canais acompanhados, agenda e foto do canal."""
 import sqlite3
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel
 
-from collector import config, db, vigilancia, yt
+from collector import config, db, acompanhamento, yt
 
 from ..deps import LIMITE_SLOTS, conexao, escopo
 from ..escopo import Escopo
@@ -21,7 +22,7 @@ DIR_FOTOS = Path(config.RAIZ) / "uploads" / "canais"
 TIPOS_FOTO = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_FOTO = 5 * 1024 * 1024
 
-# A agenda e relida em segundo plano quando fica velha. Quando o vigia
+# A agenda e relida em segundo plano quando fica velha. Quando o servico
 # (processo permanente) estiver de pe, e ele que faz isso; aqui e so para a
 # tela nao mostrar agenda de ontem enquanto ele nao existe.
 AGENDA_VALIDADE = timedelta(minutes=20)
@@ -40,7 +41,7 @@ def _sincronizar_em_fundo(canal_id):
     def tarefa():
         con = db.conectar(multithread=True)
         try:
-            vigilancia.sincronizar_agenda(con, canal_id)
+            acompanhamento.sincronizar_agenda(con, canal_id)
         except Exception as e:  # rede, cota, pagina mudou: tenta no proximo ciclo
             print(f"[agenda] {canal_id}: {e}")
         finally:
@@ -103,8 +104,8 @@ def _visao_canal(con, c, e: Escopo):
         "handle": c["handle"],
         "foto": _foto(c),
         "url": "https://www.youtube.com/" + (c["handle"] or "channel/" + c["canal_id"]),
-        "vigiado": bool(c["vigiado"]) and not c["removido_em"],
-        "vigiado_desde": c["vigiado_desde"],
+        "acompanhado": bool(c["acompanhado"]) and not c["removido_em"],
+        "acompanhado_desde": c["acompanhado_desde"],
         "agenda_lida_em": c["agenda_lida_em"],
         "modo_coleta": c["modo_coleta"] or "todas",
         "estado": "no_ar" if no_ar else ("aguardando" if not lives else "fora_do_ar"),
@@ -122,15 +123,15 @@ def _visao_canal(con, c, e: Escopo):
     return v
 
 
-def _vigiados(con):
+def _acompanhados(con):
     return con.execute(
-        """SELECT * FROM canal WHERE vigiado = 1 AND removido_em IS NULL
-           ORDER BY vigiado_desde, nome""").fetchall()
+        """SELECT * FROM canal WHERE acompanhado = 1 AND removido_em IS NULL
+           ORDER BY acompanhado_desde, nome""").fetchall()
 
 
 @router.get("/canais")
 def listar(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
-    canais = [c for c in _vigiados(con) if e.canal(c["canal_id"])]
+    canais = [c for c in _acompanhados(con) if e.canal(c["canal_id"])]
     for c in canais:
         if _velha(c["agenda_lida_em"]):
             _sincronizar_em_fundo(c["canal_id"])
@@ -143,24 +144,24 @@ def listar(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
 def _slots(con, e):
     """Admin: os slots do plano, todas as contas somadas. Outras contas: os delas (canais compartilhados nao contam)."""
     if e.admin:
-        return {"limite_slots": LIMITE_SLOTS, "em_uso": len(_vigiados(con))}
+        return {"limite_slots": LIMITE_SLOTS, "em_uso": len(_acompanhados(con))}
     return {"limite_slots": e.limite_proprio or LIMITE_SLOTS,
-            "em_uso": sum(1 for c in _vigiados(con) if c["canal_id"] in e.proprios)}
+            "em_uso": sum(1 for c in _acompanhados(con) if c["canal_id"] in e.proprios)}
 
 
 @router.get("/agenda")
 def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     """
-    O que os canais vigiados vao transmitir e as ultimas coletas, mais as
-    lives coladas pelo link (de canais que nao sao vigiados: so elas, nao o
+    O que os canais acompanhados vao transmitir e as ultimas coletas, mais as
+    lives coladas pelo link (de canais que nao sao acompanhados: so elas, nao o
     resto do canal).
     """
     agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     proximas, recentes = [], []
     so_avulsas = con.execute(
         """SELECT DISTINCT c.* FROM canal c JOIN live l ON l.canal_id = c.canal_id
-           WHERE l.avulsa = 1 AND NOT (c.vigiado = 1 AND c.removido_em IS NULL)""").fetchall()
-    for c, avulsas in [(c, False) for c in _vigiados(con)] + [(c, True) for c in so_avulsas]:
+           WHERE l.avulsa = 1 AND NOT (c.acompanhado = 1 AND c.removido_em IS NULL)""").fetchall()
+    for c, avulsas in [(c, False) for c in _acompanhados(con)] + [(c, True) for c in so_avulsas]:
         for l in lives_do_canal(con, c["canal_id"]):
             if avulsas and not l["avulsa"]:
                 continue
@@ -178,10 +179,90 @@ def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
     return {"proximas": proximas, "recentes": recentes[:5], "cota": cota_por_dia(con, e)}
 
 
+# ---------------------------------------------------- acompanhar: busca e previa
+
+_BUSCAS: dict[str, tuple[float, list]] = {}   # texto -> (quando, itens): o YouTube nao muda a cada tecla
+_BUSCA_VALIDADE = 600
+_trava_busca = threading.Lock()
+
+
+def _situacao(con, e: Escopo, canal_id):
+    """O que acontece se a conta pedir para acompanhar: None (pode), 'acompanha' ou 'outra_conta'."""
+    c = con.execute("SELECT acompanhado, removido_em, dono FROM canal WHERE canal_id=?", (canal_id,)).fetchone()
+    if not c:
+        return None
+    if c["acompanhado"] and not c["removido_em"] and e.canal(canal_id):
+        return "acompanha"
+    if not e.admin and c["dono"] != e.usuario and not e.canal(canal_id):
+        ativo = c["acompanhado"] and not c["removido_em"]
+        if c["dono"] or ativo or con.execute("SELECT 1 FROM live WHERE canal_id=? LIMIT 1", (canal_id,)).fetchone():
+            return "outra_conta"
+    return None
+
+
+def _item(con, e, x):
+    url = "https://www.youtube.com/" + (x["handle"] or "channel/" + x["canal_id"])
+    return {"id": x["canal_id"], "nome": x["nome"], "handle": x["handle"], "foto": x["foto"],
+            "inscritos": x.get("inscritos"), "verificado": bool(x.get("verificado")), "url": url,
+            "situacao": _situacao(con, e, x["canal_id"])}
+
+
+def _buscar(texto):
+    chave = texto.lower()
+    agora = time.time()
+    with _trava_busca:
+        guardado = _BUSCAS.get(chave)
+        if guardado and agora - guardado[0] < _BUSCA_VALIDADE:
+            return guardado[1]
+    itens = yt.buscar_canais(texto)
+    with _trava_busca:
+        if len(_BUSCAS) > 300:
+            for k in sorted(_BUSCAS, key=lambda k: _BUSCAS[k][0])[:100]:
+                del _BUSCAS[k]
+        _BUSCAS[chave] = (agora, itens)
+    return itens
+
+
+@router.get("/canais/sugestoes")
+def sugestoes(q: str = "", con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """Canais do YouTube para o que a pessoa esta digitando (busca publica, zero cota)."""
+    texto = q.strip().lstrip("@")[:80]
+    if len(texto) < 2:
+        return {"itens": []}
+    try:
+        itens = _buscar(texto)
+    except Exception as erro:  # rede ou mudanca no YouTube: a tela pede o @ ou o link
+        print(f"[busca de canais] {texto!r}: {erro}")
+        return {"itens": [], "falhou": True}
+    return {"itens": [_item(con, e, x) for x in itens]}
+
+
+@router.get("/canais/previa")
+def previa(entrada: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """O canal que um @handle, id UC... ou link aponta, para a pessoa confirmar antes de acompanhar."""
+    entrada = entrada.strip()
+    if not entrada:
+        raise HTTPException(422, "Informe um @handle, um id UC… ou o link do canal.")
+    try:
+        x = yt.canal_publico(entrada)
+    except Exception:
+        raise HTTPException(404, f"Não encontrei um canal do YouTube para {entrada}.")
+    # inscritos e selo de verificado vem da busca, que e confiavel para o dono do canal
+    try:
+        mesmo = next((b for b in _buscar((x["handle"] or x["nome"] or "").lstrip("@")) if b["canal_id"] == x["canal_id"]), None)
+    except Exception:
+        mesmo = None
+    if mesmo:
+        x = {**x, "inscritos": mesmo["inscritos"], "verificado": mesmo["verificado"],
+             "nome": x["nome"] or mesmo["nome"], "handle": x["handle"] or mesmo["handle"], "foto": x["foto"] or mesmo["foto"]}
+    x["nome"] = x["nome"] or x["handle"] or x["canal_id"]
+    return _item(con, e, x)
+
+
 @router.get("/canais/{canal_id}")
 def detalhe(canal_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     c = _canal_ou_404(con, canal_id)
-    if c["vigiado"] and _velha(c["agenda_lida_em"]):
+    if c["acompanhado"] and _velha(c["agenda_lida_em"]):
         _sincronizar_em_fundo(canal_id)
     return _visao_canal(con, c, e)
 
@@ -191,38 +272,38 @@ class NovoCanal(BaseModel):
 
 
 @router.post("/canais", status_code=201)
-def vigiar(corpo: NovoCanal, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+def acompanhar(corpo: NovoCanal, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     entrada = corpo.handle.strip()
     if not entrada:
         raise HTTPException(422, "Informe um @handle, um id UC… ou o link do canal.")
     if not config.API_KEY:
         raise HTTPException(503, "YT_API_KEY não configurada no .env do servidor.")
-    em_uso = len(_vigiados(con))
+    em_uso = len(_acompanhados(con))
     try:
         canal_id = yt.resolver_canal_id(entrada)
     except Exception:
         raise HTTPException(404, f"Não encontrei um canal do YouTube para {entrada}.")
-    ja = con.execute("SELECT vigiado, removido_em, dono FROM canal WHERE canal_id=?", (canal_id,)).fetchone()
-    ja_vigiado = ja and ja["vigiado"] and not ja["removido_em"]
+    ja = con.execute("SELECT acompanhado, removido_em, dono FROM canal WHERE canal_id=?", (canal_id,)).fetchone()
+    ja_acompanhado = ja and ja["acompanhado"] and not ja["removido_em"]
     if not e.admin and ja and ja["dono"] != e.usuario:
         # canal de outra conta (ou do admin) com historico: so o admin libera
-        tem_dados = ja_vigiado or con.execute("SELECT 1 FROM live WHERE canal_id=? LIMIT 1", (canal_id,)).fetchone()
+        tem_dados = ja_acompanhado or con.execute("SELECT 1 FROM live WHERE canal_id=? LIMIT 1", (canal_id,)).fetchone()
         if ja["dono"] or tem_dados:
             if e.canal(canal_id):
                 return _visao_canal(con, _canal_ou_404(con, canal_id), e)
             raise HTTPException(409, "Esse canal já é acompanhado por outra conta. Peça ao administrador para compartilhá-lo com você.")
-    if not ja_vigiado and em_uso >= LIMITE_SLOTS:
+    if not ja_acompanhado and em_uso >= LIMITE_SLOTS:
         raise HTTPException(409, f"Todos os {LIMITE_SLOTS} slots do plano estão em uso.")
-    if e.limite_proprio and not ja_vigiado and _slots(con, e)["em_uso"] >= e.limite_proprio:
+    if e.limite_proprio and not ja_acompanhado and _slots(con, e)["em_uso"] >= e.limite_proprio:
         n = e.limite_proprio
         raise HTTPException(409, f"Seu plano acompanha até {n} {'canal' if n == 1 else 'canais'}. Pare de acompanhar um para abrir espaço.")
     try:
-        vigilancia.vigiar(con, canal_id)
+        acompanhamento.acompanhar(con, canal_id)
         if not e.admin:
             con.execute("UPDATE canal SET dono = ? WHERE canal_id = ?", (e.usuario, canal_id))
             con.commit()
             e.proprios.add(canal_id)
-        vigilancia.sincronizar_agenda(con, canal_id)
+        acompanhamento.sincronizar_agenda(con, canal_id)
     except yt.ErroCota:
         raise HTTPException(503, "A cota diária da API do YouTube acabou. Tente de novo amanhã.")
     except (yt.ErroAPI, yt.ErroRede) as erro:
@@ -233,7 +314,7 @@ def vigiar(corpo: NovoCanal, con: sqlite3.Connection = Depends(conexao), e: Esco
 @router.delete("/canais/{canal_id}", status_code=204)
 def parar(canal_id: str, con: sqlite3.Connection = Depends(conexao)):
     _canal_ou_404(con, canal_id)
-    vigilancia.parar(con, canal_id)
+    acompanhamento.parar(con, canal_id)
 
 
 class Modo(BaseModel):
@@ -250,7 +331,7 @@ def mudar_modo(canal_id: str, corpo: Modo, con: sqlite3.Connection = Depends(con
         raise HTTPException(422, "modo é 'todas' ou 'escolhidas'")
     c = _canal_ou_404(con, canal_id)
     # O modo vale daqui para a frente. Live que ja acabou guarda o modo da
-    # epoca: uma perdida com o vigia parado nao vira "nao escolhida" so
+    # epoca: uma perdida com o servico parado nao vira "nao escolhida" so
     # porque o canal mudou de modo depois.
     con.execute(
         """UPDATE live SET coletar = ? WHERE canal_id = ? AND coletar IS NULL
@@ -267,7 +348,7 @@ def reler_agenda(canal_id: str, con: sqlite3.Connection = Depends(conexao)):
     if not config.API_KEY:
         raise HTTPException(503, "YT_API_KEY não configurada no .env do servidor.")
     try:
-        n = vigilancia.sincronizar_agenda(con, canal_id)
+        n = acompanhamento.sincronizar_agenda(con, canal_id)
     except yt.ErroCota:
         raise HTTPException(503, "A cota diária da API do YouTube acabou.")
     except Exception as e:

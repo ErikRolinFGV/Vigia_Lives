@@ -99,7 +99,8 @@ Escopo:
 AJUDA = """Como a Lively funciona
 
 Coleta
-- A pessoa vigia canais na página Canais. O vigia lê a agenda de cada canal sem gastar cota e começa a ouvir a live quando ela entra no ar.
+- A pessoa acompanha canais na página Canais. A Lively lê a agenda de cada canal sem gastar cota e começa a ouvir a live quando ela entra no ar.
+- Em "Acompanhar canal", a pessoa digita o nome do canal e escolhe entre as sugestões do YouTube (ou cola o @ ou o link). Antes de acompanhar, a Lively mostra o canal encontrado, com o link para conferir no YouTube.
 - Cada canal tem um modo: "Todas as lives" ou "Só as que eu marcar" (a chave "Ouvir" na agenda).
 - Uma live de qualquer canal também pode ser ouvida pelo link ("Ouvir live pelo link", na página Ao vivo).
 - A cota da API do YouTube é de 10 mil unidades por dia. Uma live com chat movimentado gasta perto de mil unidades por hora.

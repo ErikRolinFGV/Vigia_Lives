@@ -7,7 +7,7 @@ from collector import db
 
 from .escopo import Escopo
 
-# Plano de pesquisa: quantos canais podem ser vigiados ao mesmo tempo (todas
+# Plano de pesquisa: quantos canais podem ser acompanhados ao mesmo tempo (todas
 # as contas somadas; cada visitante tem ainda o proprio limite, em escopo.py).
 LIMITE_SLOTS = 10
 

@@ -1,7 +1,7 @@
 # A API e a interface (web/dist), em 127.0.0.1:8000, atras do nginx.
-# Reiniciar a API nao mexe no vigia nem nas coletas: sao servicos separados.
+# Reiniciar a API nao mexe no servico (lively) nem nas coletas: sao servicos separados.
 [Unit]
-Description=Vigia - API e interface
+Description=Lively - API e interface
 After=network-online.target
 Wants=network-online.target
 

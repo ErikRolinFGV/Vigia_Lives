@@ -3,7 +3,7 @@ import { useSessao } from "../state/sessao";
 import s from "./ui.module.css";
 
 /** Balão de chat com três pontos: o logo atual da Lively (a deusa da repaginação ainda não entrou). */
-/** Ícone da Lively (a deusa no quadrado azul), o mesmo da aba do navegador. `cor` ficou do balão do Vigia e não muda mais nada. */
+/** Ícone da Lively (a deusa no quadrado azul), o mesmo da aba do navegador. `cor` ficou do balão antigo e não muda mais nada. */
 export function Logo({ size = 28 }: { size?: number; cor?: string }) {
   return <img src="/icone-lively.svg?v=2" width={size} height={size} alt="" style={{ display: "block", flex: `0 0 ${size}px` }} />;
 }

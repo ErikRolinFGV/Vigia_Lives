@@ -517,7 +517,7 @@ def pos_coleta(con, video_id, bucket=BUCKET_PADRAO):
     """
     Agrega minuto a minuto e detecta os momentos (picos de reacao, quedas de
     audiencia). Roda sozinho quando a coleta fecha: antes so este comando
-    (v1) fazia isso, e as coletas do vigia ficavam sem momento nenhum.
+    (v1) fazia isso, e as coletas do servico ficavam sem momento nenhum.
     Devolve quantos momentos achou.
     """
     agregar(con, video_id, bucket)

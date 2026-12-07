@@ -28,7 +28,7 @@ import json
 from datetime import timedelta
 
 from collector import db, yt
-from collector.gemeas import nucleo  # noqa: F401  (a regra mora no coletor, que o vigia tambem usa)
+from collector.gemeas import nucleo  # noqa: F401  (a regra mora no coletor, que o servico tambem usa)
 
 SEP = "~"
 

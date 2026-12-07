@@ -115,7 +115,7 @@ def registrar_comentarios(con, video_id, n=20):
 
 def registrar_uploads(con, canal_id, ate=None, max_paginas=1):
     """
-    Lives do canal (vigiadas ou nao), com contadores publicos de hoje. Com
+    Lives do canal (acompanhadas ou nao), com contadores publicos de hoje. Com
     `ate`, volta na playlist ate essa data (canal que publica muito precisa
     de varias paginas para chegar a um mes atras).
     """

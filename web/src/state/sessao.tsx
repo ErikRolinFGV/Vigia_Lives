@@ -23,7 +23,7 @@ type Sessao = {
   logado: boolean;
   verificando: boolean;   // primeira pergunta à API ainda sem resposta
   acesso: Acesso | null;
-  admin: boolean;         // vigia, Registro e contas; o resto vale por canal (pode_gerenciar)
+  admin: boolean;         // ligar e pausar a Lively, Registro e contas; o resto vale por canal (pode_gerenciar)
   conta: Conta;
   tema: Tema;
   entrar: (usuario: string, senha: string) => Promise<void>;
@@ -36,8 +36,17 @@ type Sessao = {
   iniciais: string;
 };
 
-const CHAVE = "vigia.sessao.v1";
-const CHAVE_TEMA = "vigia.tema";
+const CHAVE = "lively.sessao.v1";
+const CHAVE_TEMA = "lively.tema";
+
+// chaves de antes do nome Lively (07/12/2026): o perfil, o tema e o Registro visto passam uma vez
+try {
+  for (const [velha, nova] of [["vigia.sessao.v1", CHAVE], ["vigia.tema", CHAVE_TEMA], ["vigia.registro.visto", "lively.registro.visto"]]) {
+    const v = localStorage.getItem(velha);
+    if (v !== null && localStorage.getItem(nova) === null) localStorage.setItem(nova, v);
+    localStorage.removeItem(velha);
+  }
+} catch { /* modo privado: nada a passar */ }
 
 const contaPadrao: Conta = {
   email: "",
@@ -111,10 +120,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const valor = useMemo<Sessao>(() => {
-    const email = acesso?.usuario || estado.conta.email || "pesquisa@vigia.app";
+    const email = acesso?.usuario || estado.conta.email || "pesquisa@lively.app";
     const padrao = email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
     const nomeConta = estado.conta.nome || padrao;
-    const iniciais = nomeConta.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "V";
+    const iniciais = nomeConta.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "L";
     return {
       logado: !!acesso, verificando, acesso, admin: acesso?.papel === "admin",
       conta: { ...estado.conta, email },

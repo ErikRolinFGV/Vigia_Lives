@@ -28,7 +28,7 @@ const CORES_CONTEUDO = ["var(--aud)", "var(--msg)", "var(--part)", "var(--amb)",
 function motivo(fora: LiveDetalhe["mesmo_jogo"]) {
   const perdida = fora.some(m => m.estado === "perdida"), nao = fora.some(m => m.estado === "nao_escolhida");
   if (perdida && nao) return "um estava marcado e não foi coletado, outro não estava marcado";
-  return perdida ? "estava marcado, mas o vigia não percebeu quando entrou no ar" : "não estava marcado para coletar";
+  return perdida ? "estava marcado, mas a Lively não percebeu quando entrou no ar" : "não estava marcado para coletar";
 }
 
 /**

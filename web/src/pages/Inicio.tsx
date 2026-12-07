@@ -7,7 +7,8 @@ import type { Agenda, ItemAgenda, ListaCanais } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { CanalAvatar } from "../components/CanalFoto";
 import { BotaoColetar, CotaPrevista } from "../components/Coleta";
-import { LinkModal, VigiarModal } from "../components/ModaisCanal";
+import { LinkModal } from "../components/ModaisCanal";
+import { AcompanharModal } from "../components/AcompanharCanal";
 import { dataCurta, dataHora, falta, ha, n, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
@@ -153,7 +154,7 @@ export function Inicio() {
       </section>
 
       {porLink && <LinkModal fechar={() => setPorLink(false)} marcada={id => { setPorLink(false); nav(`/yt/lives/${id}`); }} />}
-      {add && <VigiarModal fechar={() => setAdd(false)} adicionado={recarregar} />}
+      {add && <AcompanharModal fechar={() => setAdd(false)} adicionado={recarregar} />}
     </div>
   );
 }

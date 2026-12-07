@@ -3,10 +3,10 @@ Contas da interface: quem entra e o que pode fazer.
 
 Tres papeis. O admin ve e faz tudo. O usuario e a conta fixa de quem usa a
 Lively de verdade (um cliente, um colega): nao expira. O visitante e igual
-ao usuario, mas expira (7 dias, salvo --dias) e vigia ate 3 canais proprios:
+ao usuario, mas expira (7 dias, salvo --dias) e acompanha ate 3 canais proprios:
 e a conta de demonstracao. Os dois usam um espaco proprio (os canais que
 adicionam, as lives que colam pelo link) mais os canais que o admin
-compartilhar; vigia, Registro e contas sao so do admin. As regras estao em
+compartilhar; ligar e pausar a Lively, Registro e contas sao so do admin. As regras estao em
 api/escopo.py e valem na API, nao so nos botoes.
 
 Contas sao criadas pela linha de comando, nunca pela interface:
@@ -54,7 +54,7 @@ PAPEIS = ("admin", "usuario", "visitante")
 # a conta fixa (usuario) sempre tem um plano; os limites de cada um estao em api/escopo.py
 PLANOS = ("gratuito", "pesquisador", "empresarial")
 VISITA = timedelta(days=7)  # validade padrao do visitante
-COOKIE = "vigia_sessao"
+COOKIE = "lively_sessao"
 SESSAO_MAX = timedelta(hours=12)
 ITERACOES = 400_000
 USUARIO_OK = re.compile(r"^[a-z0-9][a-z0-9._@-]{1,63}$")
@@ -305,7 +305,7 @@ def _canal(con, ref):
     r = con.execute("SELECT canal_id, nome FROM canal WHERE canal_id = ? OR lower(handle) = lower(?)",
                     (ref, h)).fetchone()
     if not r:
-        raise ValueError(f"não conheço o canal {ref}: ele precisa ter sido vigiado ou colado por link antes")
+        raise ValueError(f"não conheço o canal {ref}: ele precisa ter sido acompanhado ou colado por link antes")
     return r
 
 
@@ -432,12 +432,12 @@ def main():
                 if x["papel"] == "admin":
                     continue
                 proprios = [r[0] for r in con.execute(
-                    "SELECT nome FROM canal WHERE dono = ? AND vigiado = 1 AND removido_em IS NULL", (x["usuario"],))]
+                    "SELECT nome FROM canal WHERE dono = ? AND acompanhado = 1 AND removido_em IS NULL", (x["usuario"],))]
                 comp = [r[0] for r in con.execute(
                     """SELECT c.nome FROM canal_compartilhado s JOIN canal c ON c.canal_id = s.canal_id
                        WHERE s.usuario = ? ORDER BY s.em""", (x["usuario"],))]
                 if proprios:
-                    print(f"{'':<24} vigia: {', '.join(proprios)}")
+                    print(f"{'':<24} acompanha: {', '.join(proprios)}")
                 if comp:
                     print(f"{'':<24} compartilhados: {', '.join(comp)}")
     except ValueError as e:

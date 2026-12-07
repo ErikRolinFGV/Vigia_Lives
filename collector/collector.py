@@ -115,10 +115,10 @@ def sincronizar_live(con, video_id, registrar=False):
 
 def esperar_live(con, canal_id, intervalo=120):
     """
-    Vigia o feed RSS do canal ate uma live comecar. RSS nao consome cota;
+    Acompanha o feed RSS do canal ate uma live comecar. RSS nao consome cota;
     so o videos.list de confirmacao custa 1 unidade por candidato.
     """
-    log(f"vigiando o canal {canal_id}, checando a cada {intervalo}s")
+    log(f"acompanhando o canal {canal_id}, checando a cada {intervalo}s")
     vistos = set()
     while not _parar:
         candidatos = []
@@ -244,9 +244,9 @@ def coletar(con, info, limite_minutos=None):
 
     inicio_dt = yt.parse_ts(info["inicio_real"])
     db.upsert_live(con, video_id, info["canal_id"])
-    # um coletor que o vigia reinicia no meio da live continua a mesma coleta:
+    # um coletor que o servico reinicia no meio da live continua a mesma coleta:
     # o inicio original fica, o fim e o pedido de parada antigos saem
-    # coletor_pid: o vigia reiniciado reconhece este processo e nao sobe outro
+    # coletor_pid: o servico reiniciado reconhece este processo e nao sobe outro
     con.execute("""UPDATE live SET coleta_inicio = COALESCE(coleta_inicio, ?),
                    parar_pedido_em = NULL, coleta_fim = NULL, coletor_pid = ? WHERE video_id=?""",
                 (db.agora(), os.getpid(), video_id))
@@ -431,7 +431,7 @@ def coletar(con, info, limite_minutos=None):
 def main():
     p = argparse.ArgumentParser(description="Coletor de lives do YouTube")
     p.add_argument("--video", help="id do video da live")
-    p.add_argument("--canal", help="canal a vigiar via RSS ate a live comecar")
+    p.add_argument("--canal", help="canal a acompanhar via RSS ate a live comecar")
     p.add_argument("--minutos", type=int, help="parar depois de N minutos")
     args = p.parse_args()
 

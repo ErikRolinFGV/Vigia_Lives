@@ -4,7 +4,8 @@ import { useApi } from "../api/client";
 import type { Canal, ListaCanais } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { CanalAvatar, useTrocarFoto } from "../components/CanalFoto";
-import { LinkModal, PararModal, VigiarModal } from "../components/ModaisCanal";
+import { LinkModal, PararModal } from "../components/ModaisCanal";
+import { AcompanharModal } from "../components/AcompanharCanal";
 import { dataHora, falta, ha, nomeLive } from "../lib/format";
 import { useSaude } from "../state/saude";
 import { useSessao } from "../state/sessao";
@@ -41,7 +42,7 @@ function statusDoCanal(c: Canal, tz: string): Status {
   if (c.n_coletadas === 0) {
     return {
       label: "AGUARDANDO 1ª LIVE", bg: "var(--okT)", border: "var(--okLine)", ink: "var(--okInk)", dot: "var(--ok)", pulso: "pulseDot 2.4s infinite",
-      texto: prox ? `Próxima live: ${nomeLive(prox.titulo, 1)}` : c.modo_coleta === "escolhidas" ? semProx : "Vigiando a agenda do canal",
+      texto: prox ? `Próxima live: ${nomeLive(prox.titulo, 1)}` : c.modo_coleta === "escolhidas" ? semProx : "Acompanhando a agenda do canal",
       sub: prox ? proxTxt : "a coleta começa na próxima live",
     };
   }
@@ -116,7 +117,7 @@ export function Canais() {
   const slotsTexto = `${emUso} de ${limite} slots em uso`;
   const slotsCor = fr >= 0.8 ? "var(--red)" : fr >= 0.5 ? "var(--amb)" : "var(--ok)";
   const recarregar = () => { lista.recarregar(); };
-  const vigia = saude?.vigia.de_pe ? `coleta de pé ${ha(saude.vigia.desde)}` : "vigia parado";
+  const servico = saude?.servico.de_pe ? `coleta de pé ${ha(saude.servico.desde)}` : "Lively em pausa";
   return (
     <div className={`${s.pagina} view-in`}>
       <div className={s.conteudo}>
@@ -130,13 +131,13 @@ export function Canais() {
 
         <div className={s.slots}>
           <h2 className={s.h2}>Acompanhados</h2>
-          <span style={{ fontSize: 13.5, color: "var(--ink3)", whiteSpace: "nowrap" }}>{slotsTexto} · {vigia}</span>
+          <span style={{ fontSize: 13.5, color: "var(--ink3)", whiteSpace: "nowrap" }}>{slotsTexto} · {servico}</span>
           <div className={s.slotBarra} onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
             <div className={s.slotTrilho}><div className={s.slotFill} style={{ width: Math.round(fr * 100) + "%", background: slotsCor }} /></div>
             {tip && (
               <div className={s.slotTip}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>Slots do plano: {slotsTexto}</div>
-                <div style={{ fontSize: 12.5, color: "var(--ink3)", marginBottom: 10, textWrap: "pretty" }}>Cada canal vigiado ocupa um slot. Para liberar um, use "Parar de acompanhar" no card do canal.</div>
+                <div style={{ fontSize: 12.5, color: "var(--ink3)", marginBottom: 10, textWrap: "pretty" }}>Cada canal acompanhado ocupa um slot. Para liberar um, use "Parar de acompanhar" no card do canal.</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12, color: "var(--ink2)" }}>
                   <span className={s.legenda}><span style={{ background: "var(--ok)" }} />com folga · até 4 slots</span>
                   <span className={s.legenda}><span style={{ background: "var(--amb)" }} />metade · 5 a 7 slots</span>
@@ -160,13 +161,13 @@ export function Canais() {
                 <span style={{ width: 30, height: 30, borderRadius: 4, background: "var(--redT)", border: "1px solid var(--redLine)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19, fontWeight: 600, color: "var(--ink)", flex: "0 0 30px", lineHeight: 1 }}>+</span>
                 <span style={{ fontFamily: "var(--fonte)", fontSize: 17, fontWeight: 700, color: "var(--ink2)" }}>Abrir mais um slot</span>
               </div>
-              <div style={{ fontSize: 13.5, color: "var(--ink3)", textWrap: "pretty" }}>Cole um @handle. A coleta começa na próxima transmissão que subir — nada é retroativo.</div>
+              <div style={{ fontSize: 13.5, color: "var(--ink3)", textWrap: "pretty" }}>Busque pelo nome ou cole o @. A Lively começa a ouvir na próxima live.</div>
               <div className="mono" style={{ fontSize: 11.5, color: "var(--ink4)" }}>{slotsTexto}</div>
             </button>
           ) : (
             <div className={s.cheio}>
               <div style={{ fontFamily: "var(--fonte)", fontSize: 17, fontWeight: 700, color: "var(--ink4)" }}>Todos os slots em uso</div>
-              <div style={{ fontSize: 13.5, color: "var(--ink3)", textWrap: "pretty" }}>O plano de pesquisa vigia até {limite} canais ao mesmo tempo. Libere um slot para acompanhar outro canal.</div>
+              <div style={{ fontSize: 13.5, color: "var(--ink3)", textWrap: "pretty" }}>O plano de pesquisa acompanha até {limite} canais ao mesmo tempo. Libere um slot para acompanhar outro canal.</div>
             </div>
           ))}
         </div>
@@ -174,7 +175,7 @@ export function Canais() {
       </div>
 
       {porLink && <LinkModal fechar={() => setPorLink(false)} marcada={id => { setPorLink(false); nav(rotaLive({ id })); }} />}
-      {add && <VigiarModal fechar={() => setAdd(false)} adicionado={recarregar} />}
+      {add && <AcompanharModal fechar={() => setAdd(false)} adicionado={recarregar} />}
       {parar && <PararModal canal={parar} fechar={() => setParar(null)} parado={() => { setParar(null); recarregar(); }} />}
     </div>
   );

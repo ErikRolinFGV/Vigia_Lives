@@ -20,7 +20,7 @@ log = registro.Registro("api")
 
 
 def _nao_subiu(msg):
-    """O vigia nao subiu pelo botao: vai para o Registro e volta como erro para a tela."""
+    """O servico nao subiu pelo botao: vai para o Registro e volta como erro para a tela."""
     log.erro(msg)
     return HTTPException(500, msg)
 
@@ -28,30 +28,30 @@ def _nao_subiu(msg):
 @router.get("/plano")
 def plano(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     """O plano da conta e o que ela ja usou dele: canais proprios e perguntas a Fama."""
-    vigiados = [r[0] for r in con.execute("SELECT canal_id FROM canal WHERE vigiado = 1 AND removido_em IS NULL")]
+    acompanhados = [r[0] for r in con.execute("SELECT canal_id FROM canal WHERE acompanhado = 1 AND removido_em IS NULL")]
     acesso = con.execute("SELECT expira_em FROM acesso WHERE usuario = ?", (e.usuario,)).fetchone()
     base = {"papel": e.papel, "expira_em": acesso["expira_em"] if acesso else None, "fama": fama.uso(con, e)}
     if e.admin:
         # admin: a capacidade e a da Lively inteira, nao a de um plano
-        return {**base, "nome": "Administrador", "limite_slots": LIMITE_SLOTS, "em_uso": len(vigiados)}
+        return {**base, "nome": "Administrador", "limite_slots": LIMITE_SLOTS, "em_uso": len(acompanhados)}
     nome = "Visitante" if e.papel == "visitante" else NOME_PLANO.get(e.plano or "gratuito", "Gratuito")
     return {**base, "nome": nome, "limite_slots": e.limite_proprio or LIMITE_SLOTS,
-            "em_uso": sum(1 for c in vigiados if c in e.proprios)}
+            "em_uso": sum(1 for c in acompanhados if c in e.proprios)}
 
 
-# Sem batimento ha mais que isso, o vigia e considerado parado.
+# Sem batimento ha mais que isso, o servico e considerado parado.
 BATIMENTO_MAX = timedelta(minutes=5)
 
 
-# Pid do vigia subido pela interface. Fica so em memoria: se a API reiniciar,
+# Pid do servico subido pela interface. Fica so em memoria: se a API reiniciar,
 # o processo segue vivo (solto, sem janela) e o batimento continua valendo.
-_vigia: int | None = None
-LOG_VIGIA = config.RAIZ / "data" / "vigia.log"
+_servico: int | None = None
+LOG_SERVICO = config.RAIZ / "data" / "lively.log"
 
 
 def _batimento(con):
     return con.execute(
-        "SELECT iniciado_em, ultimo_ciclo, parar_pedido_em, encerrado_em, pid FROM vigia_batimento WHERE id = 1"
+        "SELECT iniciado_em, ultimo_ciclo, parar_pedido_em, encerrado_em, pid FROM servico_batimento WHERE id = 1"
     ).fetchone()
 
 
@@ -71,7 +71,7 @@ def _de_pe(b) -> bool:
 
 
 def _subindo() -> bool:
-    return _vigia is not None and _processo_vivo(_vigia)
+    return _servico is not None and _processo_vivo(_servico)
 
 
 @router.get("/operacao/saude")
@@ -93,17 +93,17 @@ def _saude(con, e: Escopo | None = None):
                    WHERE g.video_id = l.video_id AND g.chamado_em >= ?) ultima_hora
            FROM live l JOIN canal c ON c.canal_id = l.canal_id
            WHERE l.coleta_inicio IS NOT NULL AND l.coleta_fim IS NULL ORDER BY l.coleta_inicio""", (hora,))]
-    # visitante: so as coletas do espaco dele (o vigia e o mesmo para todos)
+    # visitante: so as coletas do espaco dele (o servico e o mesmo para todos)
     if e is not None:
         coletas = [c for c in coletas if e.live(c["id"], c["canal_id"])]
     ativas = len(coletas)
     return {
         "api": "ok",
-        "vigia": {
+        "servico": {
             "de_pe": de_pe,
             "desde": b["iniciado_em"] if b and de_pe else None,
             "ultimo_ciclo": b["ultimo_ciclo"] if b else None,
-            # pedido de desligar feito, ainda sem o vigia sair
+            # pedido de desligar feito, ainda sem o servico sair
             "parando": bool(de_pe and b["parar_pedido_em"]),
             # processo subido pela interface, ainda sem o primeiro batimento
             "ligando": not de_pe and _subindo(),
@@ -114,57 +114,57 @@ def _saude(con, e: Escopo | None = None):
     }
 
 
-@router.post("/operacao/vigia/ligar")
-def ligar_vigia(con: sqlite3.Connection = Depends(conexao)):
-    global _vigia
+@router.post("/operacao/servico/ligar")
+def ligar_servico(con: sqlite3.Connection = Depends(conexao)):
+    global _servico
     if _de_pe(_batimento(con)) or _subindo():
-        raise HTTPException(409, "O vigia já está rodando.")
+        raise HTTPException(409, "A Lively já está ligada.")
     if not config.API_KEY:
-        raise HTTPException(400, "YT_API_KEY não configurada no .env: sem ela o vigia não sobe.")
-    con.execute("UPDATE vigia_batimento SET parar_pedido_em = NULL WHERE id = 1")
+        raise HTTPException(400, "YT_API_KEY não configurada no .env: sem ela a Lively não liga.")
+    con.execute("UPDATE servico_batimento SET parar_pedido_em = NULL WHERE id = 1")
     con.commit()
-    # no servidor o vigia e um servico do sistema (deploy/README.md): o
+    # no servidor ele e um servico do sistema (deploy/README.md): o
     # botao liga o servico. Um processo solto ficaria no grupo do servico
     # da API e morreria junto quando ela reiniciasse.
-    cmd = os.environ.get("VIGIA_LIGAR_CMD")
+    cmd = os.environ.get("LIVELY_LIGAR_CMD")
     if cmd:
         r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=30)
         if r.returncode != 0:
-            raise _nao_subiu(f"O vigia não subiu: {(r.stderr or r.stdout).strip()[-300:]}")
+            raise _nao_subiu(f"A Lively não ligou: {(r.stderr or r.stdout).strip()[-300:]}")
         for _ in range(20):
             time.sleep(0.5)
             if _de_pe(_batimento(con)):
                 break
         return _saude(con)
-    LOG_VIGIA.parent.mkdir(parents=True, exist_ok=True)
-    with open(LOG_VIGIA, "a", encoding="utf-8") as saida:
+    LOG_SERVICO.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOG_SERVICO, "a", encoding="utf-8") as saida:
         saida.write(f"\n--- ligado pela interface em {db.agora()} ---\n")
         saida.flush()
-    # pelo intermediario: o vigia sobe sem pai vivo, fora da arvore da API,
-    # e reiniciar ou fechar a API nao derruba o vigia nem as coletas
-    r = subprocess.run([sys.executable, "-m", "collector.lancar", str(LOG_VIGIA)], cwd=str(config.RAIZ),
+    # pelo intermediario: o servico sobe sem pai vivo, fora da arvore da API,
+    # e reiniciar ou fechar a API nao derruba o servico nem as coletas
+    r = subprocess.run([sys.executable, "-m", "collector.lancar", str(LOG_SERVICO)], cwd=str(config.RAIZ),
                        capture_output=True, text=True, timeout=30,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0 or not r.stdout.strip().isdigit():
-        raise _nao_subiu(f"O vigia não subiu: {(r.stderr or r.stdout).strip()[-300:]}")
-    _vigia = int(r.stdout.strip())
+        raise _nao_subiu(f"A Lively não ligou: {(r.stderr or r.stdout).strip()[-300:]}")
+    _servico = int(r.stdout.strip())
     # o primeiro batimento sai logo no inicio do primeiro ciclo
     for _ in range(20):
         time.sleep(0.5)
         if _de_pe(_batimento(con)):
             return _saude(con)
-        if not _processo_vivo(_vigia):
-            raise _nao_subiu("O vigia saiu logo ao subir. Veja data/vigia.log.")
+        if not _processo_vivo(_servico):
+            raise _nao_subiu("A Lively parou logo depois de ligar. Veja data/lively.log.")
     return _saude(con)
 
 
-@router.post("/operacao/vigia/desligar")
-def desligar_vigia(con: sqlite3.Connection = Depends(conexao)):
+@router.post("/operacao/servico/desligar")
+def desligar_servico(con: sqlite3.Connection = Depends(conexao)):
     if not _de_pe(_batimento(con)):
-        raise HTTPException(409, "O vigia não está rodando.")
-    con.execute("UPDATE vigia_batimento SET parar_pedido_em = ? WHERE id = 1", (db.agora(),))
+        raise HTTPException(409, "A Lively não está ligada.")
+    con.execute("UPDATE servico_batimento SET parar_pedido_em = ? WHERE id = 1", (db.agora(),))
     con.commit()
-    # o vigia confere o pedido a cada 5 s; no meio de um ciclo, demora mais
+    # o servico confere o pedido a cada 5 s; no meio de um ciclo, demora mais
     for _ in range(16):
         time.sleep(0.5)
         if not _de_pe(_batimento(con)):
@@ -182,7 +182,7 @@ def _so_admin(req: Request):
 @router.get("/operacao/eventos")
 def eventos(req: Request, nivel: str | None = None, origem: str | None = None, limite: int = 200,
             con: sqlite3.Connection = Depends(conexao)):
-    """Avisos e erros do vigia, dos coletores e da API, do mais recente para o mais antigo."""
+    """Avisos e erros do servico, dos coletores e da API, do mais recente para o mais antigo."""
     _so_admin(req)
     filtros, args = [], []
     if nivel == "erro":  # "erro" inclui o critico (processo que caiu)

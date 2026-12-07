@@ -13,9 +13,10 @@ que expira) tem um espaco proprio, mais o que o admin compartilhar com elas:
 
 O que se faz numa live (marcar para coleta, encerrar, descartar, publicar,
 gerar dossie) vale em toda live visivel. Configuracao do canal (modo de
-coleta, foto, parar de vigiar) e marcar quando uma live mudou (dividir o
+coleta, foto, parar de acompanhar) e marcar quando uma live mudou (dividir o
 link em partes, que todo mundo que ve a live passa a ver) so em canal que
-ele mesmo adicionou. Vigia, Registro do sistema e contas: so o admin.
+ele mesmo adicionou. Ligar e pausar a Lively, Registro do sistema e contas:
+so o admin.
 
 A trava das rotas com id no caminho fica aqui (autorizar, chamada pelo
 middleware de api/main.py). As listas (canais, agenda, fichas, coletas em
@@ -23,7 +24,7 @@ andamento) filtram no proprio router, com Escopo.
 """
 import re
 
-# visitante pode ter ate tantos canais proprios vigiados (a cota do YouTube e
+# visitante pode ter ate tantos canais proprios acompanhados (a cota do YouTube e
 # uma so para todo mundo; o limite geral do plano continua valendo). O usuario
 # fixo fica so com o limite do plano.
 SLOTS_VISITANTE = 3
@@ -31,7 +32,7 @@ SLOTS_VISITANTE = 3
 CANAIS_POR_PLANO = {"gratuito": 1, "pesquisador": 10, "empresarial": 4}
 NOME_PLANO = {"gratuito": "Gratuito", "pesquisador": "Pesquisador", "empresarial": "Empresarial"}
 
-SO_ADMIN = [("POST", re.compile(r"^/api/operacao/vigia/")), ("GET", re.compile(r"^/api/operacao/eventos"))]
+SO_ADMIN = [("POST", re.compile(r"^/api/operacao/servico/")), ("GET", re.compile(r"^/api/operacao/eventos"))]
 CANAL = re.compile(r"^/api/canais/([^/]+)(/[^/]+)?$")
 LIVE = re.compile(r"^/api/lives/([^/]+)(/.*)?$")
 GERENCIA = [("DELETE", None), ("PUT", "/modo"), ("PUT", "/foto")]

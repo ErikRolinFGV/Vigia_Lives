@@ -169,7 +169,7 @@ def _log(con, video_id, metodo, custo, status, itens, page_token, erro):
     )
     # commit ja: sem isso o INSERT deixava a transacao aberta durante as
     # proximas chamadas de rede, e o banco ficava travado para os outros
-    # processos. Em 22/10 as leituras de depois da live do vigia seguraram o
+    # processos. Em 22/10 as leituras de depois da live do servico seguraram o
     # banco e o coletor do Espanha x Australia caiu com "database is locked".
     con.commit()
 
@@ -405,28 +405,32 @@ def ids_da_pagina(canal, aba="streams", paginas=1, parar_em=frozenset()):
     return saida
 
 
-def resolver_canal_id(handle_ou_id):
-    """
-    Aceita UC..., @handle ou url. Para @handle usa a pagina publica do canal
-    em vez de search.list, que custaria 100 unidades.
-    """
+def _caminho_canal(handle_ou_id):
+    """UC..., @handle ou url -> ("id", UC...) ou ("pagina", "@handle" | "channel/UC...")."""
+    import re
     v = handle_ou_id.strip()
-    if v.startswith("UC") and len(v) == 24:
-        return v
+    if re.fullmatch(r"UC[\w-]{22}", v):
+        return "id", v
     if "youtube.com" in v:
-        import re
         m = re.search(r"channel/(UC[\w-]{22})", v)
         if m:
-            return m.group(1)
+            return "id", m.group(1)
         m = re.search(r"@([\w.-]+)", v)
         if m:
             v = "@" + m.group(1)
     if not v.startswith("@"):
         v = "@" + v
-    url = f"https://www.youtube.com/{v}"
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    return "pagina", v
+
+
+def _pagina_canal(caminho):
+    req = urllib.request.Request(f"https://www.youtube.com/{caminho}",
+                                 headers={"User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9"})
     with urllib.request.urlopen(req, timeout=30) as resp:
-        html = resp.read().decode("utf-8", "replace")
+        return resp.read().decode("utf-8", "replace")
+
+
+def _id_do_dono(html):
     import re
     # O id e o do DONO da pagina: o link canonico, depois o externalId dos
     # metadados. Nunca o primeiro "channelId" do HTML: em canais com
@@ -435,6 +439,95 @@ def resolver_canal_id(handle_ou_id):
     m = (re.search(r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"', html)
          or re.search(r'"externalId":"(UC[\w-]{22})"', html)
          or re.search(r'<meta itemprop="identifier" content="(UC[\w-]{22})"', html))
-    if not m:
+    return m.group(1) if m else None
+
+
+def resolver_canal_id(handle_ou_id):
+    """
+    Aceita UC..., @handle ou url. Para @handle usa a pagina publica do canal
+    em vez de search.list, que custaria 100 unidades.
+    """
+    tipo, v = _caminho_canal(handle_ou_id)
+    if tipo == "id":
+        return v
+    cid = _id_do_dono(_pagina_canal(v))
+    if not cid:
         raise ErroAPI(f"nao consegui resolver o canal a partir de {handle_ou_id}")
-    return m.group(1)
+    return cid
+
+
+def canal_publico(handle_ou_id):
+    """
+    Nome, @handle e foto do canal pela pagina publica (zero cota), para a
+    tela de confirmacao. Tudo vem dos metadados do DONO da pagina (og:*,
+    channelMetadataRenderer): o resto do HTML traz canais em destaque.
+    Os inscritos nao saem daqui (o primeiro numero da pagina pode ser do
+    canal-irmao): vem da busca, em buscar_canais.
+    """
+    import html as h
+    import re
+    tipo, v = _caminho_canal(handle_ou_id)
+    pagina = _pagina_canal(f"channel/{v}" if tipo == "id" else v)
+    cid = _id_do_dono(pagina)
+    if not cid:
+        raise ErroAPI(f"nao consegui resolver o canal a partir de {handle_ou_id}")
+    nome = re.search(r'<meta property="og:title" content="([^"]*)"', pagina)
+    foto = re.search(r'<meta property="og:image" content="([^"]*)"', pagina)
+    vaidade = re.search(r'"vanityChannelUrl":"https?://www\.youtube\.com/(@[^"]+)"', pagina)
+    return {"canal_id": cid, "nome": h.unescape(nome.group(1)) if nome else None,
+            "handle": vaidade.group(1) if vaidade else None,
+            # a og:image vem com 900 px; a tela usa no maximo 64
+            "foto": re.sub(r"=s\d+-", "=s176-", h.unescape(foto.group(1))) if foto else None}
+
+
+# versao do cliente web mandada ao youtubei; se o YouTube recusar, a busca
+# so volta vazia (colar o @ ou o link continua funcionando)
+CLIENTE_WEB = "2.20251120.01.00"
+
+
+def buscar_canais(texto, n=8):
+    """
+    Canais do YouTube para um texto, pela busca publica filtrada em canais
+    (zero cota; search.list custaria 100 unidades por busca). Cada item:
+    canal_id, nome, handle, foto, inscritos (texto do YouTube) e verificado.
+    """
+    corpo = json.dumps({"context": {"client": {"clientName": "WEB", "clientVersion": CLIENTE_WEB, "hl": "pt", "gl": "BR"}},
+                        "query": texto, "params": "EgIQAg%3D%3D"}).encode()
+    req = urllib.request.Request("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", data=corpo,
+                                 headers={"User-Agent": UA, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        dados = json.loads(resp.read().decode("utf-8", "replace"))
+
+    achados = []
+
+    def andar(x):
+        if isinstance(x, dict):
+            if "channelRenderer" in x:
+                achados.append(x["channelRenderer"])
+                return
+            for v in x.values():
+                andar(v)
+        elif isinstance(x, list):
+            for v in x:
+                andar(v)
+
+    andar(dados)
+    saida = []
+    for c in achados:
+        cid = c.get("channelId")
+        if not cid:
+            continue
+        txt = lambda k: ((c.get(k) or {}).get("simpleText") or "").replace("\xa0", " ").strip()
+        url = (((c.get("navigationEndpoint") or {}).get("browseEndpoint") or {}).get("canonicalBaseUrl") or "")
+        handle = url[1:] if url.startswith("/@") else next((t for t in (txt("subscriberCountText"),) if t.startswith("@")), None)
+        inscritos = next((t for t in (txt("videoCountText"), txt("subscriberCountText")) if "inscrit" in t), None)
+        fotos = (c.get("thumbnail") or {}).get("thumbnails") or []
+        foto = fotos[-1].get("url") if fotos else None
+        if foto and foto.startswith("//"):
+            foto = "https:" + foto
+        selos = [((b.get("metadataBadgeRenderer") or {}).get("style") or "") for b in (c.get("ownerBadges") or [])]
+        saida.append({"canal_id": cid, "nome": txt("title") or handle or cid, "handle": handle, "foto": foto,
+                      "inscritos": inscritos, "verificado": any("VERIFIED" in x for x in selos)})
+        if len(saida) >= n:
+            break
+    return saida
