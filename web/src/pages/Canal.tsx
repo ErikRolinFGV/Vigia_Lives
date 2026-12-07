@@ -54,9 +54,10 @@ function Barras({ lives, pico, tz }: { lives: LiveResumo[]; pico: number | null;
 export function CanalPagina() {
   const { id = "" } = useParams();
   const nav = useNavigate();
-  const { conta } = useSessao();
+  const { conta, admin } = useSessao();
   const { dados: c, erro, recarregar: recarregarCanal } = useApi<CanalDetalhe>(`/canais/${id}`);
-  const cota = useApi<{ dias: CotaDia[] }>("/cota/previsao");
+  // cota e resumo da coleta são do sistema: só o admin vê (04/12/2026)
+  const cota = useApi<{ dias: CotaDia[] }>(admin ? "/cota/previsao" : null);
   const recarregar = () => { recarregarCanal(); cota.recarregar(); };
   // filtro na URL: sobrevive ao recarregar e ao voltar da página da live
   const [q, setQ] = useSearchParams();
@@ -114,7 +115,7 @@ export function CanalPagina() {
         </div>
 
         {c.vigiado && (
-          <div className={s.dois} style={{ marginBottom: 16 }}>
+          <div className={admin ? s.dois : undefined} style={{ marginBottom: 16 }}>
             <div className={s.resumo} style={{ gap: 12 }}>
               <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>O que coletar</div>
               <SeletorModo canalId={c.id} modo={c.modo_coleta} mudou={recarregar} pode={c.pode_gerenciar} />
@@ -127,10 +128,12 @@ export function CanalPagina() {
                 Marque live a live em "Transmissões", abaixo. A escolha vale até a live começar; no ar, uma live não escolhida ainda pode ser coletada dali em diante.
               </div>
             </div>
-            <div className={s.resumo} style={{ gap: 12 }}>
-              <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>Cota prevista · todos os canais</div>
-              {cota.dados && <CotaPrevista dias={cota.dados.dias} tz={conta.tz} />}
-            </div>
+            {admin && (
+              <div className={s.resumo} style={{ gap: 12 }}>
+                <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>Cota prevista · todos os canais</div>
+                {cota.dados && <CotaPrevista dias={cota.dados.dias} tz={conta.tz} />}
+              </div>
+            )}
           </div>
         )}
 
@@ -147,12 +150,12 @@ export function CanalPagina() {
           </div>
         ) : (
           <>
-            <div className={s.dois}>
+            <div className={admin ? s.dois : undefined}>
               <div className={s.picos}>
                 <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 14 }}>Pico de audiência por transmissão</div>
                 <Barras lives={c.lives} pico={c.pico} tz={conta.tz} />
               </div>
-              <div className={s.resumo}>
+              {admin && <div className={s.resumo}>
                 <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>Resumo do canal</div>
                 <div className={s.resumoGrid}>
                   <div><div className={s.kLabel}>Transmissões coletadas</div><div className={s.kValor}>{n(c.n_coletadas)}</div></div>
@@ -160,7 +163,7 @@ export function CanalPagina() {
                   <div><div className={s.kLabel}>Maior pico</div><div className={s.kValor} style={{ color: "var(--aud)" }}>{n(c.pico)}</div></div>
                   <div><div className={s.kLabel}>Lives perdidas</div><div className={s.kValor} style={{ color: c.n_perdidas > 0 ? "var(--redInk)" : "var(--ink)" }}>{n(c.n_perdidas)}</div></div>
                 </div>
-              </div>
+              </div>}
             </div>
 
             <div style={{ display: "flex", alignItems: "baseline", gap: 12, margin: "28px 0 12px", flexWrap: "wrap" }}>

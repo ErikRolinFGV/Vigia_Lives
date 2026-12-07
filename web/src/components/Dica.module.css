@@ -1,0 +1,15 @@
+.alvo { cursor: help; outline: none; }
+.alvo:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; border-radius: 2px; }
+.sublinhado { text-decoration: underline dotted var(--ink4); text-underline-offset: 3px; }
+
+.balao {
+  position: fixed; z-index: 80; width: max-content; max-width: 300px;
+  background: var(--modal); border: 1px solid var(--modalLine); border-radius: 6px; box-shadow: var(--hoverShadow);
+  padding: 8px 12px; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--ink2);
+  text-align: left; text-transform: none; letter-spacing: normal; white-space: normal; pointer-events: none;
+}
+
+@media print {
+  .sublinhado { text-decoration: none; }
+  .balao { display: none; }
+}

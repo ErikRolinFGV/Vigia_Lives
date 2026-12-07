@@ -52,7 +52,8 @@ type Modo = "parecidas" | "canal" | "escolhidas";
 function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
   const { conta } = useSessao();
   const [aberto, setAberto] = useState(false);
-  const [modo, setModo] = useState<Modo>("parecidas");
+  // a comparação do relatório já é com as parecidas: refazer começa por outro grupo
+  const [modo, setModo] = useState<Modo>(rel.comparacao ? "canal" : "parecidas");
   const [ids, setIds] = useState<string[]>([]);
   const [busca, setBusca] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -78,7 +79,7 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
     return (
       <div className={r.compararLinha} data-imprimir="nao">
         <button type="button" className="botao-claro" onClick={() => setAberto(true)}>
-          {rel.comparacao ? "Refazer a comparação" : "Comparar com outras lives"}
+          {rel.comparacao ? "Comparar com outro grupo" : "Comparar com outras lives"}
         </button>
       </div>
     );
@@ -172,7 +173,7 @@ export function RelatorioPagina() {
     <div className={s.pagina}>
       {aviso && <div className={r.aviso} data-imprimir="nao">{aviso}</div>}
       {gerando && <Carregando texto="A Fama está escrevendo o relatório…" />}
-      <RelatorioVista r={x} topo={acoes} fim={<Comparar rel={x} mudou={rel.recarregar} />} />
+      <RelatorioVista r={x} topo={acoes} comparar={<Comparar rel={x} mudou={rel.recarregar} />} />
     </div>
   );
 }

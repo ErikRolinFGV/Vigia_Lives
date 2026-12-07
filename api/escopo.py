@@ -11,10 +11,11 @@ que expira) tem um espaco proprio, mais o que o admin compartilhar com elas:
                   canal mostra so essas
   live visivel    de canal visivel, ou colada pelo link por ele (live_acesso)
 
-O que se faz numa live (marcar para coleta, encerrar, descartar, dividir,
-publicar, gerar dossie) vale em toda live visivel. Configuracao do canal
-(modo de coleta, foto, parar de vigiar) so em canal que ele mesmo
-adicionou. Vigia, Registro do sistema e contas: so o admin.
+O que se faz numa live (marcar para coleta, encerrar, descartar, publicar,
+gerar dossie) vale em toda live visivel. Configuracao do canal (modo de
+coleta, foto, parar de vigiar) e marcar quando uma live mudou (dividir o
+link em partes, que todo mundo que ve a live passa a ver) so em canal que
+ele mesmo adicionou. Vigia, Registro do sistema e contas: so o admin.
 
 A trava das rotas com id no caminho fica aqui (autorizar, chamada pelo
 middleware de api/main.py). As listas (canais, agenda, fichas, coletas em
@@ -34,6 +35,8 @@ SO_ADMIN = [("POST", re.compile(r"^/api/operacao/vigia/")), ("GET", re.compile(r
 CANAL = re.compile(r"^/api/canais/([^/]+)(/[^/]+)?$")
 LIVE = re.compile(r"^/api/lives/([^/]+)(/.*)?$")
 GERENCIA = [("DELETE", None), ("PUT", "/modo"), ("PUT", "/foto")]
+# na live: a divisao do link vale para todas as contas que a veem (07/12/2026)
+GERENCIA_LIVE = [("PUT", "/divisao")]
 
 
 def base(video_id):
@@ -104,7 +107,12 @@ def autorizar(con, conta, metodo, caminho, query):
 
     m = LIVE.match(caminho)
     if m and m.group(1) != "link":  # /lives/link e /lives/link/ler: colar um link novo
-        return None if _ve_live(con, e, m.group(1)) else (404, "transmissão não encontrada")
+        canal_id = _canal_da_live(con, m.group(1))
+        if canal_id is None or not e.live(m.group(1), canal_id):
+            return 404, "transmissão não encontrada"
+        if (metodo, m.group(2)) in GERENCIA_LIVE and not e.gerencia(canal_id):
+            return 403, "Só quem adicionou o canal marca ou ajusta quando a live mudou."
+        return None
 
     if caminho == "/api/comparar":
         ids = [i for i in (query.get("ids") or "").split(",") if i]
@@ -113,6 +121,11 @@ def autorizar(con, conta, metodo, caminho, query):
     return None
 
 
-def _ve_live(con, e, video_id):
+def _canal_da_live(con, video_id):
     r = con.execute("SELECT canal_id FROM live WHERE video_id = ?", (base(video_id),)).fetchone()
-    return bool(r) and e.live(video_id, r[0])
+    return r[0] if r else None
+
+
+def _ve_live(con, e, video_id):
+    canal_id = _canal_da_live(con, video_id)
+    return canal_id is not None and e.live(video_id, canal_id)

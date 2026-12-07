@@ -28,7 +28,7 @@ export function BotaoDescartar({ live, mudou }: { live: LiveDetalhe; mudou: () =
   );
 }
 
-function ModalDescartar({ live, fechar, mudou }: { live: LiveDetalhe; fechar: () => void; mudou: () => void }) {
+export function ModalDescartar({ live, fechar, mudou }: { live: LiveDetalhe; fechar: () => void; mudou: () => void }) {
   // coleta com buraco: sugere o motivo
   const [escolha, setEscolha] = useState(live.estado === "parcial" ? MOTIVOS[0] : "");
   const [outro, setOutro] = useState("");

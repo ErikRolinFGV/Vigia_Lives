@@ -1,13 +1,18 @@
-// O relatório da Fama, do jeito que se lê: no app (com ações e comparação no
-// fim) e no link público. Números e gráficos vêm calculados pela Lively; os
-// textos marcados "Fama" são os que ela escreveu.
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+// O relatório da Fama, do jeito que se lê: no app (com ações) e no link
+// público. É "o que significa": resumo, como a live se saiu contra lives
+// parecidas e o assunto de cada momento; "Ver na live" leva cada seção ao
+// mesmo lugar da página da live, que é "o que aconteceu" (07/12/2026).
+// Números e gráficos vêm calculados pela Lively; os textos marcados "Fama"
+// são os que ela escreveu.
+import { useEffect, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 import type { Relatorio } from "../api/types";
 import { SerieChart, type Marca } from "./charts";
 import { BarraH, useHoverSync } from "./blocos";
 import { passoTicks, px } from "../lib/chart";
-import { brl, hhmm, n, pct } from "../lib/format";
+import { DEFINICAO } from "../lib/ficha";
+import { Dica } from "./Dica";
+import { brl, duracao, hhmm, n, pct } from "../lib/format";
 import s from "./RelatorioVista.module.css";
 
 const GEO = 26;
@@ -49,19 +54,46 @@ function Grafico({ r, vals, tipo, cor, marcas, unidade }: {
   );
 }
 
-export function RelatorioVista({ r, publico = false, topo, fim }: { r: Relatorio; publico?: boolean; topo?: ReactNode; fim?: ReactNode }) {
+/**
+ * Nome e definição das métricas da comparação pela chave: relatórios antigos
+ * guardaram os nomes de antes. Métrica fora daqui não aparece (a participação,
+ * que relatórios antigos ainda trazem, saiu em 07/12/2026).
+ */
+const COMP: Record<string, [string, string]> = {
+  pico: ["Pico de espectadores", DEFINICAO.pico],
+  media: ["Média de espectadores", DEFINICAO.media],
+  mpm: ["Mensagens por minuto", DEFINICAO.mpm],
+  views_24h: ["Visualizações em 24 h", DEFINICAO.views24],
+};
+
+export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Relatorio; publico?: boolean; topo?: ReactNode; comparar?: ReactNode }) {
   const k = r.kpis, c = r.chat, p = r.publico, comp = r.comparacao;
   const maxFaixa = Math.max(1, ...p.faixas.map(x => x.n));
-  const kpis: { k: string; v: string; nota?: string }[] = [
-    { k: "Pico", v: curto(k.pico) },
-    { k: "Média", v: curto(k.media) },
-    { k: "Mensagens", v: curto(k.mensagens), nota: k.mpm != null ? `${n(k.mpm, 1)} por minuto` : undefined },
-    { k: "Pessoas no chat", v: curto(k.pessoas), nota: k.uma_vez_pct != null ? `${n(k.uma_vez_pct, 1)}% escreveram 1 vez` : undefined },
-    { k: "Participação", v: pct(k.participacao, 2) },
-    { k: "Acompanhada", v: pct(k.acompanhada, 0), nota: k.sem_leitura_min != null ? `${k.sem_leitura_min} min sem leitura` : undefined },
+  // mesmas palavras da página da live; a definição aparece ao passar o mouse (no PDF ficam só os nomes)
+  const kpis: { k: string; v: ReactNode; nota?: string; def: string }[] = [
+    { k: "Pico de espectadores", v: curto(k.pico), def: DEFINICAO.pico },
+    { k: "Média de espectadores", v: curto(k.media), def: DEFINICAO.media },
+    { k: "Mensagens no chat", v: curto(k.mensagens), nota: k.mpm != null ? `${n(k.mpm, 1)} por minuto` : undefined, def: DEFINICAO.mensagens },
+    { k: "Escreveram no chat", v: curto(k.pessoas), nota: k.uma_vez_pct != null ? `${n(k.uma_vez_pct, 1)}% só uma vez` : undefined, def: DEFINICAO.pessoas },
+    { k: "Live ouvida", v: pct(k.acompanhada, 0), nota: k.sem_leitura_min ? `${k.sem_leitura_min} min sem dado de audiência` : undefined,
+      def: `${DEFINICAO.ouvida}${k.sem_leitura_min ? " Nos minutos sem dado, o YouTube não informou quantas pessoas assistiam." : ""}` },
   ];
-  const rotulo = (ch: string) => comp?.metricas.find(m => m.chave === ch)?.rotulo ?? ch;
-  const valor = (ch: string, x: unknown) => typeof x !== "number" ? "—" : ch === "participacao" ? pct(x, 2) : ch === "mpm" ? n(x, 1) : curto(x);
+  const valor = (ch: string, x: unknown) => {
+    if (typeof x !== "number") return "—";
+    return ch === "mpm" ? n(x, 1) : curto(x);
+  };
+  // do relatório para o mesmo lugar da página da live; some no PDF e no link público
+  const naLive = (secao: string) => publico ? null : (
+    <Link to={`/yt/lives/${encodeURIComponent(r.video_id)}#${secao}`} className={s.naLive} data-imprimir="nao">Ver na live</Link>
+  );
+  const eu = comp?.linhas.find(l => l.eu);
+  const mu = r.mudou;
+  // "Ver no relatório" da página da live chega com #mudou
+  const { hash } = useLocation();
+  useEffect(() => {
+    const el = hash ? document.getElementById(hash.slice(1)) : null;
+    el?.scrollIntoView({ block: "start" });
+  }, [hash]);
 
   return (
     <article className={s.rel}>
@@ -84,12 +116,114 @@ export function RelatorioVista({ r, publico = false, topo, fim }: { r: Relatorio
       )}
 
       <div className={s.kpis}>
-        {kpis.map(x => <div key={x.k} className={s.kpi}><span>{x.k}</span><b>{x.v}</b>{x.nota && <small>{x.nota}</small>}</div>)}
+        {kpis.map(x => <Dica key={x.k} bloco texto={x.def} className={s.kpi}><span>{x.k}</span><b>{x.v}</b>{x.nota && <small>{x.nota}</small>}</Dica>)}
       </div>
+
+      {(comp || comparar) && (
+        <section className={s.sec}>
+          <div className={s.secCab}>
+            <h2 className={s.secTitulo}>Como ela se saiu</h2>
+            {comp && <span className={s.secSub}>contra {comp.grupo} · {comp.n} {comp.n === 1 ? "live" : "lives"}</span>}
+          </div>
+          {comp && eu && (
+            <div className={s.rolar}>
+              <table className={s.tabela}>
+                <thead><tr><th>Métrica</th><th className={s.n}>Esta live</th><th className={s.n}>Mediana do grupo</th><th className={s.n}>× a mediana</th><th className={s.n}>Posição</th></tr></thead>
+                <tbody>
+                  {comp.metricas.filter(m => COMP[m.chave]).map(m => {
+                    const v = eu[m.chave], med = comp.medianas[m.chave], pos = comp.posicoes[m.chave];
+                    const x = typeof v === "number" && med ? v / med : null;
+                    return (
+                      <tr key={m.chave}>
+                        <td><Dica sublinhar texto={COMP[m.chave][1]}>{COMP[m.chave][0]}</Dica></td>
+                        <td className={s.n}><b>{valor(m.chave, v)}</b></td>
+                        <td className={s.n}>{valor(m.chave, med)}</td>
+                        <td className={s.n} style={{ color: x == null ? undefined : x >= 1 ? "var(--okInk)" : "var(--redInk)", fontWeight: 600 }}>{x == null ? "—" : `${n(x, 1)}×`}</td>
+                        <td className={s.n}>{pos ? `${pos[0]}º de ${pos[1]}` : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {(comp?.texto || comparar) && (
+            <div className={s.compTexto}>
+              {comp?.texto && <Fama><p>{comp.texto}</p></Fama>}
+              {comp && !publico && <Link to={`/yt/comparar?ids=${encodeURIComponent(comp.ids_comparar.join(","))}`} className={s.ver} data-imprimir="nao">Abrir no Comparar ↗</Link>}
+              {comparar}
+            </div>
+          )}
+        </section>
+      )}
+
+      {mu && (
+        <section id="mudou" className={s.sec}>
+          <div className={s.secCab}>
+            <h2 className={s.secTitulo}>Quando a live mudou</h2>
+            <span className={s.secSub}>{mu.parte}ª de {mu.partes.length} partes do mesmo link</span>
+            {naLive("mudou")}
+          </div>
+          <div className={s.momentos}>
+            {mu.trocas.map(x => (
+              <div key={x.hora + x.lado} className={s.momento}>
+                <b className="tnum">{x.hora}</b>
+                <span>
+                  <b className={s.contexto}>{x.de} → {x.para}</b>
+                  {curto(x.antes)} assistindo nos 5 min antes · {curto(x.depois)} nos 5 min depois
+                  {x.depois_pct != null && <> ({n(x.depois_pct)}% de antes)</>}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className={s.rolar}>
+            <table className={s.tabela}>
+              <thead>
+                <tr>
+                  <th>Parte</th><th>Horário</th><th className={s.n}>Duração</th>
+                  <th className={s.n}><Dica sublinhar texto={DEFINICAO.pico}>Pico</Dica></th>
+                  <th className={s.n}><Dica sublinhar texto={DEFINICAO.media}>Média</Dica></th>
+                  <th className={s.n}><Dica sublinhar texto={DEFINICAO.mpm}>Msg. por minuto</Dica></th>
+                  <th className={s.n}><Dica sublinhar texto={DEFINICAO.pessoas}>Escreveram no chat</Dica></th>
+                </tr>
+              </thead>
+              <tbody>
+                {mu.partes.map(x => (
+                  <tr key={x.n} className={x.atual ? s.eu : undefined}>
+                    <td>{x.n}ª · {x.nome}{x.atual && <span className={s.secSub}> · este relatório</span>}</td>
+                    <td className="tnum">{x.inicio}–{x.fim ?? "fim"}</td>
+                    <td className={s.n}>{x.duracao_s != null ? duracao(x.duracao_s) : "—"}</td>
+                    <td className={s.n}>{curto(x.pico)}</td>
+                    <td className={s.n}>{curto(x.media)}</td>
+                    <td className={s.n}>{x.mpm != null ? n(x.mpm, 1) : "—"}</td>
+                    <td className={s.n}>{curto(x.pessoas)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {r.textos.mudanca && <div className={s.compTexto}><Fama><p>{r.textos.mudanca}</p></Fama></div>}
+        </section>
+      )}
+
+      {r.momentos.length > 0 && (
+        <section className={s.sec}>
+          <div className={s.secCab}><h2 className={s.secTitulo}>Momentos para assistir</h2>{naLive("momentos")}</div>
+          <div className={s.momentos}>
+            {r.momentos.map(m => (
+              <div key={`${m.tipo}${m.t}`} className={s.momento}>
+                <b className="tnum">{m.hora}</b>
+                <span>{m.contexto && <b className={s.contexto}>{m.contexto}</b>}{m.texto}</span>
+                <a href={m.link} target="_blank" rel="noopener noreferrer" className={s.ver}>Ver no YouTube ↗</a>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {r.serie && (
         <section className={s.sec}>
-          <h2 className={s.secTitulo}>Audiência</h2>
+          <div className={s.secCab}><h2 className={s.secTitulo}>Audiência</h2>{naLive("audiencia")}</div>
           <div className={s.secCorpo}>
             <Grafico r={r} vals={r.serie.esp} tipo="linha" cor="var(--aud)" unidade="assistindo"
               marcas={r.quedas_t.map(t => ({ t, cor: "var(--redSoft)" }))} />
@@ -100,7 +234,7 @@ export function RelatorioVista({ r, publico = false, topo, fim }: { r: Relatorio
 
       {c.disponivel && (
         <section className={s.sec}>
-          <h2 className={s.secTitulo}>Chat</h2>
+          <div className={s.secCab}><h2 className={s.secTitulo}>Chat</h2>{naLive("conversa")}</div>
           <div className={s.secCorpo}>
             <div className={s.coluna}>
               {r.serie && <Grafico r={r} vals={r.serie.mpm} tipo="barras" cor="var(--msg)" unidade="mensagens" marcas={r.picos_t.map(t => ({ t, cor: "var(--msgMid)" }))} />}
@@ -130,7 +264,7 @@ export function RelatorioVista({ r, publico = false, topo, fim }: { r: Relatorio
 
       {p.faixas.length > 0 && (
         <section className={s.sec}>
-          <h2 className={s.secTitulo}>Público</h2>
+          <div className={s.secCab}><h2 className={s.secTitulo}>Público</h2>{naLive("publico")}</div>
           <div className={s.secCorpo}>
             <div className={s.coluna}>
               <div className={s.mini}>
@@ -145,57 +279,10 @@ export function RelatorioVista({ r, publico = false, topo, fim }: { r: Relatorio
         </section>
       )}
 
-      {r.momentos.length > 0 && (
-        <section className={s.sec}>
-          <h2 className={s.secTitulo}>Momentos para assistir</h2>
-          <div className={s.momentos}>
-            {r.momentos.map(m => (
-              <div key={`${m.tipo}${m.t}`} className={s.momento}>
-                <b className="tnum">{m.hora}</b>
-                <span>{m.contexto && <b className={s.contexto}>{m.contexto}</b>}{m.texto}</span>
-                <a href={m.link} target="_blank" rel="noopener noreferrer" className={s.ver}>Ver no YouTube ↗</a>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       <section className={s.sec}>
         <h2 className={s.secTitulo}>Sobre estes dados</h2>
         <div className={s.ressalvas}>{r.ressalvas.map(x => <span key={x}>{x}</span>)}</div>
       </section>
-
-      {comp && (
-        <section className={s.sec}>
-          <div className={s.secCab}>
-            <h2 className={s.secTitulo}>Comparação</h2>
-            <span className={s.secSub}>{comp.grupo} · {comp.n} {comp.n === 1 ? "live" : "lives"}</span>
-          </div>
-          <div className={s.rolar}>
-            <table className={s.tabela}>
-              <thead><tr><th>Live</th><th>Data</th>{comp.metricas.map(m => <th key={m.chave} className={s.n}>{rotulo(m.chave).replace(" (%)", "")}</th>)}</tr></thead>
-              <tbody>
-                {comp.linhas.map(l => (
-                  <tr key={l.id} className={l.eu ? s.eu : undefined}>
-                    <td>{l.eu ? <b>{l.nome}</b> : l.nome}</td><td className="tnum">{l.data}</td>
-                    {comp.metricas.map(m => <td key={m.chave} className={s.n}>{valor(m.chave, l[m.chave])}</td>)}
-                  </tr>
-                ))}
-                <tr className={s.mediana}>
-                  <td>Mediana do grupo</td><td />
-                  {comp.metricas.map(m => <td key={m.chave} className={s.n}>{valor(m.chave, comp.medianas[m.chave])}</td>)}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div className={s.compTexto}>
-            <Fama><p>{comp.texto}</p></Fama>
-            {!publico && <Link to={`/yt/comparar?ids=${encodeURIComponent(comp.ids_comparar.join(","))}`} className={s.ver}>Abrir no Comparar ↗</Link>}
-          </div>
-        </section>
-      )}
-
-      {fim}
 
       <footer className={s.rodape}>
         <span>Números calculados pela Lively a partir da coleta. Textos escritos pela Fama.</span>

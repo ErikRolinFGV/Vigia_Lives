@@ -29,25 +29,26 @@ JANELA_MINIMA = 15 * 60
 # escopo: total (fora do ranking em coleta parcial), taxa, video (fora do
 # ranking em trecho), contexto (mostrado, nao ranqueado)
 METRICAS = [
-    ("pico", "audiencia", "Pico de espectadores", "int", "total", "Maior leitura de espectadores simultâneos na janela coletada."),
-    ("media", "audiencia", "Média de espectadores", "int", "taxa", "Média das leituras de espectadores, minuto a minuto."),
-    ("crescimento", "audiencia", "Crescimento da audiência", "x", "taxa", "Média dos últimos minutos coletados ÷ média dos primeiros."),
-    ("mensagens", "conversa", "Mensagens", "int", "total", "Mensagens escritas durante a transmissão, sem eventos de moderação."),
-    ("pessoas", "conversa", "Pessoas no chat", "int", "total", "Autores distintos que escreveram ao menos uma vez."),
-    ("mpm", "conversa", "Mensagens por minuto", "dec1", "taxa", "Mensagens ÷ minutos em que o coletor esteve ligado."),
-    ("participacao", "conversa", "Participação", "pct2", "taxa", "Pessoas que escreveram ÷ pico de espectadores."),
-    ("msgs_pessoa", "conversa", "Mensagens por pessoa", "dec1", "taxa", "Mensagens ÷ pessoas que escreveram."),
-    ("concentracao", "conversa", "Chat nos picos de reação", "pct", "taxa", "Fatia das mensagens nas janelas em torno dos picos de reação detectados."),
-    ("momentos", "conversa", "Picos de reação", "int", "total", "Janelas de 60 s em que o chat passou do limiar de detecção."),
-    ("apagadas", "conversa", "Mensagens apagadas", "pct1", "taxa", "Mensagens apagadas pela moderação ÷ mensagens."),
+    # nomes e descricoes para leigos, iguais aos da pagina da live (07/12/2026); a Fama le os mesmos
+    ("pico", "audiencia", "Pico de espectadores", "int", "total", "O maior número de pessoas assistindo ao mesmo tempo, no tempo ouvido."),
+    ("media", "audiencia", "Média de espectadores", "int", "taxa", "Quantas pessoas assistiam, em média, a cada minuto da live."),
+    ("crescimento", "audiencia", "Crescimento da audiência", "x", "taxa", "Espectadores no fim ÷ espectadores no começo (média dos primeiros e dos últimos minutos ouvidos). Acima de 1× a audiência cresceu."),
+    ("mensagens", "conversa", "Mensagens no chat", "int", "total", "Mensagens escritas no chat durante a live, sem contar as ações da moderação."),
+    ("pessoas", "conversa", "Escreveram no chat", "int", "total", "Pessoas diferentes que mandaram pelo menos uma mensagem no chat."),
+    ("mpm", "conversa", "Mensagens por minuto", "dec1", "taxa", "Quantas mensagens o chat recebeu por minuto, no tempo ouvido."),
+    ("participacao", "conversa", "Espectadores que escreveram", "pct2", "taxa", "Pessoas que escreveram ÷ pico de espectadores. Não aparece nas telas da Lively (é difícil de entender); se perguntarem, diga como \"1 a cada N\": para cada N pessoas assistindo no pico, 1 escreveu no chat."),
+    ("msgs_pessoa", "conversa", "Mensagens por pessoa", "dec1", "taxa", "Quantas mensagens, em média, cada pessoa que escreveu mandou."),
+    ("concentracao", "conversa", "Chat nos picos de reação", "pct", "taxa", "Quanto das mensagens caiu nos minutos em torno dos picos de reação."),
+    ("momentos", "conversa", "Picos de reação", "int", "total", "Minutos em que o chat ficou bem mais agitado que o normal da live."),
+    ("apagadas", "conversa", "Mensagens apagadas", "pct1", "taxa", "Mensagens apagadas pela moderação, em % de todas as mensagens."),
     ("apoio_brl", "apoio", "Apoio pago", "brl", "total", "Super Chat e Super Sticker, convertidos para reais."),
-    ("apoio_mil", "apoio", "Apoio por mil espectadores", "brl", "taxa", "Apoio pago ÷ (pico de espectadores ÷ 1.000)."),
+    ("apoio_mil", "apoio", "Apoio por mil espectadores", "brl", "taxa", "Apoio pago para cada 1.000 pessoas no pico de espectadores."),
     ("novos_membros", "apoio", "Novos membros", "int", "total", "Pessoas que viraram membro do canal durante a live."),
     ("enquetes", "comunidade", "Enquetes", "int", "total", "Enquetes abertas no chat durante a live."),
-    ("views_24h", "depois", "Views em +24 h", "int", "video", "Visualizações do vídeo lidas 24 h depois do fim."),
-    ("comentarios_24h", "depois", "Comentários em +24 h", "int", "video", "Comentários do vídeo lidos 24 h depois do fim."),
+    ("views_24h", "depois", "Visualizações em 24 h", "int", "video", "Visualizações do vídeo 24 horas depois do fim da live."),
+    ("comentarios_24h", "depois", "Comentários em 24 h", "int", "video", "Comentários do vídeo 24 horas depois do fim da live."),
     ("duracao", "coleta", "Duração no ar", "dur", "contexto", "Do início ao fim da transmissão."),
-    ("acompanhada", "coleta", "Transmissão acompanhada", "pct1", "contexto", "Quanto da transmissão a coleta acompanhou."),
+    ("acompanhada", "coleta", "Live ouvida", "pct1", "contexto", "Quanto do tempo da live a Lively ouviu."),
 ]
 GRUPOS = {"audiencia": "Audiência", "conversa": "Conversa", "apoio": "Apoio", "comunidade": "Comunidade",
           "depois": "Depois da live", "coleta": "Coleta"}
@@ -159,11 +160,30 @@ def _resumos(con):
         for d in lives_do_canal(con, c["canal_id"]):
             # descartada sai do ranking e da comparacao
             if d["estado"] in ("coletada", "parcial") and not d["_descarte"]:
-                out.append({"id": d["video_id"], "titulo": d["titulo"], "nucleo": trechos.nucleo(d["titulo"]),
-                            "canal_id": c["canal_id"], "canal": c["nome"], "inicio": d["inicio_real"],
-                            "estado": d["estado"], "trecho": d.get("_trecho"),
-                            "link_titulo": d.get("_link_titulo"), "link_inicio": d.get("_link_inicio")})
+                out.append(_resumo(d, c))
     return out
+
+
+def _resumo(d, c):
+    return {"id": d["video_id"], "titulo": d["titulo"], "nucleo": trechos.nucleo(d["titulo"]),
+            "canal_id": c["canal_id"], "canal": c["nome"], "inicio": d["inicio_real"],
+            "estado": d["estado"], "trecho": d.get("_trecho"),
+            "link_titulo": d.get("_link_titulo"), "link_inicio": d.get("_link_inicio")}
+
+
+def da_live(con, video_id):
+    """
+    A ficha de uma live fora de `todas` (descartada): a pagina dela continua
+    mostrando os mesmos numeros. Sem cache; None se a coleta nao encerrou.
+    """
+    c = con.execute("""SELECT c.canal_id, c.nome FROM main.live l JOIN canal c ON c.canal_id = l.canal_id
+                       WHERE l.video_id = ?""", (trechos.separar(video_id)[0],)).fetchone()
+    if not c:
+        return None
+    d = next((d for d in lives_do_canal(con, c["canal_id"]) if d["video_id"] == video_id), None)
+    if not d or d["estado"] not in ("coletada", "parcial"):
+        return None
+    return calcular(con, video_id, _resumo(d, c))
 
 
 def todas(con):
@@ -226,23 +246,16 @@ def posicoes(fichas, alvo):
 
 def detalhe_comparacao(con, video_id):
     """
-    O que a comparacao lado a lado desenha de cada live, alem da ficha:
-    curvas minuto a minuto, picos de reacao, quem escreve quanto, enquetes e
-    views depois da live. So agregados (versao publica das secoes).
+    O que a comparacao lado a lado desenha de cada live, alem da ficha: as
+    curvas minuto a minuto (espectadores e mensagens) e os picos de reacao.
+    Quem escreve quanto, enquetes e views depois sairam da tela em 04/12/2026
+    (ficam com a Fama).
     """
     trechos.preparar(con, video_id)
     s = serie_live(con, video_id)
-    pe = secoes.pessoas(con, video_id, "publica")
-    dep = secoes.depois(con, video_id, "publica")
-    enq = secoes.comunidade(con, video_id, "publica")["enquetes"]
     return {
-        "serie": {"t": s["t"], "esp": s["esp"], "mpm": s["mpm"], "part": s["part"]} if s else None,
+        "serie": {"t": s["t"], "esp": s["esp"], "mpm": s["mpm"]} if s else None,
         "momentos": [dict(r) for r in con.execute(
             """SELECT offset_segundos t, tipo, magnitude FROM momento
                WHERE video_id=? AND offset_segundos >= 0 ORDER BY offset_segundos""", (video_id,))],
-        "pessoas": {"faixas": pe["faixas"], "top10pct": pe["top10pct"], "uma_vez": pe["uma_vez"],
-                    "pessoas": pe["pessoas"]} if pe.get("disponivel") else None,
-        "depois": {"pontos": [{"rotulo": p["rotulo"], "views": p["views"]} for p in dep["pontos"]],
-                   "video_inteiro": dep["video_inteiro"]},
-        "enquetes": [{"t": e["t"], "total": e["total"]} for e in enq],
     }

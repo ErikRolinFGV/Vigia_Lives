@@ -158,8 +158,9 @@ function ForaDoLink({ live }: { live: LiveDetalhe }) {
 }
 
 export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void }) {
-  const { conta } = useSessao();
-  const { dados: p } = useApi<Previsao>(`/lives/${live.id}/previsao`);
+  const { conta, admin } = useSessao();
+  // custo e cota são do sistema: só o admin vê (04/12/2026)
+  const { dados: p } = useApi<Previsao>(admin ? `/lives/${live.id}/previsao` : null);
   const dePe = !!useSaude()?.vigia.de_pe;
   const custoPct = p ? (p.custo / p.cota_dia) * 100 : 0;
   const resPct = p ? (p.reservado / p.cota_dia) * 100 : 0;

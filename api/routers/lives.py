@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from collector import config, db, gemeas, vigilancia, yt
 
-from .. import secoes
+from .. import pilares, secoes
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from .. import trechos
@@ -189,7 +189,16 @@ def detalhe(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo
         "links": mapa_links(lista, video_id),
         **({} if r else {"descartada": _descarte_video(con, video_id)}),
         "trechos": irmaos,
+        # marcar ou ajustar quando a live mudou: so quem adicionou o canal (api/escopo.py)
+        "pode_dividir": e.gerencia(l["canal_id"]),
     }
+
+
+@router.get("/lives/{video_id}/pilares")
+def pilares_da_live(video_id: str, con: sqlite3.Connection = Depends(conexao)):
+    """Os quatro pilares da pagina da live coletada (api/pilares.py)."""
+    _live_ou_404(con, video_id)
+    return pilares.calcular(con, video_id)
 
 
 @router.get("/lives/{video_id}/serie")
@@ -580,18 +589,61 @@ def encerrar(video_id: str, con: sqlite3.Connection = Depends(conexao)):
 class Divisao(BaseModel):
     # segundos desde o inicio do video; [] = sem divisao; None = automatica
     cortes: list[int] | None
+    # nome de cada parte, na ordem (a 1a comeca no inicio); vazio = o titulo do link naquela hora
+    nomes: list[str | None] | None = None
+
+
+@router.get("/lives/{video_id}/divisao")
+def ver_divisao(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """
+    O que a janela "Quando a live mudou" precisa para marcar ou ajustar a
+    troca: as partes de agora, os titulos que o link teve e a curva de
+    audiencia do link inteiro, para escolher a hora no grafico.
+    """
+    v = trechos.separar(video_id)[0]
+    l = _live_ou_404(con, v)
+    ts = trechos.trechos(con, l)
+    s = serie(con, v)
+    dur = l["duracao_segundos"] or (s["t"][-1] if s and s["t"] else None)
+    return {
+        "video_id": v, "inicio": l["inicio_real"], "duracao_s": dur,
+        "automatico": trechos._gravado(con, v)[0] is None,
+        "partes": [{"ini": t["ini"], "nome": t["nome"], "titulo": t["titulo_yt"]} for t in ts]
+        or [{"ini": 0, "nome": None, "titulo": l["titulo"]}],
+        "titulos": [{"t": o, "titulo": t} for o, t in trechos._titulos(con, l)],
+        "serie": {"t": s["t"], "esp": s["esp"]} if s else None,
+        "pode": e.gerencia(l["canal_id"]),
+        "parte_min_s": trechos.CORTE_MIN,
+    }
 
 
 @router.put("/lives/{video_id}/divisao")
 def dividir(video_id: str, corpo: Divisao, con: sqlite3.Connection = Depends(conexao)):
     """
-    Ajusta onde o video se divide em trechos. O dado bruto nao muda: o corte
-    so diz que janela de tempo cada transmissao le.
+    Marca ou ajusta onde o video se divide em partes (trechos), e o nome de
+    cada uma. O dado bruto nao muda: o corte so diz que janela de tempo cada
+    transmissao le. So quem adicionou o canal (e o admin): api/escopo.py.
     """
     video_id = trechos.separar(video_id)[0]
     l = _live_ou_404(con, video_id)
+    if not l["inicio_real"] or not l["coleta_inicio"]:
+        raise HTTPException(409, "Só dá para dividir uma live que começou e foi coletada.")
     dur = l["duracao_segundos"]
-    if corpo.cortes is not None and any(c <= 0 or (dur and c >= dur) for c in corpo.cortes):
-        raise HTTPException(422, "o corte precisa cair dentro da transmissão")
-    trechos.gravar(con, video_id, corpo.cortes)
+    if corpo.cortes is not None:
+        cortes = sorted(corpo.cortes)  # repetido vira parte de 0 s e cai na regra do minimo
+        if any(c <= 0 or (dur and c >= dur) for c in cortes):
+            raise HTTPException(422, "A troca precisa cair dentro da transmissão.")
+        limites = [0] + cortes + ([dur] if dur else [])
+        if any(b - a < trechos.CORTE_MIN for a, b in zip(limites, limites[1:])):
+            raise HTTPException(422, f"Cada parte precisa ter pelo menos {trechos.CORTE_MIN // 60} minutos.")
+        if corpo.nomes is not None and len(corpo.nomes) != len(cortes) + 1:
+            raise HTTPException(422, "Um nome para cada parte.")
+        if any(n and len(n.strip()) > 80 for n in corpo.nomes or []):
+            raise HTTPException(422, "Nome de parte com até 80 letras.")
+        # os nomes vem na ordem das partes como a pessoa mandou: ordena junto com os cortes
+        if corpo.nomes is not None:
+            pares = sorted(zip(corpo.cortes, corpo.nomes[1:]))
+            corpo.nomes = [corpo.nomes[0]] + [nm for _, nm in pares]
+            corpo.cortes = [c for c, _ in pares]
+    trechos.gravar(con, video_id, corpo.cortes, corpo.nomes)
     return {"trechos": [{"id": f"{video_id}{trechos.SEP}{t['n']}", **t} for t in trechos.trechos(con, l)]}

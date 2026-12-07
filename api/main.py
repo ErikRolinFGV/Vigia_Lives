@@ -91,12 +91,16 @@ def _aquecer():
     Calcula as fichas de todas as lives assim que a API sobe, em segundo
     plano. Sem isso, a primeira abertura do Acervo (ou do Comparar) depois
     de reiniciar esperava o calculo inteiro: 4,6 s com 42 lives em 01/12.
+    Depois, as paginas das 20 lives mais recentes (api/pilares.py): o tom e
+    as palavras percorrem o chat inteiro, ate 5 s numa live grande.
     """
-    from . import ficha
+    from . import ficha, pilares
     try:
         con = db.conectar(multithread=True)
         try:
-            ficha.todas(con)
+            fs = ficha.todas(con)
+            for f in sorted(fs, key=lambda x: x["inicio"] or "", reverse=True)[:20]:
+                pilares.calcular(con, f["id"])
         finally:
             con.close()
     except Exception:  # noqa: BLE001 - aquecer e so otimizacao: a rota calcula se faltar

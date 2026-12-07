@@ -100,6 +100,9 @@ def migrar(con):
     # Sem linha: detectado pela troca de titulo. cortes '[]': sem divisao.
     con.execute("""CREATE TABLE IF NOT EXISTS divisao (
         video_id TEXT PRIMARY KEY, cortes TEXT NOT NULL, atualizado_em TEXT NOT NULL)""")
+    # nome que a pessoa deu a cada parte ("Pos-jogo"), pelo segundo em que a
+    # parte comeca: {"0": "Jogo", "18256": "Pos-jogo"} (07/12/2026)
+    _add_coluna(con, "divisao", "nomes", "TEXT")
     # coleta descartada pelo analista (muito parcial, reprise...): some das
     # listas, comparacoes e totais, e volta com "restaurar". O dado bruto
     # fica. id e o de uma live ou de um trecho ("V~2"); o do video vale para

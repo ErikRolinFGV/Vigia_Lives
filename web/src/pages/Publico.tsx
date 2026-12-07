@@ -1,19 +1,19 @@
 // Relatório público: /r/:canal/:slug, sem login. Só lê a projeção pública
 // da API (agregados); cota, custo, autores e texto de chat não chegam aqui.
+// Mostra as mesmas seções da página da live (pages/live/Pilares.tsx), sem as
+// palavras e os emojis do chat e sem a Fama.
 import { useParams } from "react-router-dom";
 import { useApi } from "../api/client";
 import type { RelatorioPublico } from "../api/types";
 import { CanalAvatar } from "../components/CanalFoto";
-import { SerieChart } from "../components/charts";
 import { Logo, ThemeToggle } from "../components/basicos";
-import { passoTicks } from "../lib/chart";
-import { dataCurta, dataLonga, duracao, hhmm, n, nomeLive, pct } from "../lib/format";
+import { dataCurta, dataLonga, duracao, nomeLive, pct } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import { Carregando } from "../components/Carregando";
 import { RelatorioVista } from "../components/RelatorioVista";
+import { SecoesLive } from "./live/Pilares";
 
 const card = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 6, padding: "20px 22px" } as const;
-const rot = { fontSize: 11.5, letterSpacing: ".06em", textTransform: "uppercase" as const, color: "var(--ink3)" };
 
 export function Publico() {
   const { canal = "", slug = "" } = useParams();
@@ -22,7 +22,7 @@ export function Publico() {
 
   const casca = (filho: React.ReactNode) => (
     <div style={{ minHeight: "100vh", background: "var(--bg)", display: "flex", justifyContent: "center", padding: "0 24px 72px" }}>
-      <div style={{ width: "100%", maxWidth: 980 }}>
+      <div style={{ width: "100%", maxWidth: 1080 }}>
         <div style={{ display: "flex", justifyContent: "flex-end", padding: "18px 0 0" }}><ThemeToggle /></div>
         {filho}
       </div>
@@ -32,13 +32,9 @@ export function Publico() {
   if (!r) return casca(<Carregando texto="Carregando o relatório…" />);
 
   const tz = conta.tz;
-  const enquete = r.comunidade.enquetes.find(e => e.detalhe);
-  const kpis = [
-    { k: "Pico de audiência", v: n(r.pico), s: "assistindo ao mesmo tempo", c: "var(--aud)" },
-    { k: "Pessoas no chat", v: n(r.pessoas), s: r.pico ? `${pct((r.pessoas / r.pico) * 100)} do pico` : "", c: "var(--msg)" },
-    { k: "Mensagens", v: n(r.mensagens), s: "durante a transmissão", c: "var(--ink)" },
-    { k: "Momentos", v: n(r.momentos.length), s: r.momentos.length ? "de reação detectados" : "nenhum acima do limiar", c: "var(--ink)" },
-  ];
+  const p = r.pilares;
+  const serie = r.serie ? { ...r.serie, part: [], cota: [] } : null;
+  const parcial = p.coleta.parcial;
 
   return casca(
     <div className="view-in" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -49,68 +45,32 @@ export function Publico() {
           <div className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>{r.canal.handle} · relatório de transmissão</div>
         </div>
       </div>
+
       {r.relatorio ? <RelatorioVista r={r.relatorio} publico /> : (
         <>
-      <div>
-        <h1 style={{ fontFamily: "var(--fonte)", fontSize: "clamp(24px,3vw,32px)", lineHeight: 1.18, fontWeight: 600, letterSpacing: "-.025em", margin: "0 0 10px", textWrap: "pretty" }}>{nomeLive(r.titulo, 3)}</h1>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>{dataLonga(r.inicio, tz)} · {duracao(r.janela_coletada_s)} acompanhada{r.duracao_s ? ` de ${duracao(r.duracao_s)} no ar` : ""}</span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--okInk)", background: "var(--okT)", border: "1px solid var(--okLine)", borderRadius: 99, padding: "4px 11px" }}>cobertura {pct(r.cobertura)} na janela coletada</span>
-          <a href={r.url_video} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 600 }}>Ver no YouTube ↗</a>
-        </div>
-        {r.outro_link_sem_coleta && (
-          <div style={{ fontSize: 13.5, color: "var(--ink2)", marginTop: 12, borderLeft: "3px solid var(--amb)", paddingLeft: 11, textWrap: "pretty" }}>
-            O canal transmitiu o mesmo conteúdo, ao mesmo tempo, em outro link que não foi acompanhado. A audiência e o chat daquele link não estão neste relatório: os números aqui são só deste link.
-          </div>
-        )}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 16 }}>
-        {kpis.map(k => (
-          <div key={k.k} style={{ ...card, padding: "18px 20px" }}>
-            <div style={{ ...rot, marginBottom: 7 }}>{k.k}</div>
-            <div className="tnum" style={{ fontFamily: "var(--fonte)", fontSize: 31, lineHeight: 1, fontWeight: 700, letterSpacing: "-.025em", color: k.c }}>{k.v}</div>
-            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>{k.s}</div>
-          </div>
-        ))}
-      </div>
-
-      {r.serie && (
-        <>
-          <div style={{ ...card, background: "var(--audT)", borderColor: "var(--audLine)", paddingBottom: 8 }}>
-            <div style={{ fontFamily: "var(--fonte)", fontSize: 15.5, fontWeight: 700 }}>Pessoas assistindo ao mesmo tempo</div>
-            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginBottom: 6 }}>cada ponto é uma janela de 60 segundos</div>
-            <SerieChart vals={r.serie.esp} times={r.serie.t} H={220} tipo="linha" cor="var(--aud)" fs={13} every={passoTicks(r.serie.t.length)} />
-          </div>
-          <div style={{ ...card, background: "var(--partT)", borderColor: "var(--partLine)", paddingBottom: 8 }}>
-            <div style={{ fontFamily: "var(--fonte)", fontSize: 15.5, fontWeight: 700 }}>Fração que escreveu no chat</div>
-            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginBottom: 6 }}>mesmo eixo de tempo do gráfico acima</div>
-            <SerieChart vals={r.serie.part} times={r.serie.t} H={180} tipo="linha" cor="var(--part)" kind="pct" fs={13} every={passoTicks(r.serie.t.length)} />
-          </div>
-        </>
-      )}
-
-      {r.momentos.length > 0 && (
-        <div style={card}>
-          <div style={{ fontFamily: "var(--fonte)", fontSize: 15.5, fontWeight: 700, marginBottom: 8 }}>Momentos em que o chat reagiu</div>
-          {r.momentos.map(m => (
-            <div key={m.t} style={{ display: "flex", alignItems: "center", gap: 16, padding: "11px 0", borderTop: "1px solid var(--div)" }}>
-              <span className="tnum" style={{ fontFamily: "var(--fonte)", fontSize: 18, fontWeight: 700, width: 56 }}>{hhmm(m.t)}</span>
-              <span style={{ flex: 1, fontSize: 13.5, color: "var(--ink2)" }}>{m.tipo === "queda_audiencia" ? `queda de audiência · −${n(m.magnitude * 100)}%` : `pico de chat · ${n(m.magnitude, 1)} σ`}</span>
-              <a href={m.url} target="_blank" rel="noopener noreferrer" className="ver-trecho">Ver trecho ↗</a>
+          <div>
+            <h1 style={{ fontFamily: "var(--fonte)", fontSize: "clamp(24px,3vw,32px)", lineHeight: 1.18, fontWeight: 600, letterSpacing: "-.025em", margin: "0 0 10px", textWrap: "pretty" }}>{nomeLive(r.titulo, 3)}</h1>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>{dataLonga(r.inicio, tz)}{r.duracao_s ? ` · ${duracao(r.duracao_s)} no ar` : ""}</span>
+              {r.acompanhada != null && (
+                <span style={{ fontSize: 12, fontWeight: 600, borderRadius: 99, padding: "4px 11px",
+                  color: parcial ? "var(--ambInk)" : "var(--ink3)", background: parcial ? "var(--ambT)" : "transparent", border: `1px solid ${parcial ? "var(--ambLine)" : "var(--line2)"}` }}>
+                  {parcial ? "Parcial · " : ""}{pct(r.acompanhada, 0)} ouvida
+                </span>
+              )}
+              <a href={r.url_video} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 600 }}>Ver no YouTube ↗</a>
             </div>
-          ))}
-        </div>
-      )}
+            {r.outro_link_sem_coleta && (
+              <div style={{ fontSize: 13.5, color: "var(--ink2)", marginTop: 12, borderLeft: "3px solid var(--amb)", paddingLeft: 11, textWrap: "pretty" }}>
+                O canal transmitiu o mesmo conteúdo, ao mesmo tempo, em outro link que não foi acompanhado. A audiência e o chat daquele link não estão neste relatório: os números aqui são só deste link.
+              </div>
+            )}
+          </div>
 
-      {enquete && (
-        <div style={card}>
-          <div style={{ ...rot, marginBottom: 10 }}>Enquete do canal</div>
-          <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>{enquete.pergunta}</div>
-          {enquete.opcoes.map(o => <div key={o.texto} style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: 4, padding: "10px 12px", fontSize: 14, marginBottom: 7 }}>{o.texto}{o.votos != null && enquete.total ? ` · ${pct((o.votos / enquete.total) * 100, 0)}` : ""}</div>)}
-        </div>
-      )}
-
+          {/* sem a barra azul do app: o menu das seções gruda no topo */}
+          <div style={{ ["--topoFixo" as string]: "0px" }}>
+            <SecoesLive p={p} serie={serie} comFama={false} />
+          </div>
         </>
       )}
 

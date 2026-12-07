@@ -26,15 +26,15 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
     },
     {
       alvo: "acervo", lado: "direita", titulo: "Acervo",
-      texto: "Toda live ouvida fica guardada aqui. Abra uma para ver os números por seção: audiência, chat, pessoas e qualidade da coleta.",
+      texto: "Toda live ouvida fica guardada aqui. Abra uma para ver o que aconteceu: audiência, conversa, momentos, público e o que veio depois.",
     },
     {
       alvo: "comparar", lado: "direita", titulo: "Comparar",
-      texto: "Escolha algumas lives e veja pico, média e participação do chat lado a lado.",
+      texto: "Escolha algumas lives e veja audiência, conversa, momentos e visualizações lado a lado.",
     },
     ...(temFama ? [{
       alvo: "relatorios", lado: "direita" as Lado, titulo: "Relatórios",
-      texto: "Na página de uma live, peça um relatório à Fama. Ele fica guardado aqui, pronto para baixar em PDF ou publicar por link.",
+      texto: "Na página de uma live, peça um relatório à Fama: o que os números significam e como a live se saiu contra as parecidas. Ele fica guardado aqui, pronto para baixar em PDF ou publicar por link.",
     }] : []),
     temFama ? {
       alvo: "fama", lado: "acima", titulo: "Pergunte à Fama",

@@ -10,15 +10,19 @@
 .resumo { background: var(--marcaT); border: 1px solid var(--line); border-left: 3px solid var(--marca); border-radius: 6px; padding: 12px 16px; }
 .resumo ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; }
 
-.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--div); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--div); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .kpi { background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .kpi span { font-size: 12.5px; color: var(--ink3); }
 .kpi b { font-size: 22px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kpi small { font-size: 12px; color: var(--ink3); }
-@media (max-width: 980px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.kpi > span { text-decoration: underline dotted var(--ink4); text-underline-offset: 3px; }
+.kpi:hover { background: var(--s2); }
+@media print { .kpi > span { text-decoration: none; } }
+/* 5 números: sem espaço, 3 + 2 ou 2 + 2 + 1, e o último sozinho ocupa o resto da linha (sem buraco) */
+@media (max-width: 980px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi:nth-child(5):last-child { grid-column: span 2; } }
 @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-.sec { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--cardShadow); break-inside: avoid; }
+.sec { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--cardShadow); break-inside: avoid; scroll-margin-top: 80px; }
 .secCab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-right: 16px; }
 .secTitulo { margin: 0; font-size: 15px; font-weight: 600; padding: 10px 16px; }
 .secCab .secTitulo { padding-right: 0; }
@@ -60,6 +64,8 @@
 .eu td { background: var(--marcaT); }
 .mediana td { color: var(--ink3); border-bottom: 0; }
 .compTexto { border-top: 1px solid var(--div); padding: 12px 16px 14px; display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-.compTexto > div { flex: 1; min-width: 260px; }
+.compTexto > div:first-child { flex: 1 1 420px; min-width: 260px; }
 
 .rodape { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--ink3); border-top: 1px solid var(--line); padding-top: 10px; }
+.naLive { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--marcaInk); text-decoration: none; white-space: nowrap; }
+.naLive:hover { text-decoration: underline; }

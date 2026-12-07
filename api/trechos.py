@@ -94,8 +94,11 @@ def _cortes_auto(titulos, fim=None):
 
 
 def _gravado(con, video_id):
-    r = con.execute("SELECT cortes FROM divisao WHERE video_id=?", (video_id,)).fetchone()
-    return None if r is None else json.loads(r["cortes"])
+    """(cortes, nomes) marcados a mao; (None, {}) = deteccao automatica."""
+    r = con.execute("SELECT cortes, nomes FROM divisao WHERE video_id=?", (video_id,)).fetchone()
+    if r is None:
+        return None, {}
+    return json.loads(r["cortes"]), json.loads(r["nomes"] or "{}")
 
 
 def trechos(con, l):
@@ -107,7 +110,7 @@ def trechos(con, l):
     if not l["inicio_real"] or not l["coleta_inicio"]:
         return []
     titulos = _titulos(con, l)
-    gravado = _gravado(con, l["video_id"])
+    gravado, nomes = _gravado(con, l["video_id"])
     fim = _off(l, l["fim_real"]) if l["fim_real"] else None
     cortes = sorted(set(gravado if gravado is not None else _cortes_auto(titulos, fim)))
     if not cortes:
@@ -124,7 +127,12 @@ def trechos(con, l):
     out = []
     for i in range(len(limites) - 1):
         ini, fim = limites[i], limites[i + 1]
-        out.append({"n": i + 1, "ini": ini, "fim": fim, "titulo": titulo_em(ini) if i else l["titulo"],
+        # o nome que a pessoa deu vale como titulo da parte em toda a Lively
+        # (listas, comparar, relatorio): sem troca de titulo, as duas partes
+        # teriam o mesmo nome
+        nome = (nomes.get(str(ini)) or "").strip() or None
+        yt_ = titulo_em(ini) if i else l["titulo"]
+        out.append({"n": i + 1, "ini": ini, "fim": fim, "titulo": nome or yt_, "nome": nome, "titulo_yt": yt_,
                     "origem": "manual" if gravado is not None else "titulo"})
     return out
 
@@ -175,13 +183,24 @@ def _q(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
+# tabelas que a requisicao de um trecho troca por visoes TEMP (preparar)
+VISOES = ("live", "mensagem", "snapshot_audiencia", "momento", "enquete", "coleta_log", "concorrencia",
+          "canal_snapshot", "video_snapshot", "comentario_top", "estatistica_final", "pos_live_job")
+
+
 def preparar(con, tid):
     """
     Requisicao de um trecho: cria as visoes TEMP e devolve o id. Para um
-    video comum nao faz nada. Devolve None se o trecho nao existe.
+    video comum, tira as visoes que um trecho deixou nesta conexao (a ficha
+    calcula todas as lives na mesma conexao: sem isso, o link inteiro de um
+    video dividido lia a janela do ultimo trecho calculado, com o id do
+    trecho, e ficava sem serie). Devolve None se o trecho nao existe.
     """
     v, n = separar(tid)
     if n is None:
+        for tab in VISOES:
+            con.execute(f"DROP VIEW IF EXISTS temp.{tab}")
+        con.execute("DROP TABLE IF EXISTS temp._trecho_live")
         return tid
     l = con.execute("SELECT * FROM main.live WHERE video_id=?", (v,)).fetchone()
     if not l:
@@ -236,14 +255,21 @@ def preparar(con, tid):
     return tid
 
 
-def gravar(con, video_id, cortes):
-    """cortes=None volta para a deteccao automatica; [] = sem divisao."""
+def gravar(con, video_id, cortes, nomes=None):
+    """
+    cortes=None volta para a deteccao automatica; [] = sem divisao.
+    nomes: o nome de cada parte, na ordem (a 1a comeca em 0); vazio = o
+    titulo do link naquela hora.
+    """
     if cortes is None:
         con.execute("DELETE FROM divisao WHERE video_id=?", (video_id,))
     else:
-        con.execute("""INSERT INTO divisao (video_id, cortes, atualizado_em) VALUES (?,?,?)
-                       ON CONFLICT(video_id) DO UPDATE SET cortes=excluded.cortes, atualizado_em=excluded.atualizado_em""",
-                    (video_id, json.dumps(sorted(set(int(c) for c in cortes))), db.agora()))
+        cortes = sorted(set(int(c) for c in cortes))
+        por_ini = {str(ini): n.strip() for ini, n in zip([0] + cortes, nomes or []) if n and n.strip()}
+        con.execute("""INSERT INTO divisao (video_id, cortes, nomes, atualizado_em) VALUES (?,?,?,?)
+                       ON CONFLICT(video_id) DO UPDATE SET cortes=excluded.cortes, nomes=excluded.nomes,
+                       atualizado_em=excluded.atualizado_em""",
+                    (video_id, json.dumps(cortes), json.dumps(por_ini, ensure_ascii=False) if por_ini else None, db.agora()))
     con.commit()
 
 

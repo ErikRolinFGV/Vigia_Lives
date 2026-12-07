@@ -61,8 +61,8 @@ export function Acervo() {
               <thead>
                 <tr>
                   <th style={{ width: 36 }}><span style={{ position: "absolute", left: -9999 }}>Selecionar</span></th>
-                  <th>Data</th><th>Live</th><th className={s.n}>Duração</th><th className={s.n}>Pico</th>
-                  <th className={s.n}>Pessoas no chat</th><th className={s.n}>Participação</th><th>Acompanhamento</th>
+                  <th>Data</th><th>Live</th><th className={s.n}>Pico</th>
+                  <th className={s.n}>Pessoas no chat</th><th className={s.n}>Picos de reação</th><th className={s.n}>Views em 24 h</th>
                 </tr>
               </thead>
               <tbody>
@@ -76,14 +76,16 @@ export function Acervo() {
                           onChange={() => marcar(f.id)} aria-label={`Selecionar ${nomeLive(f.titulo)}`} />
                       </td>
                       <td className="tnum" style={{ whiteSpace: "nowrap", color: "var(--ink2)" }}>{dataCurta(f.inicio, conta.tz)}</td>
-                      <td><span className={s.nome}>{nomeLive(f.titulo)}</span> <span className={s.sub}>{f.canal}{f.categoria && ` · ${f.categoria}`}</span></td>
-                      <td className={s.n}>{valorMetrica(v.duracao, "dur")}</td>
+                      <td>
+                        <span className={s.nome}>{nomeLive(f.titulo)}</span>{" "}
+                        {f.parcial && <span className={`${s.st} ${s.parte}`}>Parcial · {valorMetrica(v.acompanhada, "pct")} ouvida</span>}{" "}
+                        <span className={s.sub}>{f.canal}{f.categoria && ` · ${f.categoria}`}{v.duracao ? ` · ${valorMetrica(v.duracao, "dur")}` : ""}</span>
+                      </td>
                       <td className={s.n} style={{ fontWeight: 600 }}>{valorMetrica(v.pico, "int")}</td>
                       <td className={s.n}>{valorMetrica(v.pessoas, "int")}</td>
-                      <td className={s.n}>{valorMetrica(v.participacao, "pct2")}</td>
-                      <td>{f.parcial
-                        ? <span className={`${s.st} ${s.parte}`}>Em parte · {valorMetrica(v.acompanhada, "pct1")}</span>
-                        : <span className="tnum">{valorMetrica(v.acompanhada, "pct1")}</span>}</td>
+                      <td className={s.n}>{valorMetrica(v.momentos, "int")}</td>
+                      <td className={s.n} title={f.trecho ? "do vídeo inteiro: o YouTube não separa views por trecho" : undefined}
+                        style={f.trecho ? { color: "var(--ink4)" } : undefined}>{valorMetrica(v.views_24h, "int")}</td>
                     </tr>
                   );
                 })}

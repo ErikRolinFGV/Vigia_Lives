@@ -81,6 +81,7 @@ Números:
 - Todo número da resposta precisa ter vindo de uma ferramenta nesta conversa. Nunca estime nem complete um número que não veio.
 - Se faltar dado, ou a coleta for parcial (campo "parcial" verdadeiro ou "acompanhada" abaixo de 90%), diga isso.
 - Para dizer se algo foi melhor ou pior, compare com lives parecidas: mesmo canal e mesmo tipo de conteúdo (jogo com jogo, nunca jogo com compacto ou reprise). Diga com quais lives comparou. As posições da ferramenta ficha ajudam.
+- "Espectadores que escreveram" (pessoas que escreveram ÷ pico; a antiga "participação") não aparece em nenhuma tela da Lively. Só fale dele se perguntarem: diga como "1 a cada N" (N = pico ÷ pessoas que escreveram) e explique em uma frase.
 - Uma hipótese só entra se os números a sustentarem (por exemplo, a audiência de um canal rival subindo enquanto a da live cai) e precisa ser chamada de hipótese.
 
 Chat:
@@ -107,17 +108,19 @@ Páginas
 - Início: lives no ar, a agenda das próximas 48 horas e as lives recentes.
 - Ao vivo: o que a Lively está ouvindo agora.
 - Acervo: todas as lives coletadas, com busca. Dá para marcar até 4 e abrir o Comparar.
-- Comparar: de 2 a 4 lives lado a lado.
-- Página de uma live: a Visão geral mostra os KPIs e uma seção por assunto (Audiência, Chat, Pessoas e apoio, Qualidade da coleta), cada uma com um gráfico. "Todas as métricas" abre a aba completa da seção. "Ver como foi ao vivo" repassa a live minuto a minuto. "Compartilhar" exporta os números (.csv ou .json) ou publica um link público, que só mostra números agregados.
-- Um link do YouTube que transmitiu mais de um conteúdo (jogo e pós-jogo, por exemplo) vira trechos, e cada trecho tem a própria página. "Ajustar o corte" muda onde um trecho termina.
+- Comparar: de 2 a 4 lives lado a lado, com os números de cada pilar, as curvas de espectadores e de mensagens por minuto e os picos de reação no tempo.
+- Página de uma live: "o que aconteceu", só números e gráficos. No topo, uma faixa com 5 números: pico de espectadores, média de espectadores, escreveram no chat (pessoas diferentes que mandaram mensagem), mensagens por minuto e visualizações em 24 horas. Passar o mouse num número mostra o que ele quer dizer. "Espectadores que escreveram" (a antiga "participação") não aparece na página porque é difícil de entender: se perguntarem quantos espectadores escreveram, responda com a ficha, em "1 a cada N" (para cada N pessoas assistindo no pico, 1 escreveu no chat; N = pico ÷ pessoas que escreveram), e explique em uma frase. Ela não aparece em nenhuma tela: nem na página, nem no relatório, nem no Comparar. Depois, as seções, com um menu que acompanha a rolagem: Audiência (curva de espectadores com os momentos numerados; pico, média, ao fim, início e atraso, duração), Conversa (mensagens por minuto; tom; palavras da live; perguntas; idiomas; recolhidos: moderação, emojis e marcas citadas), Momentos (picos de reação, quedas e recorde, cada um com as palavras que mais subiram no chat, o link para assistir e "Perguntar à Fama"), Enquetes (quando houver: cada enquete do chat com a hora, a pergunta, os votos, todas as opções em % e "Assistir" no ponto do vídeo), Público (pessoas por quantidade de mensagens, quem escreveu uma vez, os 10% mais ativos, membros, apoio) e Depois da live (views ao fim, em +1 h, +6 h, 24 h e dias depois, curtidas, comentários e trocas de título ou thumbnail) e, por último, Quando a live mudou (quando o canal passou outra coisa no mesmo vídeo, como a CazéTV emendando um compacto ou o pós-jogo: a hora da troca, de qual transmissão para qual, quantos assistiam nos 5 min antes e nos 5 min depois, e cada parte com horário, duração, pico, média, mensagens por minuto e o link para a página dela; o botão "Ver no relatório" abre essa parte no relatório da Fama, ou "Gerar relatório" se ainda não há um com ela). A Lively divide sozinha quando o canal troca o título do link; quando não troca, ou quando a hora ficou errada, quem adicionou o canal (e o admin) marca em "Mais ▾ > Marcar quando a live mudou" ou no botão "Ajustar" da seção: clica no gráfico de audiência do link inteiro na hora da troca (ou digita a hora), pode marcar mais de uma troca e dar nome a cada parte (ex.: "Pós-jogo"), que vira o nome dela em toda a Lively. Nenhum dado é apagado: cada parte só lê o seu pedaço. "Voltar ao automático" desfaz a marcação. Quem só recebeu o canal compartilhado vê as partes, mas não muda. Nos gráficos, os momentos são círculos numerados e as enquetes, quadrados na base; clicar num deles leva ao item na seção. No fim da página, o botão "Comparar com outras lives" abre o Comparar com a live já marcada (falta escolher pelo menos mais uma). O selo ao lado do título diz quanto da live foi ouvido.
+- No topo da live: "Assistir no YouTube", "Compartilhar" (exporta os números em .csv ou .json, ou publica um link público, que só mostra números agregados), "Mais" ("Ver como foi ao vivo" repassa a live minuto a minuto; "Comparar com outras lives"; "Descartar coleta") e o relatório da Fama.
+- Fora da página, só com a Fama: inscritos do canal antes e depois da live e as lives anteriores do canal. Interpretar e comparar também é com a Fama e o relatório.
+- Um link do YouTube que transmitiu mais de um conteúdo (jogo e pós-jogo, por exemplo) vira partes (trechos), e cada parte tem a própria página e o próprio relatório; o relatório de cada parte tem a seção "Quando a live mudou", com as partes lado a lado e a troca. A página do link inteiro lista os relatórios das partes em "Relatórios ▾". "Ajustar quando a live mudou" muda a hora da troca e o nome das partes.
 - O "?" no topo abre o tutorial: um passo a passo rápido pelo menu, pela Fama e pela conta. Ele abre sozinho na primeira entrada de cada conta.
 
 Créditos da Fama
-- Cada conta do plano Empresarial tem 300 créditos por mês, que renovam no dia 1. Uma pergunta gasta 1, um relatório 5 e uma comparação dentro do relatório 2. O saldo aparece em "Sua conta".
+- Cada conta do plano Empresarial tem 300 créditos por mês, que renovam no dia 1. Uma pergunta gasta 1, um relatório 5 (já com a comparação) e refazer a comparação com outro grupo 2. O saldo aparece em "Sua conta".
 
 Relatórios
-- Na página de uma live, "Gerar relatório" pede à Fama o relatório daquela transmissão: resumo, KPIs, audiência, chat, público, momentos para assistir (cada um com o assunto do chat naquele minuto) e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos.
-- Os relatórios ficam na página "Relatórios", com as versões anteriores. No fim de cada um, "Comparar com outras lives" acrescenta uma comparação resumida.
+- O relatório é "o que significa", para entregar a quem não usa a Lively. Na página de uma live, "Gerar relatório" pede à Fama: resumo, como a live se saiu contra as lives parecidas do canal (medianas e posição; sem parecidas, todas do canal), momentos para assistir (cada um com o assunto do chat naquele minuto), audiência, chat, público e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos. "Ver na live" leva de cada seção do relatório para o mesmo lugar na página da live.
+- Os relatórios ficam na página "Relatórios", com as versões anteriores. Na comparação, "Comparar com outro grupo" refaz com todas as lives do canal ou com até 4 escolhidas.
 - "Baixar PDF" salva o relatório; "Publicar link" cria um link público com ele.
 
 Planos
@@ -178,7 +181,7 @@ ROTULOS_FONTE = {
     "listar_lives": "Lista de lives", "ficha": "Ficha", "comparar": "Comparação",
     "audiencia": "Audiência minuto a minuto", "momentos": "Momentos", "concorrencia": "Concorrência",
     "chat_agregado": "Chat (números)", "pessoas_e_apoio": "Pessoas e apoio", "ajuda": "Ajuda da Lively",
-    "mensagens_do_momento": "O que o chat dizia",
+    "mensagens_do_momento": "O que o chat dizia", "video_e_canal": "Vídeo e canal",
 }
 
 
@@ -381,16 +384,21 @@ def ferramentas(e: Escopo):
 
     @beta_tool
     def chat_agregado(video_id: str) -> str:
-        """Números do chat: tom calculado por regras (positivo, neutro, negativo), palavras e emojis mais frequentes, idiomas, marcas citadas e quanto foram perguntas. Nunca traz mensagens.
+        """Números do chat: tom calculado por regras (positivo, neutro, negativo), palavras e emojis mais frequentes, idiomas, marcas citadas, quanto foram perguntas e a moderação (mensagens apagadas, suspensões, banimentos, quantos moderadores agiram e quando). Nunca traz mensagens nem nomes.
 
         Args:
             video_id: id da live.
         """
         with closing(abrir(video_id)) as con:
+            ini = inicio(con, video_id)
             c = secoes.conversa(con, video_id, "interna")
+            m = secoes.moderacao(con, video_id, "publica")
         # perguntas_top traz o texto de perguntas repetidas: fica de fora
         c.pop("perguntas_top", None)
         c["palavras"] = (c.get("palavras") or [])[:20]
+        c["moderacao"] = {k: m[k] for k in ("eventos", "apagadas", "suspensoes", "suspensao_media_s", "banimentos", "moderadores")}
+        if m.get("pico"):
+            c["moderacao"]["mais_moderacao"] = {"de": _hora(ini, m["pico"]["t"]), "ate": _hora(ini, m["pico"]["t_fim"]), "eventos": m["pico"]["n"]}
         return _json(c)
 
     @beta_tool
@@ -414,17 +422,56 @@ def ferramentas(e: Escopo):
         return _json({"pessoas": p, "apoio": a})
 
     @beta_tool
+    def video_e_canal(video_id: str) -> str:
+        """O vídeo da live e o canal em volta dela: horários (anúncio, agendada, início e fim; atraso no início e antecedência do anúncio), mudanças de título e de thumbnail, visualizações do vídeo depois da live (ao fim, +1 h, +6 h, +24 h, +2 d, +3 d, +5 d e +7 d), curtidas e comentários do vídeo, inscritos do canal antes, logo depois e hoje, e as 5 lives anteriores do canal (views, curtidas, duração e atraso).
+
+        Args:
+            video_id: id da live.
+        """
+        with closing(abrir(video_id)) as con:
+            ini = inicio(con, video_id)
+            v = secoes.video(con, video_id, "publica")
+            d = secoes.depois(con, video_id, "publica")
+            c = secoes.comparacao(con, video_id, "publica")
+        h, ins = v["horarios"], v["inscritos"]
+        return _json({
+            "horarios": {
+                "anunciada_em": _data(h["publicado"]) if h["antecedencia_s"] is not None else None,
+                "agendada_para": _data(h["agendada"]), "inicio": _data(h["inicio"]), "fim": _data(h["fim"]),
+                "atraso_no_inicio_min": round(h["atraso_s"] / 60) if h["atraso_s"] is not None else None,
+                "antecedencia_do_anuncio_h": round(h["antecedencia_s"] / 3600, 1) if h["antecedencia_s"] is not None else None,
+            },
+            "mudancas": [{"hora": _hora(ini, x["t"]) if x["t"] is not None else None, "tipo": x["tipo"], "de": x["de"],
+                          "para": x["para"], "depois_da_live": x["depois_da_live"]} for x in v["mudancas"]],
+            "mudancas_monitoradas": v["mudancas_monitoradas"],
+            "views_depois": [{"quando": p["rotulo"], "views": p["views"], "lida_em": _data(p["coletado_em"])} for p in d["pontos"]],
+            "views_hoje": ({"views": d["hoje"]["views"], "lida_em": _data(d["hoje"]["coletado_em"])} if d["hoje"] else None),
+            "curtidas": v["likes_hoje"], "comentarios": d["comentarios"],
+            "video_inteiro": d["video_inteiro"],
+            "inscritos": {
+                "antes": ins["antes"], "logo_depois": ins["depois"], "hoje": ins["hoje"], "hoje_em": _data(ins["hoje_em"]),
+                "aviso": ("A API do YouTube arredonda os inscritos para 3 dígitos significativos (1.234.567 vira 1.230.000): "
+                          "uma diferença pequena não aparece, e antes igual a depois não quer dizer que nada mudou."),
+            },
+            "lives_anteriores": [{"titulo": x["titulo"], "inicio": _data(x["inicio"]), "views": x["views"], "curtidas": x["likes"],
+                                  "comentarios": x["comentarios"], "duracao_s": x["duracao_s"],
+                                  "atraso_min": round(x["atraso_s"] / 60) if x["atraso_s"] is not None else None,
+                                  "coleta": x["coleta"], "esta_live": x["esta"]} for x in c["lives"]],
+            "contadores_das_anteriores_em": _data(c["contadores_em"]),
+        })
+
+    @beta_tool
     def ajuda(tema: str | None = None) -> str:
         """Como a Lively funciona e o que cada métrica significa.
 
         Args:
-            tema: assunto da dúvida, se houver (por exemplo "participação" ou "planos").
+            tema: assunto da dúvida, se houver (por exemplo "espectadores que escreveram" ou "planos").
         """
         defs = [f"- {m['rotulo']}: {m['descricao']}" for m in ficha.definicoes()]
         return AJUDA + "\n\nMétricas da ficha\n" + "\n".join(defs)
 
     return [listar_lives, ficha_live, comparar, audiencia, momentos, mensagens_do_momento, concorrencia, chat_agregado,
-            pessoas_e_apoio, ajuda]
+            pessoas_e_apoio, video_e_canal, ajuda]
 
 
 # ---------------------------------------------------------------- pergunta

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from collector import db, yt
 
-from .. import dossie, relatorios, secoes
+from .. import dossie, pilares, relatorios, secoes
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from ..transmissoes import SEM_COLETA, acompanhada_pct, janela_coletada_s, medir, serie
@@ -180,20 +180,16 @@ def publico(canal_slug: str, slug: str, con: sqlite3.Connection = Depends(conexa
     l = medir(con, _live_ou_404(con, vid))
     c = con.execute("SELECT nome, handle, foto_url FROM canal WHERE canal_id=?", (l["canal_id"],)).fetchone()
     s = serie(con, vid)
-    chat = secoes._chat(con, vid)
     # a publicacao ja autoriza esta live; o detalhe so da o trecho e o aviso
     # de outro link sem coleta (um booleano), entao le o canal inteiro
     det = detalhe(vid, con, Escopo(con, {"usuario": "publico", "papel": "admin"}))
     return {
         "canal": {"nome": c["nome"], "handle": c["handle"], "foto": c["foto_url"]},
         "titulo": l["titulo"], "inicio": l["inicio_real"], "duracao_s": l["duracao_segundos"],
-        "janela_coletada_s": janela_coletada_s(l), "cobertura": l["cobertura_pct"], "acompanhada": acompanhada_pct(l),
-        "pico": con.execute("SELECT MAX(espectadores) FROM snapshot_audiencia WHERE video_id=?", (vid,)).fetchone()[0],
-        "pessoas": len(set(r["autor_pid"] for r in chat)), "mensagens": len(chat),
-        "momentos": [dict(r) for r in con.execute(
-            "SELECT offset_segundos t, tipo, magnitude, url_timestamp url FROM momento WHERE video_id=? AND offset_segundos >= 0 ORDER BY offset_segundos", (vid,))],
-        "serie": {"t": s["t"], "esp": s["esp"], "part": s["part"]} if s else None,
-        "comunidade": secoes.comunidade(con, vid, "publica"),
+        "janela_coletada_s": janela_coletada_s(l), "acompanhada": acompanhada_pct(l),
+        # os mesmos pilares da pagina da live, sem as palavras do chat
+        "pilares": pilares.calcular(con, vid, publica=True),
+        "serie": {"t": s["t"], "esp": s["esp"], "mpm": s["mpm"]} if s else None,
         "publicado": {"em": p["emitido_em"], "autor_nome": p["autor_nome"], "instituicao": p["instituicao"], "orcid": p["orcid"]},
         "url_video": trechos.url_video(vid, ini=(det.get("trecho") or {}).get("ini")),
         # o mesmo conteudo passou ao mesmo tempo em outro link sem coleta:

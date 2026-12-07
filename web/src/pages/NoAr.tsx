@@ -9,6 +9,7 @@ import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
 import { ha, n, nomeLive } from "../lib/format";
 import { useSaude } from "../state/saude";
+import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
 import { Carregando } from "../components/Carregando";
 
@@ -18,6 +19,7 @@ export function NoAr() {
   useCrumbs([]);
   const nav = useNavigate();
   const saude = useSaude();
+  const { admin } = useSessao();
   const agenda = useApi<Agenda>("/agenda");
   const [porLink, setPorLink] = useState(false);
   const { recarregar } = agenda;
@@ -61,7 +63,7 @@ export function NoAr() {
           </div>
           <div className={s.rolar}>
             <table className={s.tabela}>
-              <thead><tr><th>Live</th><th>Desde</th><th className={s.n}>Pico até agora</th><th className={s.n}>Mensagens</th><th className={s.n}>Cota na última hora</th><th /></tr></thead>
+              <thead><tr><th>Live</th><th>Desde</th><th className={s.n}>Pico até agora</th><th className={s.n}>Mensagens</th>{admin && <th className={s.n}>Cota na última hora</th>}<th /></tr></thead>
               <tbody>
                 {ouvindo.map(a => {
                   const c = porId.get(a.id);
@@ -71,7 +73,7 @@ export function NoAr() {
                       <td style={{ whiteSpace: "nowrap" }}>{ha(c?.desde || a.coleta_inicio || a.inicio)}</td>
                       <td className={s.n} style={{ fontWeight: 600 }}>{n(a.pico)}</td>
                       <td className={s.n}>{n(a.mensagens)}</td>
-                      <td className={s.n}>{c ? `${n(c.ultima_hora)} un.` : "—"}</td>
+                      {admin && <td className={s.n}>{c ? `${n(c.ultima_hora)} un.` : "—"}</td>}
                       <td style={{ textAlign: "right" }}><Link to={`/yt/lives/${a.id}`} onClick={e => e.stopPropagation()}>Abrir</Link></td>
                     </tr>
                   );
@@ -82,7 +84,7 @@ export function NoAr() {
                     <td style={{ whiteSpace: "nowrap" }}>{ha(c.desde)}</td>
                     <td className={s.n}>—</td>
                     <td className={s.n}>—</td>
-                    <td className={s.n}>{n(c.ultima_hora)} un.</td>
+                    {admin && <td className={s.n}>{n(c.ultima_hora)} un.</td>}
                     <td style={{ textAlign: "right" }}><Link to={`/yt/lives/${c.id}`} onClick={e => e.stopPropagation()}>Abrir</Link></td>
                   </tr>
                 ))}

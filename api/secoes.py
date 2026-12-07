@@ -362,13 +362,16 @@ def pessoas(con, video_id, versao):
 
     # quem voltou: a proxima live coletada do mesmo canal
     l = _live(con, video_id)
+    # num trecho ("V~1"), o proprio video V aparecia como a seguinte: o chat
+    # dele fica escondido pela visao do trecho, e a conta dava 0%
     prox = con.execute(
         """SELECT video_id, inicio_real FROM live WHERE canal_id=? AND coleta_inicio IS NOT NULL
-           AND inicio_real > ? ORDER BY inicio_real LIMIT 1""",
-        (l["canal_id"], l["inicio_real"] or "")).fetchone()
+           AND inicio_real > ? AND video_id != ? ORDER BY inicio_real LIMIT 1""",
+        (l["canal_id"], l["inicio_real"] or "", video_id.split("~")[0])).fetchone()
     voltaram = None
-    if prox:
-        seguintes = set(r["autor_pid"] for r in _chat(con, prox["video_id"]))
+    seguintes = set(r["autor_pid"] for r in _chat(con, prox["video_id"])) if prox else set()
+    # seguinte sem chat coletado nao diz quem voltou
+    if seguintes:
         v = len(set(por) & seguintes)
         voltaram = {"n": v, "pct": round(100 * v / n, 1), "video_id": prox["video_id"], "inicio": prox["inicio_real"]}
 
@@ -611,11 +614,7 @@ def depois(con, video_id, versao):
         # numeros sao do video inteiro (o YouTube nao separa views por trecho)
         "video_inteiro": "~" in video_id,
     }
-    if versao == "interna":
-        rows = con.execute("SELECT * FROM comentario_top WHERE video_id=? ORDER BY likes DESC LIMIT 4", (video_id,)).fetchall()
-        hs = _handles(con, [r["autor_pid"] for r in rows])
-        out["top_comentarios"] = [{"autor": _rotulo_autor(hs, r["autor_pid"]), "texto": r["texto"], "likes": r["likes"],
-                                   "respostas": r["respostas"]} for r in rows]
+    # os comentarios mais curtidos sairam da tela e da coleta em 04/12/2026
     return out
 
 

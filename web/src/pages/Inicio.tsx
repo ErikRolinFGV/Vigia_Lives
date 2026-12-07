@@ -33,7 +33,7 @@ export function situacao(estado: ItemAgenda["estado"]) {
 export function Inicio() {
   useCrumbs([]);
   const nav = useNavigate();
-  const { conta, acesso } = useSessao();
+  const { conta, acesso, admin } = useSessao();
   const agenda = useApi<Agenda>("/agenda");
   const lista = useApi<ListaCanais>("/canais");
   const [add, setAdd] = useState(false);
@@ -110,10 +110,12 @@ export function Inicio() {
         </section>
 
         <div className={s.estreita}>
-          <section className={s.cartao}>
-            <div className={s.cab}><h2>Capacidade</h2></div>
-            <div className={s.corpo}>{agenda.dados ? <CotaPrevista dias={agenda.dados.cota} tz={conta.tz} /> : <span className={s.sub}>…</span>}</div>
-          </section>
+          {admin && (
+            <section className={s.cartao}>
+              <div className={s.cab}><h2>Capacidade</h2></div>
+              <div className={s.corpo}>{agenda.dados ? <CotaPrevista dias={agenda.dados.cota} tz={conta.tz} /> : <span className={s.sub}>…</span>}</div>
+            </section>
+          )}
           <section className={s.cartao}>
             <div className={s.cab}><h2>Canais</h2><Link to="/yt/canais" style={{ marginLeft: "auto", fontSize: 13 }}>Ver todos</Link></div>
             {lista.dados?.canais.slice(0, 5).map(c => (

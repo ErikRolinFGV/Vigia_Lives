@@ -5,7 +5,9 @@ sem OAuth, e que nao some quando a live acaba (ao contrario do chat).
   - video_snapshot: titulo, thumbnail e contadores, durante a live (para
     detectar mudancas) e depois dela (+1 h ... +7 d)
   - canal_snapshot: inscritos antes e depois
-  - comentario_top: comentarios mais relevantes do video gravado
+  - comentario_top: comentarios mais relevantes do video gravado (parou
+    em 04/12/2026: gastava 6% da cota e mostrava texto de pessoas; a tabela
+    fica com o que ja foi lido)
   - video_publico: lives anteriores do canal, para comparacao
   - concorrencia: outras lives no ar no mesmo horario
 
@@ -27,7 +29,9 @@ POS_LIVE = [("+1 h", timedelta(hours=1)), ("+6 h", timedelta(hours=6)),
             ("+24 h", timedelta(hours=24)), ("+2 d", timedelta(days=2)),
             ("+3 d", timedelta(days=3)), ("+5 d", timedelta(days=5)),
             ("+7 d", timedelta(days=7))]
-COMENTARIOS_EM = ("+24 h", "+7 d")
+# Comentarios mais curtidos (commentThreads.list): cortados em 04/12/2026,
+# junto com a tela que os mostrava (decisao dos pilares com o Erik)
+COMENTARIOS_EM = ()
 
 
 def _int(v):
@@ -202,8 +206,7 @@ def rodar_jobs(con, limite=20):
         try:
             if j["tipo"] == "video":
                 ler_video(con, j["video_id"], "pos", j["rotulo"])
-            elif j["tipo"] == "comentarios":
-                registrar_comentarios(con, j["video_id"])
+            # "comentarios": job marcado antes do corte de 04/12/2026; so fecha, sem ler
             con.execute("UPDATE pos_live_job SET feito_em=?, erro=NULL WHERE video_id=? AND tipo=? AND rotulo=?",
                         (db.agora(), j["video_id"], j["tipo"], j["rotulo"]))
         except yt.ErroCota:
@@ -219,14 +222,13 @@ def completar_coleta_antiga(con, video_id):
     """
     Para uma live coletada antes destes dados existirem: le hoje o que ainda
     e publico (ficha do video, contadores, comentarios, lives anteriores,
-    inscritos). O que so existia durante a live (mudancas de titulo,
+    inscritos; os comentarios sairam em 04/12/2026). O que so existia durante a live (mudancas de titulo,
     concorrencia, views +1 h) continua sem dado, e a tela diz isso.
     """
     l = con.execute("SELECT canal_id, inicio_real FROM live WHERE video_id=?", (video_id,)).fetchone()
     if not l:
         return
     ler_video(con, video_id, "avulsa", "hoje")
-    registrar_comentarios(con, video_id)
     # volta uma semana antes da live: o bastante para algumas anteriores
     ate = None
     if l["inicio_real"]:

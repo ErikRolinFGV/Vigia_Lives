@@ -8,15 +8,15 @@ type Serie = (number | null)[];
 
 export type Hover = { idx: number };
 
-function Eixos({ g, max, kind, times, every, fs, showY = true }: {
-  g: Geo; max: number; kind: "int" | "pct"; times: number[]; every: number; fs: number; showY?: boolean;
+function Eixos({ g, max, kind, times, every, fs, showY = true, rotuloX = hhmm }: {
+  g: Geo; max: number; kind: "int" | "pct"; times: number[]; every: number; fs: number; showY?: boolean; rotuloX?: (t: number) => string;
 }) {
   const grid = [0, 1, 2, 3, 4].map(k => {
     const v = (max * k) / 4, y = py(v, max, g);
     return { y, label: kind === "pct" ? fmtN(v * 100, 2) + "%" : fmtN(v) };
   });
   const xt: { x: number; label: string }[] = [];
-  for (let i = 0; i < times.length; i += every) xt.push({ x: px(i, times.length, g), label: hhmm(times[i]) });
+  for (let i = 0; i < times.length; i += every) xt.push({ x: px(i, times.length, g), label: rotuloX(times[i]) });
   const txt = { fontSize: fs, fontFamily: "Segoe UI, system-ui, sans-serif", style: { fill: "var(--ink4)" } } as const;
   return (
     <g>
@@ -27,19 +27,20 @@ function Eixos({ g, max, kind, times, every, fs, showY = true }: {
   );
 }
 
-export type Marca = { x: number; stroke: string; w: number };
+export type Marca = { x: number; stroke: string; w: number; tracejada?: boolean };
 
 /**
  * Painel de série: linha+área ou barras. `geo` é a fonte que dimensiona a
  * geometria; painéis com o mesmo `geo` alinham a linha de hover.
  */
-export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs = 26, geo = 26, hoverIdx = -1, marcas, cabeca, extra, animar = true }: {
+export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs = 26, geo = 26, hoverIdx = -1, marcas, cabeca, extra, animar = true, rotuloX }: {
   vals: Serie; times: number[]; H: number; tipo: "linha" | "barras"; cor: string; kind?: "int" | "pct";
   every: number; fs?: number; geo?: number; hoverIdx?: number;
   marcas?: (g: Geo) => Marca[];
   cabeca?: boolean;      // ponto pulsando na ponta da curva (tela ao vivo)
   extra?: (g: Geo, max: number) => ReactNode;
   animar?: boolean;
+  rotuloX?: (t: number) => string;  // rótulo do eixo de tempo (padrão: tempo de live)
 }) {
   const g = gbox(H, fs, geo);
   const validos = vals.filter((v): v is number => v != null);
@@ -52,7 +53,7 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs 
 
   return (
     <svg viewBox={`0 0 1000 ${H}`} style={{ display: "block", width: "100%", height: "auto" }} role="img">
-      {marcas?.(g).map((m, i) => <line key={i} x1={m.x} x2={m.x} y1={14} y2={g.bot} strokeWidth={m.w} style={{ stroke: m.stroke }} />)}
+      {marcas?.(g).map((m, i) => <line key={i} x1={m.x} x2={m.x} y1={14} y2={g.bot} strokeWidth={m.w} strokeDasharray={m.tracejada ? "4 4" : undefined} style={{ stroke: m.stroke }} />)}
       {tipo === "linha" ? (
         <>
           <path d={dArea(segs, g)} fillOpacity={0.1} style={{ fill: cor, animation: anim("fadeIn 1.1s ease-out .3s both") }} />
@@ -71,7 +72,7 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs 
       {extra?.(g, max)}
       <line x1={hx} x2={hx} y1={14} y2={g.bot} strokeWidth={1} opacity={hoverIdx >= 0 ? 1 : 0} style={{ stroke: "var(--ink)" }} />
       {tipo === "linha" && hv != null && <circle cx={hx} cy={py(hv, max, g)} r={4.5} style={{ fill: cor }} />}
-      <Eixos g={g} max={max} kind={kind} times={times} every={every} fs={fs} />
+      <Eixos g={g} max={max} kind={kind} times={times} every={every} fs={fs} rotuloX={rotuloX} />
     </svg>
   );
 }

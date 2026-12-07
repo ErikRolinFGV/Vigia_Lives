@@ -23,8 +23,8 @@ function gravarUltima(id: number | null) {
 type Msg = { papel: "pessoa" | "fama"; texto: string; fontes?: FamaFonte[]; erro?: boolean };
 
 // exemplos que passam no campo de digitar (Tab usa o que estiver aparecendo)
-const EXEMPLOS_LIVE = ["Como foi a audiência desta live?", "Quando o chat mais participou?", "Quais momentos vale a pena assistir?", "Estamos melhor que na live parecida anterior?"];
-const EXEMPLOS_APP = ["Qual foi a minha live com mais audiência?", "O que é participação?", "Como ouço uma live pelo link?", "Quais lives eu tenho deste canal?"];
+const EXEMPLOS_LIVE = ["Como foi a audiência desta live?", "Quantos dos espectadores escreveram no chat?", "Quais momentos vale a pena assistir?", "Estamos melhor que na live parecida anterior?"];
+const EXEMPLOS_APP = ["Qual foi a minha live com mais audiência?", "O que é o pico de espectadores?", "Como ouço uma live pelo link?", "Quais lives eu tenho deste canal?"];
 
 // largura do painel: arrastando a borda ou com o botão de ampliar
 const CHAVE_LARGURA = "lively.fama.largura";
@@ -137,7 +137,10 @@ function Historico({ abrir, atual }: { abrir: (id: number) => void; atual: numbe
   );
 }
 
-function Painel({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
+/** Pergunta que uma tela pede para escrever no campo (evento "lively:fama", pages/live/Pilares.tsx). */
+type Pedido = { pergunta: string; lives: string[]; n: number };
+
+function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => void; pedido: Pedido | null }) {
   const { pathname } = useLocation();
   const estado = useApi<FamaEstado>("/fama/estado");
   const liberada = !!estado.dados?.liberada;
@@ -159,6 +162,7 @@ function Painel({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
   const fim = useRef<HTMLDivElement>(null);
   const retomou = useRef(false);
   const painel = useRef<HTMLElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
   const [largura, setLargura] = useState(lerLargura);
   const [ampla, setAmpla] = useState(false);
   const [exemplo, setExemplo] = useState(0);
@@ -190,6 +194,14 @@ function Painel({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
   }, [liberada, abrir]);
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs, pensando]);
+  // a pergunta chega escrita, com as lives dela; quem envia é a pessoa
+  useEffect(() => {
+    if (!pedido) return;
+    setIds(pedido.lives.slice(0, max));
+    setTexto(pedido.pergunta);
+    setVista("conversa");
+    window.setTimeout(() => campo.current?.focus(), 50);
+  }, [pedido, max]);
   useEffect(() => {
     if (!aberto) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !escolhendo) fechar(); };
@@ -316,7 +328,7 @@ function Painel({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
             </div>
           )}
           <form className={s.entrada} onSubmit={submeter}>
-            <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={1} maxLength={2000}
+            <textarea ref={campo} value={texto} onChange={e => setTexto(e.target.value)} rows={1} maxLength={2000}
               placeholder={`Ex.: ${sugestao}`}
               onKeyDown={e => {
                 if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(texto); }
@@ -336,8 +348,20 @@ function Painel({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
 export function Fama() {
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
+  const [pedido, setPedido] = useState<Pedido | null>(null);
   const abrir = () => { setMontado(true); setAberto(true); };
   const fecharPainel = useCallback(() => setAberto(false), []);
+  useEffect(() => {
+    const ouvir = (e: Event) => {
+      const d = (e as CustomEvent<{ pergunta: string; lives?: string[] }>).detail;
+      if (!d?.pergunta) return;
+      setPedido(p => ({ pergunta: d.pergunta, lives: d.lives ?? [], n: (p?.n ?? 0) + 1 }));
+      setMontado(true);
+      setAberto(true);
+    };
+    window.addEventListener("lively:fama", ouvir);
+    return () => window.removeEventListener("lively:fama", ouvir);
+  }, []);
   return (
     <>
       {!aberto && (
@@ -346,7 +370,7 @@ export function Fama() {
           Perguntar à Fama
         </button>
       )}
-      {montado && <div hidden={!aberto} data-imprimir="nao"><Painel aberto={aberto} fechar={fecharPainel} /></div>}
+      {montado && <div hidden={!aberto} data-imprimir="nao"><Painel aberto={aberto} fechar={fecharPainel} pedido={pedido} /></div>}
     </>
   );
 }

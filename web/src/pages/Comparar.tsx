@@ -1,22 +1,22 @@
-// Comparação lado a lado de 2 a 4 lives coletadas, por seção: audiência,
-// conversa, pessoas, enquetes e depois da live. A ficha (todas as métricas)
-// fica recolhida no fim; a sub-aba "Comparar" de cada live já a resume.
+// Comparação lado a lado de 2 a 4 lives coletadas, nos pilares da página da
+// live (04/12/2026): os números de cada pilar e as curvas de espectadores e de
+// mensagens, com os picos de reação no tempo. O resto da ficha fica com a Fama.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
 import type { Comparacao, DetalheComparacao, Ficha, ListaFichas, MetricaDef } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
-import { NotaPainel, Painel, Secao } from "../components/blocos";
+import { Painel, Secao } from "../components/blocos";
 import { gbox, nice, py } from "../lib/chart";
-import { CORES_COMPARAR, foraDoRanking, valorMetrica } from "../lib/ficha";
-import { compacto, dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format";
+import { CORES_COMPARAR, PILARES, foraDoRanking, valorMetrica } from "../lib/ficha";
+import { Dica } from "../components/Dica";
+import { dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./canais.module.css";
 import { Carregando } from "../components/Carregando";
 
 const MAX = 4;
-const CHAVES_RESUMO = ["pico", "media", "mpm", "participacao", "momentos", "views_24h"];
 
 // ---------------------------------------------------------------- gráfico de linhas
 
@@ -93,7 +93,11 @@ function Escolher({ fichas, ids, mudar }: { fichas: Ficha[]; ids: string[]; muda
   const { conta } = useSessao();
   const canais = [...new Set(fichas.map(f => f.canal))];
   const [canal, setCanal] = useState<string | null>(null);
-  const lista = fichas.filter(f => !canal || f.canal === canal).slice().reverse();
+  // as que chegaram marcadas (o "Comparar com outras lives" da página da live) ficam no topo,
+  // senão a live marcada some lá embaixo da lista; as marcadas depois não mudam de lugar
+  const [chegaram] = useState(() => new Set(ids));
+  const lista = fichas.filter(f => !canal || f.canal === canal).slice().reverse()
+    .sort((x, y) => Number(chegaram.has(y.id)) - Number(chegaram.has(x.id)));
   const cheio = ids.length >= MAX;
   return (
     <Painel titulo="Lives coletadas" sub={`marque de 2 a ${MAX} · só entram coletas encerradas`}
@@ -138,7 +142,7 @@ function Legenda({ fichas }: { fichas: Ficha[] }) {
     <div style={{ position: "sticky", top: 64, zIndex: 2, display: "flex", gap: 8, flexWrap: "wrap", padding: "10px 12px", borderRadius: 6,
       background: "var(--surface)", border: "1px solid var(--line)", boxShadow: "0 4px 14px rgba(0,0,0,.12)" }}>
       {fichas.map((f, i) => (
-        <Link key={f.id} to={`/yt/lives/${f.id}?aba=dados&sub=comparar`} style={{ display: "flex", alignItems: "center", gap: 7, textDecoration: "none", color: "var(--ink)",
+        <Link key={f.id} to={`/yt/lives/${f.id}`} style={{ display: "flex", alignItems: "center", gap: 7, textDecoration: "none", color: "var(--ink)",
           border: "1px solid var(--line2)", borderRadius: 99, padding: "4px 11px", minWidth: 0, maxWidth: "100%" }}>
           <span style={{ width: 12, height: 4, borderRadius: 2, background: CORES_COMPARAR[i], flex: "0 0 12px" }} />
           <span style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeLive(f.titulo, 1)}</span>
@@ -149,11 +153,11 @@ function Legenda({ fichas }: { fichas: Ficha[] }) {
   );
 }
 
-// ---------------------------------------------------------------- ficha em colunas
+// ---------------------------------------------------------------- números por pilar
 
-function Tabela({ c, chaves }: { c: Comparacao; chaves?: string[] }) {
-  const { fichas, grupos } = c;
-  const metricas = chaves ? c.metricas.filter(m => chaves.includes(m.chave)) : c.metricas;
+function Tabela({ c }: { c: Comparacao }) {
+  const { fichas } = c;
+  const def = new Map(c.metricas.map(m => [m.chave, m]));
   const lider = (m: MetricaDef) => {
     const vals = fichas.filter(f => !foraDoRanking(f, m)).map(f => f.valores[m.chave] as number);
     // empate geral (todas em 0, por exemplo) não tem destaque
@@ -164,7 +168,7 @@ function Tabela({ c, chaves }: { c: Comparacao; chaves?: string[] }) {
     const top = lider(m);
     return (
       <div key={m.chave} style={{ display: "grid", gridTemplateColumns: cols, gap: 12, padding: "8px 0", borderTop: "1px solid var(--div)", alignItems: "baseline" }}>
-        <span style={{ fontSize: 13.5, color: "var(--ink2)" }} title={m.descricao}>{m.rotulo}</span>
+        <span style={{ fontSize: 13.5, color: "var(--ink2)" }}><Dica sublinhar texto={m.descricao}>{m.rotulo}</Dica></span>
         {fichas.map((f, i) => {
           const fora = foraDoRanking(f, m);
           const v = f.valores[m.chave];
@@ -183,17 +187,17 @@ function Tabela({ c, chaves }: { c: Comparacao; chaves?: string[] }) {
   return (
     <div style={{ overflowX: "auto" }}>
       <div style={{ minWidth: 170 + 100 * fichas.length }}>
-        {chaves
-          ? metricas.map(linha)
-          : Object.keys(grupos).map(g => {
-              const ms = metricas.filter(m => m.grupo === g);
-              return ms.length ? (
-                <div key={g} style={{ marginTop: 12 }}>
-                  <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 2 }}>{grupos[g]}</div>
-                  {ms.map(linha)}
-                </div>
-              ) : null;
-            })}
+        {PILARES.map(p => {
+          // apoio: só a linha que alguma live tem (nada de "R$ 0,00" em todas)
+          const ms = p.chaves.map(k => def.get(k))
+            .filter((m): m is MetricaDef => !!m && (!p.soComValor || fichas.some(f => f.valores[m.chave])));
+          return ms.length ? (
+            <div key={p.titulo} style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 2 }}>{p.titulo}</div>
+              {ms.map(linha)}
+            </div>
+          ) : null;
+        })}
       </div>
     </div>
   );
@@ -232,36 +236,11 @@ function Conversa({ ds }: { ds: Dados[] }) {
     const m = Math.max(0, ...ys.filter((v): v is number => v != null));
     return { cor, xs: d.serie!.t, ys: forma ? ys.map(v => (v == null || !m ? v : v / m)) : ys };
   });
-  const part: Linha[] = ds.map(({ d, cor }) => ({ cor, xs: d.serie!.t, ys: mediaMovel(d.serie!.part, 5).map(v => (v == null ? null : v * 100)) }));
-  // nos primeiros minutos ha pouca gente assistindo e a participacao dispara;
-  // o eixo para no percentil 95 para o resto da live caber (o pico fica no teto)
-  const vp = part.flatMap(l => l.ys.filter((v): v is number => v != null)).sort((a, b) => a - b);
-  const tetoPart = vp.length ? nice(vp[Math.floor(0.95 * (vp.length - 1))]) : undefined;
-  const cortado = tetoPart != null && vp[vp.length - 1] > tetoPart;
-  // quanto do chat já tinha sido escrito em cada fração da coleta
-  const acum: Linha[] = ds.map(({ d, cor }) => {
-    const t = d.serie!.t, tot = d.serie!.mpm.reduce((a, b) => a + b, 0) || 1;
-    const t0 = t[0], span = t[t.length - 1] - t0 || 1;
-    let soma = 0;
-    return { cor, xs: t.map(v => (100 * (v - t0)) / span), ys: d.serie!.mpm.map(v => { soma += v; return (100 * soma) / tot; }) };
-  });
-  const diag: Linha = { cor: "var(--ink4)", xs: [0, 100], ys: [0, 100], tracejada: true };
-
   return (
     <>
       <Painel titulo="Mensagens por minuto" sub={forma ? "cada curva dividida pelo próprio máximo" : "média móvel de 3 minutos"} direita={<Escala forma={forma} setForma={setForma} />}>
         <Linhas linhas={mpm} xMax={tMax} xTicks={ticksTempo(tMax)} yFmt={v => (forma ? fmtN(v * 100) + "%" : fmtN(v))} yMax={forma ? 1 : undefined} H={240} />
       </Painel>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 16 }}>
-        <Painel titulo="Participação ao longo da live" sub="quem escreveu no minuto ÷ quem assistia · média móvel de 5 min">
-          <Linhas linhas={part} xMax={tMax} xTicks={ticksTempo(tMax)} yFmt={v => fmtN(v, 2) + "%"} yMax={tetoPart} H={420} fs={24} />
-          {cortado && <NotaPainel>O eixo para em {fmtN(tetoPart!, 2)}%: nos primeiros minutos, com pouca gente assistindo, a participação passa disso e a linha encosta no teto.</NotaPainel>}
-        </Painel>
-        <Painel titulo="Quando a conversa acontece" sub="parcela do chat já escrita × parcela da coleta já passada · tracejado = ritmo constante">
-          <Linhas linhas={[diag, ...acum]} xMax={100} xTicks={[0, 25, 50, 75, 100].map(v => ({ x: v, label: v + "%" }))} yFmt={v => fmtN(v) + "%"} yMax={100} H={420} fs={24} />
-          <NotaPainel>Curva abaixo do tracejado: o chat se concentrou no fim. Acima: começou forte e esfriou. Compara lives de durações diferentes.</NotaPainel>
-        </Painel>
-      </div>
       <Picos ds={ds} tMax={tMax} />
     </>
   );
@@ -301,89 +280,6 @@ function Picos({ ds, tMax }: { ds: Dados[]; tMax: number }) {
   );
 }
 
-function Pessoas({ ds }: { ds: Dados[] }) {
-  const com = ds.filter(x => x.d.pessoas);
-  if (!com.length) return null;
-  const opac = [0.3, 0.55, 0.8, 1];
-  return (
-    <Painel titulo="Quem escreve quanto" sub="pessoas no chat por quantidade de mensagens · cada barra soma 100% das pessoas da live">
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        {com.map(({ f, d, cor }) => {
-          const p = d.pessoas!;
-          return (
-            <div key={f.id}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 12.5, marginBottom: 5, flexWrap: "wrap" }}>
-                <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeLive(f.titulo, 1)}</b>
-                <span style={{ color: "var(--ink3)" }}>10% mais ativos: <b style={{ color: "var(--ink)" }}>{fmtN(p.top10pct.pct_msgs, 1)}%</b> das mensagens</span>
-              </div>
-              <div style={{ display: "flex", height: 22, borderRadius: 6, overflow: "hidden", background: "var(--track)" }}>
-                {p.faixas.map((fx, i) => {
-                  const pct = (100 * fx.n) / (p.pessoas || 1);
-                  return pct > 0 ? (
-                    <div key={fx.faixa} title={`${fx.faixa}: ${fmtN(fx.n)} pessoas (${fmtN(pct, 1)}%)`}
-                      style={{ width: `${pct}%`, background: cor, opacity: opac[i], display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: "#fff", overflow: "hidden" }}>
-                      {pct >= 8 ? `${fmtN(pct)}%` : ""}
-                    </div>
-                  ) : null;
-                })}
-              </div>
-            </div>
-          );
-        })}
-        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12, color: "var(--ink3)" }}>
-          {com[0].d.pessoas!.faixas.map((fx, i) => (
-            <span key={fx.faixa} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 12, height: 12, borderRadius: 3, background: "var(--ink2)", opacity: opac[i] }} />{fx.faixa}
-            </span>
-          ))}
-        </div>
-      </div>
-    </Painel>
-  );
-}
-
-function Enquetes({ ds }: { ds: Dados[] }) {
-  const votos = (d: DetalheComparacao) => d.enquetes.reduce((a, e) => a + (e.total ?? 0), 0);
-  const max = Math.max(1, ...ds.map(x => votos(x.d)));
-  return (
-    <Painel titulo="Enquetes" sub="enquetes abertas pelo canal no chat e votos somados">
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {ds.map(({ f, d, cor }) => (
-          <div key={f.id}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 12.5, marginBottom: 5 }}>
-              <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeLive(f.titulo, 1)}</b>
-              <span className="tnum" style={{ color: "var(--ink2)", whiteSpace: "nowrap" }}>
-                {d.enquetes.length ? `${d.enquetes.length} ${d.enquetes.length === 1 ? "enquete" : "enquetes"} · ${fmtN(votos(d))} votos` : "nenhuma"}
-              </span>
-            </div>
-            <div style={{ height: 10, background: "var(--track)", borderRadius: 5, overflow: "hidden" }}>
-              <div style={{ width: `${(100 * votos(d)) / max}%`, height: "100%", background: cor, borderRadius: 5 }} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </Painel>
-  );
-}
-
-function Depois({ ds }: { ds: Dados[] }) {
-  const rotulos = ds[0]?.d.depois.pontos.map(p => p.rotulo) ?? [];
-  const algum = ds.some(x => x.d.depois.pontos.some(p => p.views != null));
-  const linhas: Linha[] = ds.map(({ d, cor }) => ({
-    cor, xs: d.depois.pontos.map((_, i) => i), ys: d.depois.pontos.map(p => p.views), tracejada: d.depois.video_inteiro, pontos: true,
-  }));
-  return (
-    <Painel titulo="Views depois da live" sub="leituras automáticas do vídeo: ao fim, +1 h, +6 h, +24 h, +2 d, +3 d, +5 d e +7 d · leitura que faltou fica sem ponto">
-      {algum
-        ? <Linhas linhas={linhas} xMax={Math.max(1, rotulos.length - 1)} xTicks={rotulos.map((r, i) => ({ x: i, label: r }))} yFmt={v => compacto(v)} H={260} />
-        : <SemSerie texto="Nenhuma leitura de depois da live ainda para estas lives." />}
-      {ds.some(x => x.d.depois.video_inteiro) && (
-        <NotaPainel>Tracejado: trecho de um vídeo que carregou mais de uma transmissão. As views são do vídeo inteiro (o YouTube não separa por trecho).</NotaPainel>
-      )}
-    </Painel>
-  );
-}
-
 // ---------------------------------------------------------------- página
 
 export function Comparar() {
@@ -416,29 +312,15 @@ export function Comparar() {
           {c && (
             <>
               <Legenda fichas={c.fichas} />
-              <Painel titulo="Números-chave" sub="o ponto colorido marca o maior valor entre as que se comparam · valor em cinza fica fora da comparação (passe o mouse para ver por quê)">
-                <Tabela c={c} chaves={CHAVES_RESUMO} />
-                <details style={{ marginTop: 14 }}>
-                  <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--ink2)" }}>Ver a ficha completa ({c.metricas.length} métricas)</summary>
-                  <Tabela c={c} />
-                  <NotaPainel>Totais de coleta parcial e números do vídeo inteiro (num trecho) aparecem, mas não disputam o destaque: medem outra coisa.</NotaPainel>
-                </details>
+              <Painel titulo="Números-chave" sub="o ponto colorido marca o maior valor · valor em cinza fica fora da comparação (passe o mouse para ver por quê)">
+                <Tabela c={c} />
               </Painel>
 
               <Secao titulo="Audiência" />
               {comSerie.length ? <Audiencia ds={comSerie} /> : <SemSerie texto="Sem leitura de audiência nestas lives." />}
 
-              <Secao titulo="Conversa" />
+              <Secao titulo="Conversa e momentos" />
               {comSerie.length ? <Conversa ds={comSerie} /> : <SemSerie texto="Sem série de chat nestas lives." />}
-
-              <Secao titulo="Pessoas e enquetes" />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 16 }}>
-                <Pessoas ds={ds} />
-                <Enquetes ds={ds} />
-              </div>
-
-              <Secao titulo="Depois da live" />
-              <Depois ds={ds} />
             </>
           )}
         </div>

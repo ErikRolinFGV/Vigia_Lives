@@ -134,11 +134,79 @@ export type LiveDetalhe = Omit<LiveResumo, "numero" | "estado"> & {
   links: LinkMapa[];      // este link e os outros do canal em volta (mesmo conteúdo ou coleta no mesmo horário)
   // marcada que o YouTube parou de devolver, e o que a página do vídeo disse dela
   sumida: { motivo: "privada" | "indisponivel" | "fora_do_ar" | "no_ar" | "sem_resposta"; desde: string; visto_em: string } | null;
+  /** marcar ou ajustar quando a live mudou: só quem adicionou o canal (e o admin) */
+  pode_dividir: boolean;
+};
+
+/** GET /lives/{id}/divisao: as partes do link e o que a janela "Quando a live mudou" precisa para marcar a troca. */
+export type Divisao = {
+  video_id: string; inicio: string | null; duracao_s: number | null; automatico: boolean;
+  partes: { ini: number; nome: string | null; titulo: string | null }[];
+  titulos: { t: number; titulo: string }[];
+  serie: { t: number[]; esp: (number | null)[] } | null;
+  pode: boolean; parte_min_s: number;
 };
 
 export type SubAba = "resumo" | "audiencia" | "chat" | "pessoas" | "contexto" | "qualidade" | "comparar";
 
 export type Serie = { t: number[]; esp: (number | null)[]; mpm: number[]; part: (number | null)[]; cota: number[] };
+
+/** Um momento do pilar Momentos (api/pilares.py): a mesma escolha do relatório da Fama. */
+export type MomentoPilar = { t: number; link: string; palavras: string[]; espectadores: number | null } & (
+  | { tipo: "pico_chat"; msgs: number | null; vezes: number | null }
+  | { tipo: "queda_audiencia"; queda_pct: number }
+  | { tipo: "recorde"; chat_junto: number | null }
+);
+export type EnquetePilar = { t: number | null; pergunta: string | null; votos: number | null; link: string | null; opcoes: { texto: string; pct: number | null }[] };
+
+/** O link passou outra coisa no meio (trechos): as partes e cada troca, com a audiência dos 5 min de cada lado. */
+export type MudouPilar = {
+  inicio: string; link_inteiro: boolean;
+  partes: { id: string; n: number; titulo: string; inicio: string; fim: string | null; duracao_s: number | null;
+            pico: number | null; media: number | null; mpm: number | null; pessoas: number | null;
+            coletada: boolean; atual: boolean; nomeada: boolean }[];
+  cortes: { t: number; de: string; para: string; antes: number | null; depois: number | null }[];
+  /** a curva do link inteiro, só na página de um trecho */
+  serie: { t: number[]; esp: (number | null)[] } | null;
+};
+
+/** A página de uma live coletada (GET /lives/{id}/pilares): "o que aconteceu", em números e gráficos. */
+export type Pilares = {
+  id: string;
+  inicio: string | null;
+  audiencia: {
+    pico: number | null; pico_t: number | null; media: number | null;
+    ao_fim: number | null; ao_fim_t: number | null; atraso_s: number | null; duracao_s: number | null;
+  };
+  conversa: {
+    pessoas: number; mensagens: number; mpm: number | null; mediana_mpm: number | null;
+    perguntas_pct: number | null;
+    idiomas: { idioma: string; pct: number }[];
+    tom: { positivo: number; neutro: number; negativo: number } | null;
+    palavras: { p: string; n: number }[];   // vazio no link público
+    emojis: { e: string; n: number }[];     // vazio no link público
+    marcas: { marca: string; n: number }[];
+    moderacao: { apagadas: number; suspensoes: number; banimentos: number; moderadores: number } | null;
+  } | null;
+  momentos: { picos: number | null; mediana_mpm: number | null; lista: MomentoPilar[]; enquetes: EnquetePilar[] };
+  publico: {
+    faixas: { faixa: string; n: number }[]; uma_vez_pct: number | null; top10: { pessoas: number; pct_msgs: number } | null;
+    membros_no_chat: number; voltaram: { pct: number; n: number } | null;
+    novos_membros: number; total_brl: number; superchats: number; presentes: number;
+  } | null;
+  visualizacoes: {
+    ao_fim: number | null; h24: number | null; h24_lida_em: string | null; d7: number | null; ultima: number | null;
+    // lida_em: a leitura saiu bem depois da hora marcada (vigia parado)
+    pontos: { rotulo: string; views: number; lida_em: string | null }[];
+    curtidas: number | null; comentarios: number | null;
+    mudancas: { t: number | null; tipo: string; depois_da_live: boolean }[];
+    video_inteiro: boolean;
+  };
+  /** está no Comparar (coleta encerrada, não descartada, não um link inteiro dividido) */
+  comparavel: boolean;
+  mudou: MudouPilar | null;
+  coleta: { acompanhada: number | null; parcial: boolean; trecho: boolean; trecho_n: number | null; minutos: number | null; minutos_sem_leitura: number | null };
+};
 
 export type Previsao = {
   unidades_hora: number; unidades_hora_medida: boolean;
@@ -255,11 +323,9 @@ export type EstadoPublicacao = { publicada: Publicacao | null; proposta: { canal
 export type RelatorioPublico = {
   canal: { nome: string; handle: string | null; foto: string | null };
   titulo: string; inicio: string | null; duracao_s: number | null; janela_coletada_s: number | null;
-  cobertura: number | null; acompanhada: number | null;
-  pico: number | null; pessoas: number; mensagens: number;
-  momentos: Momento[];
-  serie: { t: number[]; esp: (number | null)[]; part: (number | null)[] } | null;
-  comunidade: SecComunidade;
+  acompanhada: number | null;
+  pilares: Pilares;               // os mesmos da página da live, sem as palavras do chat
+  serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
   publicado: { em: string; autor_nome: string | null; instituicao: string | null; orcid: string | null };
   url_video: string;
   outro_link_sem_coleta: boolean;  // o mesmo conteúdo passou em outro link, sem coleta
@@ -298,11 +364,8 @@ type FichaBase = { metricas: MetricaDef[]; grupos: Record<string, string>; versa
 export type FichaLive = FichaBase & { ficha: Ficha; posicoes: Record<Recorte, { n: number; metricas: Record<string, Posicao> }> };
 export type ListaFichas = FichaBase & { fichas: Ficha[] };
 export type DetalheComparacao = {
-  serie: { t: number[]; esp: (number | null)[]; mpm: number[]; part: (number | null)[] } | null;
+  serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
   momentos: { t: number; tipo: string; magnitude: number }[];
-  pessoas: { faixas: { faixa: string; n: number }[]; top10pct: { pessoas: number; pct_msgs: number }; uma_vez: { n: number; pct: number }; pessoas: number } | null;
-  depois: { pontos: { rotulo: string; views: number | null }[]; video_inteiro: boolean };
-  enquetes: { t: number | null; total: number | null }[];
 };
 export type Comparacao = FichaBase & { fichas: Ficha[]; detalhes: Record<string, DetalheComparacao> };
 
@@ -331,7 +394,7 @@ export type Relatorio = {
   id: number; video_id: string; versao: number; criado_em: string; modelo: string | null;
   cab: { video_id: string; nome: string; titulo: string | null; canal: string; canal_id: string; categoria: string | null; data: string | null;
          inicio: string | null; fim: string | null; duracao_s: number | null; trecho: boolean; parcial: boolean; url: string };
-  kpis: { pico: number | null; media: number | null; mensagens: number | null; pessoas: number | null; participacao: number | null;
+  kpis: { pico: number | null; media: number | null; mensagens: number | null; pessoas: number | null;
           mpm: number | null; acompanhada: number | null; uma_vez_pct: number | null; sem_leitura_min: number | null };
   serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
   quedas_t: number[]; picos_t: number[];
@@ -341,8 +404,17 @@ export type Relatorio = {
              novos_membros: number | null; apoio_brl: number | null; superchats: number | null; voltaram_na_seguinte: { pessoas: number; pct: number } | null };
   momentos: RelatorioMomento[];
   ressalvas: string[];
-  textos: { resumo: string[]; audiencia: string; chat: string; publico: string };
+  textos: { resumo: string[]; audiencia: string; chat: string; publico: string; mudanca?: string };
   comparacao: RelatorioComparacao | null;
+  /** quando a live mudou (relatórios desde 07/12/2026); null se o link teve uma transmissão só */
+  mudou?: RelatorioMudou | null;
   versoes?: { id: number; versao: number; criado_em: string }[];
+};
+export type RelatorioMudou = {
+  parte: number;
+  partes: { n: number; nome: string; atual: boolean; inicio: string; fim: string | null; duracao_s: number | null;
+            pico: number | null; media: number | null; mpm: number | null; pessoas: number | null; coletada: boolean }[];
+  trocas: { hora: string; de: string; para: string; antes: number | null; depois: number | null; depois_pct: number | null;
+            lado: "comecou" | "terminou" }[];
 };
 export type RelatorioItem = { id: number; video_id: string; nome: string; canal: string; data: string | null; criado_em: string; versoes: number };

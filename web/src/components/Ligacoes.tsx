@@ -2,14 +2,10 @@
 // vem, os outros trechos do mesmo link (o canal trocou o título no meio) e o
 // mesmo conteúdo em outro link.
 import type React from "react";
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { api } from "../api/client";
+import { Link } from "react-router-dom";
 import type { LiveDetalhe } from "../api/types";
 import { apelido, hora, nomeLink, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
-import { Erro } from "./basicos";
-import { Modal, btnAcao, btnCancelar } from "./Modal";
 
 const pilula = {
   fontSize: 13, fontWeight: 600, color: "var(--ink2)", border: "1px solid var(--line2)", borderRadius: 4,
@@ -22,75 +18,6 @@ export function BotaoYouTube({ url }: { url: string }) {
 }
 
 const caixa = { background: "var(--s2)", border: "1px solid var(--line)", borderRadius: 6, padding: "13px 16px", marginBottom: 16, display: "flex", flexDirection: "column" as const, gap: 9 };
-
-function hms(s: string): number | null {
-  const m = s.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-  return m ? +m[1] * 3600 + +m[2] * 60 + +(m[3] ?? 0) : null;
-}
-
-function relogio(iso: string | null | undefined, tz: string) {
-  if (!iso) return "";
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(iso));
-}
-
-/** Muda a hora de cada corte, volta ao automático ou desfaz a divisão. O dado bruto não muda. */
-function AjustarCorte({ live, pai, fechar }: { live: LiveDetalhe; pai: string; fechar: () => void }) {
-  const { conta } = useSessao();
-  const nav = useNavigate();
-  const atuais = live.trechos.slice(1);
-  const [valores, setValores] = useState(() => atuais.map(t => relogio(t.inicio, conta.tz)));
-  const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
-
-  const enviar = async (cortes: number[] | null, destino: string) => {
-    setEnviando(true);
-    setErro("");
-    try {
-      await api(`/lives/${pai}/divisao`, { method: "PUT", body: JSON.stringify({ cortes }) });
-      fechar();
-      nav(destino);
-      window.location.reload();
-    } catch (e) {
-      setErro((e as Error).message);
-      setEnviando(false);
-    }
-  };
-
-  const salvar = () => {
-    // o novo corte = corte atual + diferença entre o relógio digitado e o atual
-    const cortes: number[] = [];
-    for (let i = 0; i < atuais.length; i++) {
-      const novo = hms(valores[i]), velho = hms(relogio(atuais[i].inicio, conta.tz));
-      if (novo == null || velho == null) { setErro(`Hora inválida: "${valores[i]}". Use HH:MM ou HH:MM:SS.`); return; }
-      cortes.push(atuais[i].trecho!.ini + (novo - velho));
-    }
-    enviar(cortes, `/yt/lives/${live.id}`);
-  };
-
-  return (
-    <Modal fechar={fechar} largura={480}>
-      <div style={{ fontFamily: "var(--fonte)", fontSize: 19, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Ajustar o corte</div>
-      <div style={{ fontSize: 13.5, color: "var(--ink3)", marginBottom: 16, textWrap: "pretty" }}>
-        O corte foi sugerido na troca de título. Se o jogo acabou antes ou depois, mude a hora. Só a janela de cada trecho muda; nenhum dado é apagado.
-      </div>
-      {atuais.map((t, i) => (
-        <label key={t.id} style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10, fontSize: 14 }}>
-          <span style={{ flex: 1, minWidth: 0, color: "var(--ink2)" }}>Começo de “{apelido(t.titulo, 34)}”</span>
-          <input value={valores[i]} onChange={e => setValores(v => v.map((x, j) => (j === i ? e.target.value : x)))}
-            className="mono" style={{ width: 104, fontSize: 14, padding: "8px 10px", borderRadius: 4, border: "1px solid var(--line2)", background: "var(--surface)", color: "var(--ink)" }} />
-        </label>
-      ))}
-      {erro && <div style={{ margin: "6px 0 10px" }}><Erro texto={erro} /></div>}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
-        <button type="button" style={btnCancelar} disabled={enviando} onClick={() => enviar([], `/yt/lives/${pai}`)} title="Volta a ser uma transmissão só">Não dividir</button>
-        <button type="button" style={btnCancelar} disabled={enviando} onClick={() => enviar(null, `/yt/lives/${live.id}`)} title="Corte na troca de título">Automático</button>
-        <span style={{ flex: 1 }} />
-        <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-        <button type="button" style={btnAcao(!enviando)} disabled={enviando} onClick={salvar}>{enviando ? "Salvando…" : "Salvar"}</button>
-      </div>
-    </Modal>
-  );
-}
 
 const COM_COLETA = ["coletada", "parcial", "no_ar"];
 const SEM_COLETA = ["perdida", "nao_escolhida"];
@@ -148,9 +75,8 @@ const ms = (iso: string | null | undefined, padrao: number) => (iso ? new Date(i
  * como ele começou, e desenha os links em volta numa linha do tempo: uma faixa
  * por link, um bloco por trecho, a mesma cor para o mesmo conteúdo.
  */
-export function ContextoLinks({ live }: { live: LiveDetalhe }) {
+export function ContextoLinks({ live, ajustar }: { live: LiveDetalhe; ajustar?: () => void }) {
   const { conta } = useSessao();
-  const [ajustar, setAjustar] = useState(false);
   const tz = conta.tz;
   const links = live.links ?? [];
   const varios = live.trechos.length > 1;
@@ -264,10 +190,9 @@ export function ContextoLinks({ live }: { live: LiveDetalhe }) {
       {varios && (
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }}>
           <Link to={`/yt/lives/${pai}`} style={{ ...pilula, borderStyle: "dashed", color: inteiro ? "var(--ink)" : "var(--ink3)" }}>link inteiro</Link>
-          <button type="button" onClick={() => setAjustar(true)} style={{ ...pilula, cursor: "pointer", marginLeft: "auto" }}>Ajustar o corte</button>
+          {ajustar && <button type="button" onClick={ajustar} style={{ ...pilula, cursor: "pointer", marginLeft: "auto" }}>Ajustar quando a live mudou</button>}
         </div>
       )}
-      {ajustar && <AjustarCorte live={live} pai={pai} fechar={() => setAjustar(false)} />}
     </div>
   );
 }

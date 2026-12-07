@@ -121,8 +121,9 @@ PARTES_VIDEO = "snippet,liveStreamingDetails,statistics,contentDetails,topicDeta
 # unidades (search.list), o equivalente a 20 leituras de chat: a cada 15 min
 # ela gastou mais que o proprio chat (18/10: 3.500 de 7.765 unidades no dia).
 # Agora: a primeira aos 10 min no ar, depois de hora em hora, no maximo 3 por
-# live. CONCORRENCIA=0 no .env desliga.
-CONCORRENCIA_LIGADA = os.environ.get("CONCORRENCIA", "1") != "0"
+# live. Desde 04/12/2026 vem DESLIGADA: era 15% de toda a cota gasta e saiu
+# da tela na simplificacao dos pilares. CONCORRENCIA=1 no .env liga de novo.
+CONCORRENCIA_LIGADA = os.environ.get("CONCORRENCIA", "0") == "1"
 PRIMEIRA_CONCORRENCIA = 10 * 60
 INTERVALO_CONCORRENCIA = 60 * 60
 CONCORRENCIA_MAX = 3
