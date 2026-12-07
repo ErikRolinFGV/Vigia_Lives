@@ -21,7 +21,7 @@ export type Crumb = {
   tag?: { t: string; bg: string; bd: string; ink: string; dot?: string };
 };
 
-type Shell = { setCrumbs: (c: Crumb[]) => void; abrirTutorial: () => void };
+type Shell = { setCrumbs: (c: Crumb[]) => void; abrirTutorial: () => void; abrirServico: () => void };
 const ShellCtx = createContext<Shell | null>(null);
 
 /** A página declara o próprio caminho (depois de "Canais"). */
@@ -78,7 +78,8 @@ const ICONE: Record<string, ReactNode> = {
   inicio: <path d="M3 8l6-5 6 5v7H11v-4H7v4H3z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />,
   canais: <><rect x="2" y="4" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M7.5 7v4l3.5-2z" fill="currentColor" /></>,
   acervo: <><rect x="2" y="3" width="14" height="4" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M3 7v7.5h12V7M7 10h4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
-  comparar: <path d="M4 15V8M9 15V3M14 15v-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />,
+  agenda: <><rect x="2.5" y="3.5" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M2.5 7.5h13M6 2v3M12 2v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><rect x="5.5" y="10" width="2.5" height="2.5" rx=".5" fill="currentColor" /></>,
+  guia: <><path d="M9 4.5C7.5 3.3 5.3 3 2.5 3.2v10.6c2.8-.2 5 .1 6.5 1.3 1.5-1.2 3.7-1.5 6.5-1.3V3.2C12.7 3 10.5 3.3 9 4.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M9 4.5v10.6" stroke="currentColor" strokeWidth="1.5" /></>,
   aovivo: <><circle cx="9" cy="9" r="1.8" fill="currentColor" /><path d="M6 6a4.2 4.2 0 0 0 0 6M12 6a4.2 4.2 0 0 1 0 6M3.6 3.6a7.6 7.6 0 0 0 0 10.8M14.4 3.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   relatorios: <><path d="M5 2.5h6l3 3v10H5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M7.5 9.5h4M7.5 12.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   sistema: <><circle cx="9" cy="9" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
@@ -115,7 +116,7 @@ export function AppLayout() {
   const dePe = !!v?.de_pe;
   const nColetas = saude?.coletas?.length ?? 0;
   const rotulo = v?.parando ? "Pausando…" : v?.ligando ? "Ligando…"
-    : dePe ? (nColetas ? `Ouvindo ${nColetas} ${nColetas === 1 ? "live" : "lives"}` : "Pronta para ouvir") : "Serviço em pausa";
+    : dePe ? (nColetas ? `Acompanhando ${nColetas} ${nColetas === 1 ? "live" : "lives"}` : "Pronta para acompanhar") : "Serviço em pausa";
   const transicao = !!(v?.parando || v?.ligando);
 
   const em = (p: string) => pathname.startsWith(p);
@@ -126,7 +127,7 @@ export function AppLayout() {
   };
 
   return (
-    <ShellCtx.Provider value={{ setCrumbs, abrirTutorial: () => setTutorial(true) }}>
+    <ShellCtx.Provider value={{ setCrumbs, abrirTutorial: () => setTutorial(true), abrirServico: () => setServico(true) }}>
       <div className={s.app}>
         <header className={s.topo} data-imprimir="nao">
           <Link to="/yt/inicio" className={s.marca} aria-label="Lively, início">
@@ -140,7 +141,7 @@ export function AppLayout() {
           <div className={s.direita} data-tour="conta">
             {admin && <SeloRegistro />}
             <ThemeToggle />
-            <button type="button" className={s.ajuda} onClick={() => setTutorial(true)} aria-label="Como usar a Lively" title="Como usar a Lively">?</button>
+            <Link to="/yt/guia" className={s.ajuda} aria-label="Guia da Lively" title="Guia da Lively">?</Link>
             <ContaBotao onClick={() => setConta(true)} />
           </div>
         </header>
@@ -149,12 +150,14 @@ export function AppLayout() {
         <div className={s.corpo} data-imprimir-corpo>
           <nav className={s.menu} aria-label="Principal" data-imprimir="nao">
             <Item to="/yt/inicio" icone="inicio" rotulo="Início" ativo={em("/yt/inicio")} />
-            <Item to="/yt/aovivo" icone="aovivo" rotulo="Ao vivo" ativo={em("/yt/aovivo")} conta={nColetas} />
             <Item to="/yt/canais" icone="canais" rotulo="Canais" ativo={em("/yt/canais") || em("/yt/lives")} />
-            <Item to="/yt/acervo" icone="acervo" rotulo="Acervo" ativo={em("/yt/acervo")} />
+            <Item to="/yt/agenda" icone="agenda" rotulo="Agenda" ativo={em("/yt/agenda")} />
+            <Item to="/yt/aovivo" icone="aovivo" rotulo="Ao vivo" ativo={em("/yt/aovivo")} conta={nColetas} />
+            <Item to="/yt/acervo" icone="acervo" rotulo="Acervo" ativo={em("/yt/acervo") || em("/yt/comparar")} />
             {temFama && <Item to="/yt/relatorios" icone="relatorios" rotulo="Relatórios" ativo={em("/yt/relatorios")} />}
-            <Item to="/yt/comparar" icone="comparar" rotulo="Comparar" ativo={em("/yt/comparar")} />
-            {admin && <><div className={s.sep} /><Item to="/yt/registro" icone="sistema" rotulo="Sistema" ativo={em("/yt/registro")} /></>}
+            <div className={s.sep} />
+            <Item to="/yt/guia" icone="guia" rotulo="Guia" ativo={em("/yt/guia")} />
+            {admin && <Item to="/yt/registro" icone="sistema" rotulo="Sistema" ativo={em("/yt/registro")} />}
             {/* o estado do serviço: o admin liga e pausa; os outros só veem */}
             <button type="button" className={s.servico} disabled={!saude || transicao || !admin} onClick={() => setServico(true)}>
               <span className={s.ponto} style={dePe && !v?.parando

@@ -48,16 +48,16 @@ export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
   }, [url, fmt]);
 
   const formatos: { id: Fmt; ext: string; nome: string; desc: string; bloq?: string }[] = [
-    { id: "csv", ext: ".csv", nome: "Série minuto a minuto", desc: "Uma linha por janela de 60 s: tempo, espectadores, mensagens por minuto, participação e cota gasta. Para planilha ou BI. Janela sem resposta da API sai vazia, nunca interpolada.",
+    { id: "csv", ext: ".csv", nome: "Série minuto a minuto", desc: "Uma linha por janela de 60 s: tempo, espectadores, mensagens por minuto, participação e capacidade usada (em unidades da API). Para planilha ou BI. Janela sem resposta da API sai vazia, nunca interpolada.",
       bloq: live.tem_serie ? undefined : "Esta transmissão não tem série minuto a minuto no banco, então não há o que exportar neste formato." },
-    { id: "json", ext: ".json", nome: "Todos os números", desc: `Leva todos os campos agregados${live.momentos.length ? `, os ${live.momentos.length} momentos detectados` : ""}, as seções da página e o custo da coleta por método da API. Para alimentar outro sistema.` },
+    { id: "json", ext: ".json", nome: "Todos os números", desc: `Leva todos os campos agregados${live.momentos.length ? `, os ${live.momentos.length} momentos detectados` : ""}, as seções da página e o gasto da API por método. Para alimentar outro sistema.` },
   ];
 
   return (
     <Modal fechar={fechar} largura={760} estilo={modalEstilo}>
-      <Topo titulo="Exportar dados da coleta" sub={`${live.canal.nome} · ${apelido(live.titulo)} · ${dataCurta(live.inicio, conta.tz)}`} fechar={fechar} />
+      <Topo titulo="Exportar dados da live" sub={`${live.canal.nome} · ${apelido(live.titulo)} · ${dataCurta(live.inicio, conta.tz)}`} fechar={fechar} />
       <div style={{ background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: 4, padding: "14px 16px", margin: "16px 0", fontSize: 13.5, color: "var(--ink2)", textWrap: "pretty" }}>
-        O arquivo é para você, então leva tudo — inclusive cota consumida e custo por método. Diferente do link público, que é para terceiros e não expõe operação. Em nenhum formato vai texto de chat ou identificador de autor.
+        O arquivo é para você, então leva tudo — inclusive a capacidade usada e o gasto da API por método. Diferente do link público, que é para terceiros e não expõe operação. Em nenhum formato vai texto de chat ou identificador de autor.
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 16 }}>
         {formatos.map(f => {
@@ -128,17 +128,17 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
     live.pico != null && `Pico de ${n(live.pico)} e a curva de audiência minuto a minuto`,
     `${n(live.pessoas)} pessoas distintas no chat e ${n(live.mensagens_live)} mensagens`,
     live.momentos.length ? `Os ${live.momentos.length} momentos de reação, com link para o instante no vídeo` : "A constatação de que nenhum momento de reação passou do limiar",
-    `A cobertura declarada: ${pct(live.cobertura)} da janela coletada${live.acompanhada != null ? `, ${pct(live.acompanhada)} da transmissão` : ""}`,
+    `Quanto da live foi acompanhado: ${pct(live.acompanhada ?? live.cobertura)}`,
     "Seu nome, instituição e ORCID no rodapé, se estiverem no perfil",
   ].filter(Boolean) as string[];
-  const exclui = ["Cota consumida e custo por método da API", "Consulta de espectadores janela por janela", "Saúde do coletor e histórico de lives perdidas",
+  const exclui = ["Capacidade usada e gasto da API por método", "Consulta de espectadores janela por janela", "Saúde da Lively e histórico de lives perdidas",
     "Comparação com outras transmissões do canal", "Texto do chat e qualquer identificador de autor"];
-  const texto = `${live.canal.nome} — ${apelido(live.titulo)}, ${dataCurta(live.inicio, conta.tz)}\n\n${live.pico != null ? `Pico de ${n(live.pico)} pessoas assistindo, ` : ""}${n(live.pessoas)} pessoas no chat e ${n(live.mensagens_live)} mensagens.\nCobertura: ${pct(live.cobertura)} da janela coletada${live.acompanhada != null ? ` (${pct(live.acompanhada)} da transmissão acompanhada ao vivo)` : ""}.\nRelatório completo: ${url}`;
+  const texto = `${live.canal.nome} — ${apelido(live.titulo)}, ${dataCurta(live.inicio, conta.tz)}\n\n${live.pico != null ? `Pico de ${n(live.pico)} pessoas assistindo, ` : ""}${n(live.pessoas)} pessoas no chat e ${n(live.mensagens_live)} mensagens.\nOuvida: ${pct(live.acompanhada ?? live.cobertura)} da transmissão.\nRelatório completo: ${url}`;
   const passos = [
-    "Uma linha na tabela de publicações guarda a transmissão, o endereço e a data de emissão. O relatório não é duplicado: o link lê o mesmo banco da coleta.",
-    "A leitura pública passa por uma projeção que só devolve agregados. Cota, custo e autores não existem nessa resposta — não é filtro de interface, é o que a consulta devolve.",
+    "Uma linha na tabela de publicações guarda a transmissão, o endereço e a data de emissão. O relatório não é duplicado: o link lê os mesmos dados da página da live.",
+    "A leitura pública passa por uma projeção que só devolve agregados. Capacidade, gastos e autores não existem nessa resposta — não é filtro de interface, é o que a consulta devolve.",
     "A página é servida sem login e sem cookie de sessão. Quem tem o endereço vê; quem não tem, não descobre por listagem.",
-    "Revogar marca a publicação e o endereço passa a responder que o relatório não está mais público. Os dados da coleta continuam no banco.",
+    "Revogar marca a publicação e o endereço passa a responder que o relatório não está mais público. Os dados da live continuam guardados.",
   ];
 
   return (
@@ -171,7 +171,7 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
           <button type="button" onClick={() => copiar(texto, "Texto copiado.")} style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, background: "none", border: 0, cursor: "pointer", color: "var(--ink)" }}>Copiar texto</button>
         </div>
         <div style={{ background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: 4, padding: "15px 16px", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-line" }}>{texto}</div>
-        <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 10 }}>Os números vêm do banco da coleta, não são redigitados.</div>
+        <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 10 }}>Os números vêm dos mesmos dados da página da live, não são redigitados.</div>
       </div>
       <div style={{ ...caixa, marginBottom: 18 }}>
         <div style={{ ...rot, marginBottom: 11 }}>O que acontece no backend</div>

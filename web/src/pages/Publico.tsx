@@ -55,7 +55,7 @@ export function Publico() {
               {r.acompanhada != null && (
                 <span style={{ fontSize: 12, fontWeight: 600, borderRadius: 99, padding: "4px 11px",
                   color: parcial ? "var(--ambInk)" : "var(--ink3)", background: parcial ? "var(--ambT)" : "transparent", border: `1px solid ${parcial ? "var(--ambLine)" : "var(--line2)"}` }}>
-                  {parcial ? "Parcial · " : ""}{pct(r.acompanhada, 0)} ouvida
+                  {parcial ? `Acompanhada em parte · ${pct(r.acompanhada, 0)}` : `${pct(r.acompanhada, 0)} acompanhada`}
                 </span>
               )}
               <a href={r.url_video} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 600 }}>Ver no YouTube ↗</a>

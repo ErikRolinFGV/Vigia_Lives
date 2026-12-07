@@ -78,13 +78,13 @@ export function Acervo() {
                       <td className="tnum" style={{ whiteSpace: "nowrap", color: "var(--ink2)" }}>{dataCurta(f.inicio, conta.tz)}</td>
                       <td>
                         <span className={s.nome}>{nomeLive(f.titulo)}</span>{" "}
-                        {f.parcial && <span className={`${s.st} ${s.parte}`}>Parcial · {valorMetrica(v.acompanhada, "pct")} ouvida</span>}{" "}
+                        {f.parcial && <span className={`${s.st} ${s.parte}`}>Acompanhada em parte · {valorMetrica(v.acompanhada, "pct")}</span>}{" "}
                         <span className={s.sub}>{f.canal}{f.categoria && ` · ${f.categoria}`}{v.duracao ? ` · ${valorMetrica(v.duracao, "dur")}` : ""}</span>
                       </td>
                       <td className={s.n} style={{ fontWeight: 600 }}>{valorMetrica(v.pico, "int")}</td>
                       <td className={s.n}>{valorMetrica(v.pessoas, "int")}</td>
                       <td className={s.n}>{valorMetrica(v.momentos, "int")}</td>
-                      <td className={s.n} title={f.trecho ? "do vídeo inteiro: o YouTube não separa views por trecho" : undefined}
+                      <td className={s.n} title={f.trecho ? "do vídeo inteiro: o YouTube não separa views por parte" : undefined}
                         style={f.trecho ? { color: "var(--ink4)" } : undefined}>{valorMetrica(v.views_24h, "int")}</td>
                     </tr>
                   );

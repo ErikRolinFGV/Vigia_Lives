@@ -127,8 +127,8 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
           <Fechar fechar={fechar} />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 20 }}>
-          <Item m="✓" tom="ok">A Lively lê a agenda do canal a cada poucos minutos, sem gastar cota.</Item>
-          <Item m="✓" tom="ok">Quando uma live começar, a Lively ouve junto. Não precisa deixar o app aberto.</Item>
+          <Item m="✓" tom="ok">A Lively lê a agenda do canal a cada poucos minutos, com cerca de 1% da capacidade do dia.</Item>
+          <Item m="✓" tom="ok">Quando uma live começar, a Lively acompanha sozinha. Não precisa deixar o app aberto.</Item>
         </div>
         <div className={s.caixa}>
           {prox
@@ -163,7 +163,7 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
         </div>
         {c.situacao === "acompanha" && <div className={s.aviso}>Você já acompanha este canal.</div>}
         {c.situacao === "outra_conta" && <div className={s.aviso}>Outra conta já acompanha este canal. Peça ao administrador para compartilhá-lo com você.</div>}
-        {!c.situacao && <div className={s.nota}>A Lively começa a ouvir na próxima live. As anteriores não são recuperadas: o chat some quando a live acaba.</div>}
+        {!c.situacao && <div className={s.nota}>A Lively começa a acompanhar na próxima live.</div>}
         {erro && <div style={{ marginTop: 14 }}><Erro texto={erro} /></div>}
         <div className={s.botoes}>
           <button type="button" style={btnCancelar} onClick={() => { setEtapa("buscar"); setErro(""); setTimeout(() => campo.current?.focus(), 0); }}>Voltar</button>

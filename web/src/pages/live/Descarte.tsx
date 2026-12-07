@@ -9,20 +9,20 @@ import { Modal, btnAcao, btnCancelar } from "../../components/Modal";
 import { dataHora, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
 
-const MOTIVOS = ["Coleta muito parcial", "Reprise ou conteúdo repetido"];
+const MOTIVOS = ["Acompanhada só num pedaço pequeno", "Reprise ou conteúdo repetido"];
 
 const pilula = {
   fontSize: 13, fontWeight: 600, color: "var(--ink3)", border: "1px solid var(--line2)", borderRadius: 4,
   padding: "6px 12px", background: "transparent", cursor: "pointer", whiteSpace: "nowrap" as const,
 };
 
-/** Botão no topo da página de uma coleta encerrada que ainda não foi descartada. */
+/** Botão no topo da página de uma live ouvida que ainda não foi descartada. */
 export function BotaoDescartar({ live, mudou }: { live: LiveDetalhe; mudou: () => void }) {
   const [aberto, setAberto] = useState(false);
   if (live.descartada) return null;
   return (
     <>
-      <button type="button" style={pilula} onClick={() => setAberto(true)} title="Tirar esta coleta das listas, comparações e totais">Descartar coleta</button>
+      <button type="button" style={pilula} onClick={() => setAberto(true)} title="Tirar esta live das listas, comparações e totais">Descartar live</button>
       {aberto && <ModalDescartar live={live} fechar={() => setAberto(false)} mudou={mudou} />}
     </>
   );
@@ -52,11 +52,11 @@ export function ModalDescartar({ live, fechar, mudou }: { live: LiveDetalhe; fec
 
   return (
     <Modal fechar={fechar} largura={480}>
-      <div style={{ fontFamily: "var(--fonte)", fontSize: 19, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Descartar coleta</div>
+      <div style={{ fontFamily: "var(--fonte)", fontSize: 19, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Descartar live</div>
       <div style={{ fontSize: 13.5, color: "var(--ink3)", marginBottom: 16, textWrap: "pretty" }}>
-        {inteiro ? "O link inteiro e todos os trechos dele" : "Esta coleta"} sai da lista do canal, das comparações, do ranking e dos totais.
-        Nada é apagado: os dados ficam guardados, a coleta aparece no filtro “Descartadas” e pode ser restaurada.
-        {live.acompanhada != null && <> Esta coleta acompanhou {pct(live.acompanhada)} da transmissão.</>}
+        {inteiro ? "O link inteiro e todas as partes dele" : "Esta live"} sai da lista do canal, das comparações, do ranking e dos totais.
+        Nada é apagado: os dados ficam guardados, a live aparece no filtro “Descartadas” e pode ser restaurada.
+        {live.acompanhada != null && <> A Lively acompanhou {pct(live.acompanhada)} da transmissão.</>}
       </div>
       <div role="radiogroup" aria-label="Motivo" style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
         {[...MOTIVOS, "outro"].map(m => (
@@ -79,7 +79,7 @@ export function ModalDescartar({ live, fechar, mudou }: { live: LiveDetalhe; fec
   );
 }
 
-/** Faixa no topo de uma coleta descartada: quando, por quê, e restaurar. */
+/** Faixa no topo de uma live descartada: quando, por quê, e restaurar. */
 export function AvisoDescartada({ live, mudou }: { live: LiveDetalhe; mudou: () => void }) {
   const { conta } = useSessao();
   const [erro, setErro] = useState("");
@@ -104,7 +104,7 @@ export function AvisoDescartada({ live, mudou }: { live: LiveDetalhe; mudou: () 
     <div style={{ background: "var(--s3)", border: "1px solid var(--line2)", borderLeft: "3px solid var(--ink4)", borderRadius: 6, padding: "12px 16px", marginBottom: 16,
       display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <div style={{ flex: 1, minWidth: 240, fontSize: 13.5, color: "var(--ink2)", textWrap: "pretty" }}>
-        <b>Coleta descartada</b>{d.do_video ? " junto com o link inteiro" : ""} em {dataHora(d.em, conta.tz)}: {d.motivo}.
+        <b>Live descartada</b>{d.do_video ? " junto com o link inteiro" : ""} em {dataHora(d.em, conta.tz)}: {d.motivo}.
         Ela não aparece na lista do canal, nas comparações, no ranking nem nos totais. Os dados continuam aqui.
       </div>
       {erro && <Erro texto={erro} />}

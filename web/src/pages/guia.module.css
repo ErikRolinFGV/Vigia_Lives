@@ -1,0 +1,51 @@
+/* Guia: as seções em cartões, uma embaixo da outra; o índice fica preso
+   logo abaixo da barra azul (48 px) e acende a seção que está na tela. */
+.indice {
+  position: sticky; top: 48px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
+  margin: -10px 0; padding: 10px 0; background: var(--bg);
+}
+.indice a {
+  font-size: 13px; font-weight: 600; color: var(--ink2); background: var(--surface); border: 1px solid var(--line2);
+  border-radius: 99px; padding: 5px 12px; text-decoration: none;
+}
+.indice a:hover { border-color: var(--marca); color: var(--marcaInk); text-decoration: none; }
+.indice .destaqueChip { border-color: var(--marca); color: var(--marcaInk); background: var(--marcaT); }
+.indice a[aria-current] { background: var(--marca); border-color: var(--marca); color: #FFFFFF; }
+
+.verComo { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink3); }
+.secao { scroll-margin-top: 120px; }
+.destaque { border-color: var(--marca); box-shadow: inset 4px 0 0 var(--marca), var(--cardShadow); }
+.corpo { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; max-width: 920px; }
+.texto { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink2); text-wrap: pretty; }
+
+.passos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.passos li { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--s2); border: 1px solid var(--div); border-radius: 6px; }
+.passos b { font-size: 14px; }
+.passos span:last-child { font-size: 13px; color: var(--ink3); line-height: 1.45; text-wrap: pretty; }
+.num {
+  width: 22px; height: 22px; border-radius: 50%; background: var(--marca); color: #FFFFFF; font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 4px;
+}
+
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.numeros div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
+.numeros b { font-size: 26px; font-weight: 600; color: var(--marcaInk); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.numeros span { font-size: 13px; color: var(--ink3); text-wrap: pretty; }
+
+.cartoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cartoes div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--s2); border: 1px solid var(--div); border-radius: 6px; }
+.cartoes .largo { grid-column: 1 / -1; }
+.cartoes b { font-size: 14px; }
+.cartoes span { font-size: 13.5px; color: var(--ink2); line-height: 1.5; text-wrap: pretty; }
+
+.termos { margin: 0; display: flex; flex-direction: column; }
+.termos div { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--div); }
+.termos div:last-child { border-bottom: 0; }
+.termos dt { font-size: 14px; font-weight: 600; color: var(--ink); }
+.termos dd { margin: 0; font-size: 14px; color: var(--ink2); line-height: 1.5; text-wrap: pretty; }
+.selo { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 2px 7px; border: 1px solid; border-radius: 4px; }
+
+@media (max-width: 700px) {
+  .cartoes { grid-template-columns: 1fr; }
+  .termos div { grid-template-columns: 1fr; gap: 4px; }
+}

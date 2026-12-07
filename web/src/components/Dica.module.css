@@ -1,6 +1,8 @@
 .alvo { cursor: help; outline: none; }
 .alvo:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; border-radius: 2px; }
 .sublinhado { text-decoration: underline dotted var(--ink4); text-underline-offset: 3px; }
+.alvo[role="link"] { cursor: pointer; }
+.guia { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--marcaInk); }
 
 .balao {
   position: fixed; z-index: 80; width: max-content; max-width: 300px;

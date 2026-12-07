@@ -306,9 +306,13 @@ def _estimar(con, canal_id, cache):
     return cache[canal_id]
 
 
-# Leitura de agenda: videos.list em lote (1 un.) a cada 5 min por canal
-# acompanhado, mais a leitura diaria de uploads. ~300 un. por canal por dia.
-AGENDA_DIA_POR_CANAL = 24 * 12 + 12
+# Leitura de agenda: a aba /streams e de graca; o videos.list em lote (1 un.)
+# so roda quando ha o que confirmar. Medido de 19/11 a 02/12/2026, com a
+# Lively ligada: 121 a 572 un. por dia somando os canais, perto de 1% do dia
+# por canal (antes a conta supunha 300 por canal, o triplo do medido).
+AGENDA_DIA_POR_CANAL = 100
+# A capacidade sempre mostra hoje e os dias seguintes, mesmo sem live marcada.
+DIAS_DE_CAPACIDADE = 3
 
 
 def _escolhidas_agendadas(con):
@@ -340,6 +344,16 @@ def cota_por_dia(con, e: Escopo | None = None):
     agora = datetime.now(timezone.utc)
     n_canais = con.execute("SELECT COUNT(*) FROM canal WHERE acompanhado = 1 AND removido_em IS NULL").fetchone()[0]
     hoje = _dia_cota(agora.isoformat())
+    for k in range(DIAS_DE_CAPACIDADE):
+        dias.setdefault((datetime.fromisoformat(hoje) + timedelta(days=k)).date().isoformat(), [])
+    # o que as lives ouvidas agora ainda devem gastar ate o fim (so hoje, sem nome)
+    em_curso = 0
+    for o in con.execute("""SELECT canal_id, inicio_real, coleta_inicio FROM live
+                            WHERE coleta_inicio IS NOT NULL AND coleta_fim IS NULL AND status = 'ao_vivo'"""):
+        dur, _, un_h, _, _ = _estimar(con, o["canal_id"], cache)
+        desde = yt.parse_ts(o["inicio_real"] or o["coleta_inicio"])
+        passou = (agora - desde).total_seconds() if desde else 0
+        em_curso += round(un_h * max(0, dur - passou) / 3600)
     for o in _escolhidas_agendadas(con):
         ini = yt.parse_ts(o["agendada_para"])
         # agendada que ja passou da hora e nao subiu: nao reserva cota
@@ -366,6 +380,7 @@ def cota_por_dia(con, e: Escopo | None = None):
             if cur > pico:
                 pico, pico_em = cur, t.isoformat(timespec="seconds")
         gasto = gasto_no_dia(con, dia) if dia == hoje else 0
+        curso = em_curso if dia == hoje else 0
         estimado = sum(x["custo"] for x in lives)
         # agenda: o que falta do dia (hoje) ou o dia inteiro
         resto = 1.0
@@ -373,8 +388,8 @@ def cota_por_dia(con, e: Escopo | None = None):
             pt = _pacifico(agora)
             resto = 1 - (pt.hour * 3600 + pt.minute * 60) / 86400
         agenda = round(n_canais * AGENDA_DIA_POR_CANAL * resto)
-        saida.append({"dia": dia, "lives": lives, "estimado": estimado, "gasto": gasto, "agenda": agenda,
-                      "total": estimado + gasto + agenda, "limite": COTA_DIA,
+        saida.append({"dia": dia, "lives": lives, "estimado": estimado, "gasto": gasto, "em_curso": curso, "agenda": agenda,
+                      "total": estimado + gasto + curso + agenda, "limite": COTA_DIA,
                       "pico_simultaneas": pico, "pico_em": pico_em})
     return saida
 

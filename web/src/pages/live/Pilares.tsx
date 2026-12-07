@@ -647,7 +647,7 @@ function Mudou({ id, m, interno, ajustar }: { id: string; m: MudouPilar; interno
                 <td className={s.nCol}>{x.mpm != null ? n(x.mpm, 1) : "—"}</td>
                 <td className={s.nCol}>
                   {x.atual ? <span className={s.estaPagina}>esta página</span>
-                    : !x.coletada ? <span className={s.estaPagina}>sem coleta</span>
+                    : !x.coletada ? <span className={s.estaPagina}>não acompanhada</span>
                     : interno ? <Link to={`/yt/lives/${encodeURIComponent(x.id)}`} className={s.abrirParte}>Abrir</Link> : null}
                 </td>
               </tr>
@@ -682,11 +682,11 @@ function Coleta({ live, p }: { live: LiveDetalhe; p: Pilares }) {
   const c = p.coleta;
   return (
     <details className={s.coleta}>
-      <summary>Coleta</summary>
+      <summary>Como foi acompanhada</summary>
       <div className={s.faixa}>
         <span><b>{pct(c.acompanhada, 1)}</b> da transmissão acompanhada</span>
         {c.minutos != null && <span><b>{n(c.minutos - (c.minutos_sem_leitura ?? 0))}</b> de {n(c.minutos)} minutos com leitura de audiência</span>}
-        <span><b>{n(live.cota_unidades)}</b> unidades de cota</span>
+        <span title={`${n(live.cota_unidades)} unidades`}><b>{pct((live.cota_unidades / 10000) * 100, 1)}</b> da capacidade do dia</span>
       </div>
     </details>
   );

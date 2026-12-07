@@ -10,6 +10,7 @@ import { useSessao } from "../state/sessao";
 import { Erro } from "./basicos";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
 import u from "./ui.module.css";
+import { pctDia } from "./Capacidade";
 
 function Marca({ m, tom }: { m: string; tom: "ok" | "red" | "neutro" }) {
   const c = tom === "ok" ? ["var(--okT)", "var(--okLine)", "var(--okInk)"]
@@ -50,23 +51,23 @@ export function PararModal({ canal, fechar, parado }: { canal: Canal; fechar: ()
       <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Parar de acompanhar {canal.nome}?</div>
       <div className="mono" style={{ fontSize: 12.5, color: "var(--ink3)", marginBottom: 18 }}>{canal.handle}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
-        <Item m="✓" tom="ok">O slot fica livre na hora, para acompanhar outro canal.</Item>
-        <Item m="✓" tom="ok">Coletas e relatórios já feitos continuam disponíveis, inclusive os links publicados.</Item>
-        {noAr && <Item m="×" tom="red">A coleta da live no ar agora é encerrada. O que já foi capturado fica salvo; o resto da transmissão não.</Item>}
-        <Item m="×" tom="red">As próximas transmissões do canal não serão coletadas.</Item>
+        <Item m="✓" tom="ok">O lugar no plano fica livre na hora, para acompanhar outro canal.</Item>
+        <Item m="✓" tom="ok">As lives acompanhadas e os relatórios continuam disponíveis, inclusive os links publicados.</Item>
+        {noAr && <Item m="×" tom="red">A Lively para de acompanhar a live no ar agora. O que já foi acompanhado fica salvo; o resto da transmissão não.</Item>}
+        <Item m="×" tom="red">As próximas lives do canal não serão acompanhadas.</Item>
       </div>
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>
         <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
         <button type="button" disabled={enviando} style={{ ...btnAcao(true, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
-          {enviando ? "Parando…" : "Parar e liberar o slot"}
+          {enviando ? "Parando…" : "Parar de acompanhar"}
         </button>
       </div>
     </Modal>
   );
 }
 
-/** Liga ou pausa a Lively (o serviço que sobe os coletores). */
+/** Liga ou pausa a Lively (o serviço que ouve as lives). */
 export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
@@ -94,21 +95,21 @@ export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: (
       <div style={{ fontSize: 13.5, color: "var(--ink3)", marginBottom: 18 }}>
         {dePe
           ? `Rodando ${ha(saude?.servico.desde ?? null)}.`
-          : "A Lively acompanha os canais e começa a coletar sozinha quando uma live sobe."}
+          : "A Lively segue a agenda dos canais e começa a acompanhar sozinha quando uma live entra no ar."}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
         {dePe ? (
           <>
-            <Item m="×" tom="red">Lives que começarem com a Lively em pausa não serão coletadas. O chat ao vivo não pode ser recuperado depois.</Item>
+            <Item m="×" tom="red">Lives que começarem com a Lively em pausa não serão acompanhadas. O chat ao vivo não pode ser recuperado depois.</Item>
             {ativas > 0
-              ? <Item m="✓" tom="ok">{`${ativas === 1 ? "A coleta em andamento continua" : `As ${ativas} coletas em andamento continuam`} até o fim da live. Para parar antes, use "Encerrar coleta" na própria live.`}</Item>
-              : <Item m="·" tom="neutro">Nenhuma coleta em andamento agora.</Item>}
-            <Item m="✓" tom="ok">Coletas, relatórios e links publicados continuam disponíveis.</Item>
+              ? <Item m="✓" tom="ok">{`${ativas === 1 ? "A live sendo acompanhada continua" : `As ${ativas} lives sendo acompanhadas continuam`} até o fim. Para parar antes, use "Parar de acompanhar esta live" na página dela.`}</Item>
+              : <Item m="·" tom="neutro">Nenhuma live sendo acompanhada agora.</Item>}
+            <Item m="✓" tom="ok">Lives acompanhadas, relatórios e links publicados continuam disponíveis.</Item>
           </>
         ) : (
           <>
-            <Item m="✓" tom="ok">{`Lê a agenda ${emUso === 1 ? "do canal acompanhado" : `dos ${emUso} canais acompanhados`} a cada 5 minutos, gastando pouca cota.`}</Item>
-            <Item m="✓" tom="ok">Quando uma live entra no ar, sobe um coletor para ela. Uma live de 3 h gasta cerca de 2.700 das 10.000 unidades diárias.</Item>
+            <Item m="✓" tom="ok">{`Lê a agenda ${emUso === 1 ? "do canal acompanhado" : `dos ${emUso} canais acompanhados`} a cada 5 minutos, com pouco da capacidade do dia.`}</Item>
+            <Item m="✓" tom="ok">Quando uma live marcada entra no ar, a Lively começa a acompanhar. Cada hora de live usa de 3% a 9% da capacidade do dia.</Item>
             <Item m="·" tom="neutro">Só acompanha enquanto este computador e a API estiverem ligados.</Item>
           </>
         )}
@@ -116,13 +117,13 @@ export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: (
       {!!saude?.coletas?.length && (
         <div style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: 4, padding: "12px 14px", marginBottom: 16 }}>
           <div style={{ fontSize: 11.5, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 8 }}>
-            Coletando agora · um coletor por vídeo
+            Acompanhando agora
           </div>
           {saude.coletas.map(c => (
             <a key={c.id} href={`/yt/lives/${c.id}`} style={{ display: "flex", gap: 10, alignItems: "baseline", padding: "6px 0", borderTop: "1px solid var(--div)", color: "inherit", textDecoration: "none" }}>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{apelido(c.titulo, 44)}</span>
-              <span className="mono tnum" style={{ fontSize: 12, color: "var(--ink3)", whiteSpace: "nowrap" }} title="unidades gastas por este coletor: total · na última hora">
-                {n(c.unidades)} un. · {n(c.ultima_hora)}/h
+              <span className="mono tnum" style={{ fontSize: 12, color: "var(--ink3)", whiteSpace: "nowrap" }} title={`${n(c.unidades)} unidades · ${n(c.ultima_hora)} na última hora`}>
+                {pctDia(c.unidades, 10000)} do dia · {pctDia(c.ultima_hora, 10000)}/h
               </span>
             </a>
           ))}
@@ -140,7 +141,7 @@ export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: (
   );
 }
 
-/** Cola o link de uma live e coleta só ela, sem acompanhar o canal nem ocupar slot. */
+/** Cola o link de uma live e acompanha só ela, sem seguir o canal nem ocupar lugar no plano. */
 export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (id: string) => void }) {
   const { conta } = useSessao();
   const [link, setLink] = useState("");
@@ -179,23 +180,23 @@ export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (i
     const quando = lido.no_ar ? "no ar agora" : lido.agendada_para ? `${dataHora(lido.agendada_para, conta.tz)} · ${falta(lido.agendada_para)}` : "sem horário marcado";
     return (
       <Modal fechar={fechar}>
-        <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 14 }}>Coletar esta live?</div>
+        <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 14 }}>Acompanhar esta live?</div>
         <div style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: 4, padding: "14px 16px", marginBottom: 16 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", textWrap: "pretty" }}>{nomeLive(lido.titulo)}</div>
           <div className="mono" style={{ fontSize: 12, color: "var(--ink3)", marginTop: 5 }}>{lido.canal} · {quando}</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 6 }}>
           {lido.canal_acompanhado
-            ? <Item m="✓" tom="ok">Este canal já é acompanhado: a live fica marcada para coletar, como na agenda.</Item>
-            : <Item m="✓" tom="ok">Só esta live entra na coleta. O canal não passa a ser acompanhado e não ocupa slot.</Item>}
-          <Item m="✓" tom="ok">{lido.no_ar ? "Ela já está no ar: o coletor sobe no próximo ciclo da Lively, em até 1 minuto." : "A Lively acompanha o horário e sobe o coletor quando a live entrar no ar."}</Item>
-          {lido.ja_marcada && <Item m="·" tom="neutro">Ela já estava marcada para coletar.</Item>}
+            ? <Item m="✓" tom="ok">Este canal já é acompanhado: a live fica marcada, como na Agenda.</Item>
+            : <Item m="✓" tom="ok">A Lively acompanha só esta live. O canal não passa a ser acompanhado e não ocupa lugar no plano.</Item>}
+          <Item m="✓" tom="ok">{lido.no_ar ? "Ela já está no ar: a Lively começa a acompanhar em até 1 minuto." : "A Lively fica de olho no horário e começa a acompanhar quando a live entrar no ar."}</Item>
+          {lido.ja_marcada && <Item m="·" tom="neutro">Ela já estava marcada.</Item>}
         </div>
         {erro && <div style={{ marginTop: 12 }}><Erro texto={erro} /></div>}
         <div style={{ display: "flex", gap: 9, justifyContent: "flex-end", marginTop: 22 }}>
           <button type="button" style={btnCancelar} onClick={() => { setLido(null); setErro(""); }}>Outro link</button>
           <button type="button" disabled={enviando} style={{ ...btnAcao(!enviando, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
-            {enviando ? "Marcando…" : "Coletar esta live"}
+            {enviando ? "Marcando…" : "Acompanhar esta live"}
           </button>
         </div>
       </Modal>
@@ -207,7 +208,7 @@ export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (i
       <form onSubmit={ler}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginBottom: 20 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Coletar uma live pelo link</div>
+            <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Acompanhar uma live pelo link</div>
             <div style={{ fontSize: 13.5, color: "var(--ink3)", textWrap: "pretty" }}>Para uma live de um canal que não está na lista, ou que a agenda não mostrou.</div>
           </div>
           <button type="button" className={u.closeBtn} style={{ width: 30, height: 30, borderRadius: 4, fontSize: 16 }} onClick={fechar} aria-label="Fechar">×</button>
@@ -215,7 +216,7 @@ export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (i
         <label htmlFor="link" style={{ display: "block", fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 8 }}>Link da live</label>
         <input id="link" autoFocus value={link} onChange={e => { setLink(e.target.value); setErro(""); }} placeholder="https://www.youtube.com/watch?v=…"
           className={u.input} style={{ background: "var(--surface)", borderRadius: 4, padding: "13px 15px" }} />
-        <div className="mono" style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 8 }}>ler o link gasta 1 unidade de cota · agendada ou já no ar</div>
+        <div className="mono" style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 8 }}>agendada ou já no ar</div>
         {erro && <div style={{ marginTop: 12 }}><Erro texto={erro} /></div>}
         <div style={{ display: "flex", gap: 9, justifyContent: "flex-end", marginTop: 22 }}>
           <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>

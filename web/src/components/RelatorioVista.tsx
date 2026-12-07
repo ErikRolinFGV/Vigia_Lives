@@ -75,7 +75,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
     { k: "Média de espectadores", v: curto(k.media), def: DEFINICAO.media },
     { k: "Mensagens no chat", v: curto(k.mensagens), nota: k.mpm != null ? `${n(k.mpm, 1)} por minuto` : undefined, def: DEFINICAO.mensagens },
     { k: "Escreveram no chat", v: curto(k.pessoas), nota: k.uma_vez_pct != null ? `${n(k.uma_vez_pct, 1)}% só uma vez` : undefined, def: DEFINICAO.pessoas },
-    { k: "Live ouvida", v: pct(k.acompanhada, 0), nota: k.sem_leitura_min ? `${k.sem_leitura_min} min sem dado de audiência` : undefined,
+    { k: "Live acompanhada", v: pct(k.acompanhada, 0), nota: k.sem_leitura_min ? `${k.sem_leitura_min} min sem dado de audiência` : undefined,
       def: `${DEFINICAO.ouvida}${k.sem_leitura_min ? " Nos minutos sem dado, o YouTube não informou quantas pessoas assistiam." : ""}` },
   ];
   const valor = (ch: string, x: unknown) => {
@@ -285,7 +285,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
       </section>
 
       <footer className={s.rodape}>
-        <span>Números calculados pela Lively a partir da coleta. Textos escritos pela Fama.</span>
+        <span>Números calculados pela Lively a partir do que ela acompanhou. Textos escritos pela Fama.</span>
         <span>Nenhuma mensagem nem nome de quem escreveu entra no relatório.</span>
       </footer>
     </article>

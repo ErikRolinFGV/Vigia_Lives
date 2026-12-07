@@ -100,7 +100,7 @@ function Escolher({ fichas, ids, mudar }: { fichas: Ficha[]; ids: string[]; muda
     .sort((x, y) => Number(chegaram.has(y.id)) - Number(chegaram.has(x.id)));
   const cheio = ids.length >= MAX;
   return (
-    <Painel titulo="Lives coletadas" sub={`marque de 2 a ${MAX} · só entram coletas encerradas`}
+    <Painel titulo="Lives acompanhadas" sub={`marque de 2 a ${MAX} · só entram lives que já acabaram`}
       direita={
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {[null, ...canais].map(c => (
@@ -125,7 +125,7 @@ function Escolher({ fichas, ids, mudar }: { fichas: Ficha[]; ids: string[]; muda
               <span className="mono tnum" style={{ fontSize: 12, color: "var(--ink3)", width: 92, flex: "0 0 92px" }}>{dataHora(f.inicio, conta.tz)}</span>
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13.5, fontWeight: 600 }}>{nomeLive(f.titulo)}</span>
               <span className={s.mono12} style={{ whiteSpace: "nowrap" }} title={f.trecho_n && f.link ? origemTrecho(f.trecho_n, f.link.comecou_como, 60) : undefined}>
-                {f.canal}{f.trecho_n && f.link ? ` · ${origemTrecho(f.trecho_n, f.link.comecou_como, 18)}` : ""}{f.curta ? " · curta" : f.parcial ? " · parcial" : ""}
+                {f.canal}{f.trecho_n && f.link ? ` · ${origemTrecho(f.trecho_n, f.link.comecou_como, 18)}` : ""}{f.curta ? " · curta" : f.parcial ? " · acompanhada em parte" : ""}
               </span>
             </label>
           );
@@ -146,7 +146,7 @@ function Legenda({ fichas }: { fichas: Ficha[] }) {
           border: "1px solid var(--line2)", borderRadius: 99, padding: "4px 11px", minWidth: 0, maxWidth: "100%" }}>
           <span style={{ width: 12, height: 4, borderRadius: 2, background: CORES_COMPARAR[i], flex: "0 0 12px" }} />
           <span style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeLive(f.titulo, 1)}</span>
-          <span className="mono" style={{ fontSize: 11, color: "var(--ink3)", whiteSpace: "nowrap" }} title={f.trecho_n && f.link ? origemTrecho(f.trecho_n, f.link.comecou_como, 60) : undefined}>{dataHora(f.inicio, conta.tz)}{f.trecho_n ? ` · ${f.trecho_n}º trecho` : ""}</span>
+          <span className="mono" style={{ fontSize: 11, color: "var(--ink3)", whiteSpace: "nowrap" }} title={f.trecho_n && f.link ? origemTrecho(f.trecho_n, f.link.comecou_como, 60) : undefined}>{dataHora(f.inicio, conta.tz)}{f.trecho_n ? ` · ${f.trecho_n}ª parte` : ""}</span>
         </Link>
       ))}
     </div>
@@ -299,7 +299,7 @@ export function Comparar() {
         <div style={{ padding: "36px 0 18px" }}>
           <h1 className={s.h1}>Comparar transmissões</h1>
           <p style={{ margin: 0, fontSize: 15, color: "var(--ink2)", maxWidth: "70ch", textWrap: "pretty" }}>
-            Duas a quatro lives coletadas, seção por seção. As curvas começam juntas: o eixo é o tempo desde o início de cada transmissão.
+            Duas a quatro lives acompanhadas, seção por seção. As curvas começam juntas: o eixo é o tempo desde o início de cada transmissão.
           </p>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: 40 }}>

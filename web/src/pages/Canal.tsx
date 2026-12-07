@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { CanalDetalhe, CotaDia, LiveResumo } from "../api/types";
+import type { CanalDetalhe, LiveResumo } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { CanalAvatar, useTrocarFoto } from "../components/CanalFoto";
 import { PararModal } from "../components/ModaisCanal";
-import { BotaoColetar, CotaPrevista, SeletorModo } from "../components/Coleta";
+import { BotaoColetar, SeletorModo } from "../components/Coleta";
+import { Dica } from "../components/Dica";
+import { definicao } from "../lib/guia";
 import { Filtros, grupo, NOMES_GRUPO } from "../components/Filtro";
 import type { Grupo } from "../components/Filtro";
-import { CHIP } from "../lib/estados";
+import { chipDa } from "../lib/estados";
 import { apelido, dataCurta, dataHora, hora, n, origemTrecho, pct } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import { rotaLive } from "./Canais";
@@ -20,7 +22,7 @@ import { Carregando } from "../components/Carregando";
 const BARRAS_MAX = 8;
 
 function Barras({ lives, pico, tz }: { lives: LiveResumo[]; pico: number | null; tz: string }) {
-  // só o que foi ou vai ser coletado: não escolhida não tem pico nem falha a mostrar
+  // só o que foi ou vai ser ouvido: não marcada não tem pico nem falha a mostrar
   const passadas = lives.filter(l => l.estado !== "agendada" && l.estado !== "nao_escolhida" && l.estado !== "privada" && l.estado !== "fora_do_link" && !l.descartada);
   const proximas = lives.filter(l => l.estado === "agendada" && l.coletar).slice(0, 2);
   const mostrar = [...passadas.slice(-(BARRAS_MAX - proximas.length)), ...proximas];
@@ -30,16 +32,16 @@ function Barras({ lives, pico, tz }: { lives: LiveResumo[]; pico: number | null;
         const b = l.estado === "coletada" || l.estado === "parcial"
           ? { valor: n(l.pico), h: Math.max(14, Math.round(((l.pico || 0) / (pico || 1)) * 120)), fill: "var(--audLine)", stroke: "var(--aud)", ink: "var(--aud)", nome: apelido(l.titulo) }
           : l.estado === "perdida"
-            ? { valor: "perdida", h: 8, fill: "var(--redT)", stroke: "var(--redSoft)", ink: "var(--redInk)", nome: l.outro_link === "coletado" ? "outro link, sem coleta" : "não coletada" }
+            ? { valor: "perdida", h: 8, fill: "var(--redT)", stroke: "var(--redSoft)", ink: "var(--redInk)", nome: l.outro_link === "coletado" ? "acompanhada em outro link" : apelido(l.titulo) }
             : l.estado === "nao_escolhida"
-              ? { valor: "—", h: 6, fill: "transparent", stroke: "var(--line2)", ink: "var(--ink4)", nome: "não escolhida" }
+              ? { valor: "—", h: 6, fill: "transparent", stroke: "var(--line2)", ink: "var(--ink4)", nome: "não marcada" }
             : l.estado === "no_ar"
               ? { valor: "no ar", h: 22, fill: "var(--redT)", stroke: "var(--red)", ink: "var(--redInk)", nome: apelido(l.titulo) }
               : { valor: "—", h: 6, fill: "var(--s3)", stroke: "var(--line2)", ink: "var(--ink4)", nome: apelido(l.titulo) };
         return (
           <div key={l.id} className={s.barraCol} title={[l.titulo, l.trecho && origemTrecho(l.trecho.n, l.link.comecou_como, 60),
-            l.outro_link === "coletado" && "o mesmo conteúdo foi coletado em outro link do canal",
-            l.outro_link === "sem_coleta" && "o mesmo conteúdo também passou em outro link, sem coleta"].filter(Boolean).join(" · ")}>
+            l.outro_link === "coletado" && "o mesmo conteúdo foi acompanhado em outro link do canal",
+            l.outro_link === "sem_coleta" && "o mesmo conteúdo também passou em outro link, que não foi acompanhado"].filter(Boolean).join(" · ")}>
             <div className="tnum" style={{ fontFamily: "var(--fonte)", fontSize: 12, fontWeight: 600, color: b.ink }}>{b.valor}</div>
             <div className={s.barra} style={{ height: b.h, background: b.fill, borderColor: b.stroke }} />
             <div className={s.barraNome}>{b.nome}</div>
@@ -56,9 +58,7 @@ export function CanalPagina() {
   const nav = useNavigate();
   const { conta, admin } = useSessao();
   const { dados: c, erro, recarregar: recarregarCanal } = useApi<CanalDetalhe>(`/canais/${id}`);
-  // cota e resumo da coleta são do sistema: só o admin vê (04/12/2026)
-  const cota = useApi<{ dias: CotaDia[] }>(admin ? "/cota/previsao" : null);
-  const recarregar = () => { recarregarCanal(); cota.recarregar(); };
+  const recarregar = recarregarCanal;
   // filtro na URL: sobrevive ao recarregar e ao voltar da página da live
   const [q, setQ] = useSearchParams();
   const filtro = ((q.get("filtro") as Grupo) in NOMES_GRUPO ? q.get("filtro") : "todas") as Grupo;
@@ -71,7 +71,7 @@ export function CanalPagina() {
   if (!c) return <div className={s.pagina}><div className={s.conteudo}><Carregando texto="Carregando o canal…" /></div></div>;
 
   const vazio = c.lives.length === 0;
-  // as ultimas coletas do canal, para abrir lado a lado
+  // as últimas lives ouvidas do canal, para abrir lado a lado
   const coletadas = c.lives.filter(l => l.estado === "coletada" || l.estado === "parcial")
     .sort((x, y) => (x.inicio ?? "").localeCompare(y.inicio ?? "")).map(l => l.id);
   const chip = c.estado === "no_ar"
@@ -98,7 +98,7 @@ export function CanalPagina() {
             </div>
             {!c.acompanhado && c.lives.some(l => l.avulsa) && (
               <div style={{ fontSize: 13, color: "var(--ink3)", marginTop: 4, textWrap: "pretty" }}>
-                Aqui ficam só as lives coletadas pelo link. A agenda deste canal não é lida e ele não ocupa slot.
+                Aqui ficam só as lives acompanhadas pelo link. A agenda deste canal não é lida e ele não ocupa lugar no plano.
               </div>
             )}
             {erroFoto && <div style={{ fontSize: 12, color: "var(--redInk)", marginTop: 4 }}>{erroFoto}</div>}
@@ -108,32 +108,21 @@ export function CanalPagina() {
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: chip.dot }} />
               <span style={{ fontSize: 13, fontWeight: 600, color: chip.ink }}>{chip.label}</span>
             </div>
-            {coletadas.length >= 2 && <Link className={s.botaoLinha} to={`/yt/comparar?ids=${encodeURIComponent(coletadas.slice(-4).join(","))}`} title="Abre as últimas coletas deste canal lado a lado">Comparar lives</Link>}
+            {coletadas.length >= 2 && <Link className={s.botaoLinha} to={`/yt/comparar?ids=${encodeURIComponent(coletadas.slice(-4).join(","))}`} title="Abre as últimas lives acompanhadas deste canal lado a lado">Comparar lives</Link>}
             <a className={s.botaoLinha} href={c.url} target="_blank" rel="noopener noreferrer">Abrir no YouTube <span>↗</span></a>
             {c.acompanhado && c.pode_gerenciar && <button type="button" className={`${s.botaoLinha} ${s.botaoPerigo}`} onClick={() => setParar(true)}>Parar de acompanhar</button>}
           </div>
         </div>
 
         {c.acompanhado && (
-          <div className={admin ? s.dois : undefined} style={{ marginBottom: 16 }}>
+          <div style={{ marginBottom: 16 }}>
             <div className={s.resumo} style={{ gap: 12 }}>
-              <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>O que coletar</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>
+                O que acompanhar
+                <Dica texto={definicao("modo")} guia="canais"><span style={{ fontSize: 13, letterSpacing: 0, cursor: "pointer" }} aria-label="O que é o modo do canal">ⓘ</span></Dica>
+              </div>
               <SeletorModo canalId={c.id} modo={c.modo_coleta} mudou={recarregar} pode={c.pode_gerenciar} />
-              {!c.pode_gerenciar && (
-                <div style={{ fontSize: 12.5, color: "var(--ink3)", textWrap: "pretty" }}>
-                  Canal compartilhado com você: o modo é de quem o adicionou. As lives, você marca uma a uma abaixo.
-                </div>
-              )}
-              <div style={{ fontSize: 12.5, color: "var(--ink3)", textWrap: "pretty" }}>
-                Marque live a live em "Transmissões", abaixo. A escolha vale até a live começar; no ar, uma live não escolhida ainda pode ser coletada dali em diante.
-              </div>
             </div>
-            {admin && (
-              <div className={s.resumo} style={{ gap: 12 }}>
-                <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>Cota prevista · todos os canais</div>
-                {cota.dados && <CotaPrevista dias={cota.dados.dias} tz={conta.tz} />}
-              </div>
-            )}
           </div>
         )}
 
@@ -142,9 +131,9 @@ export function CanalPagina() {
             <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--s3)", border: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <span style={{ width: 9, height: 9, borderRadius: "50%", background: "var(--ok)", animation: "pulseDot 2s infinite" }} />
             </span>
-            <div style={{ fontFamily: "var(--fonte)", fontSize: 19, fontWeight: 700, letterSpacing: "-.015em" }}>De pé, esperando a primeira transmissão</div>
+            <div style={{ fontFamily: "var(--fonte)", fontSize: 19, fontWeight: 700, letterSpacing: "-.015em" }}>Esperando a primeira live</div>
             <div style={{ fontSize: 14.5, color: "var(--ink2)", maxWidth: "52ch", textWrap: "pretty" }}>
-              A Lively já está acompanhando {c.handle || c.nome}. Quando uma live subir, um coletor entra no ar junto com ela e esta tela passa a listar as transmissões.
+              A Lively já está acompanhando {c.handle || c.nome}. Quando uma live entrar no ar, ela começa a acompanhar e esta tela passa a listar as transmissões.
             </div>
             <div className="mono" style={{ fontSize: 12, color: "var(--ink3)", marginTop: 2 }}>nenhuma transmissão anterior será recuperada</div>
           </div>
@@ -158,8 +147,8 @@ export function CanalPagina() {
               {admin && <div className={s.resumo}>
                 <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>Resumo do canal</div>
                 <div className={s.resumoGrid}>
-                  <div><div className={s.kLabel}>Transmissões coletadas</div><div className={s.kValor}>{n(c.n_coletadas)}</div></div>
-                  <div><div className={s.kLabel}>Cobertura média</div><div className={s.kValor} style={{ color: "var(--part)" }}>{pct(c.cobertura_media)}</div></div>
+                  <div><div className={s.kLabel}>Lives acompanhadas</div><div className={s.kValor}>{n(c.n_coletadas)}</div></div>
+                  <div><div className={s.kLabel}>Acompanhada em média</div><div className={s.kValor} style={{ color: "var(--part)" }}>{pct(c.cobertura_media)}</div></div>
                   <div><div className={s.kLabel}>Maior pico</div><div className={s.kValor} style={{ color: "var(--aud)" }}>{n(c.pico)}</div></div>
                   <div><div className={s.kLabel}>Lives perdidas</div><div className={s.kValor} style={{ color: c.n_perdidas > 0 ? "var(--redInk)" : "var(--ink)" }}>{n(c.n_perdidas)}</div></div>
                 </div>
@@ -176,7 +165,7 @@ export function CanalPagina() {
             {lives.length === 0 && <div className={s.vazioLista}>Nenhuma transmissão em “{NOMES_GRUPO[filtro]}”.</div>}
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {lives.map(l => {
-                const ch = CHIP[l.estado];
+                const ch = chipDa(l);
                 const apagado = l.estado === "perdida" || l.estado === "nao_escolhida" || l.estado === "privada" || l.estado === "fora_do_link" || (l.estado === "agendada" && !l.coletar);
                 const ir = () => nav(rotaLive(l));
                 // div e nao button: o botao de coletar fica dentro da linha
@@ -190,12 +179,12 @@ export function CanalPagina() {
                       {l.descartada && <div style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 2 }}>descartada{l.descartada.do_video ? " com o link inteiro" : ""}: {l.descartada.motivo}</div>}
                       {(l.trecho || l.outro_link) && (
                         <div style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 2 }}>
-                          {l.trecho && <span title={`O canal reaproveitou o link: trocou o título às ${hora(l.inicio, conta.tz)} e passou a transmitir isto. O link carregou ${l.trecho.total} transmissões.`}>
+                          {l.trecho && <span title={`O canal reaproveitou o link: trocou o título às ${hora(l.inicio, conta.tz)} e passou a transmitir isto. O link teve ${l.trecho.total} partes.`}>
                             {origemTrecho(l.trecho.n, l.link.comecou_como)}{l.trecho.n > 1 ? `, aberto às ${hora(l.link.inicio, conta.tz)}` : ""}
                           </span>}
                           {l.trecho && l.outro_link && " · "}
-                          {l.outro_link === "sem_coleta" && <span style={{ color: "var(--ambInk)" }} title="O canal transmitiu o mesmo conteúdo em outro link, que não foi coletado: o chat de lá não está nos números desta transmissão">também passou em outro link, sem coleta</span>}
-                          {l.outro_link === "coletado" && <span title="O mesmo conteúdo foi coletado em outro link do canal">coletada em outro link do canal</span>}
+                          {l.outro_link === "sem_coleta" && <span style={{ color: "var(--ambInk)" }} title="O canal transmitiu o mesmo conteúdo em outro link, que não foi acompanhado: o chat de lá não está nos números desta transmissão">também passou em outro link, que não foi acompanhado</span>}
+                          {l.outro_link === "coletado" && <span title="O mesmo conteúdo foi acompanhado em outro link do canal">acompanhada em outro link do canal</span>}
                         </div>
                       )}
                     </div>

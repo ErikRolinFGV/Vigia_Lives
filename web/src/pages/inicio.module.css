@@ -1,0 +1,40 @@
+/* Início: avisos, primeiros passos e as portas para cada espaço. */
+.avisos { border-left: 4px solid var(--red); }
+.aviso { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--div); flex-wrap: wrap; }
+.aviso:last-child { border-bottom: 0; }
+.avisoTexto { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.avisoTexto b { font-size: 14px; font-weight: 600; }
+.avisoTexto b a { color: var(--ink); }
+.avisoTexto span { font-size: 13px; color: var(--ink3); }
+.pontoVermelho, .pontoAmb { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.pontoVermelho { background: var(--red); animation: pulseDot 1.6s infinite; }
+.pontoAmb { background: var(--amb); }
+
+.passos { list-style: none; margin: 0; padding: 4px 0; }
+.passo { display: flex; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--div); }
+.passo:last-child { border-bottom: 0; }
+.passoNum {
+  width: 26px; height: 26px; border-radius: 50%; flex: 0 0 26px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; background: var(--marca); color: #FFFFFF;
+}
+.feito .passoNum { background: var(--okT); color: var(--okInk); border: 1px solid var(--okLine); }
+.feito b { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--line2); }
+.passoCorpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.passoCorpo b { font-size: 15px; font-weight: 600; }
+.passoCorpo > span { font-size: 13px; color: var(--ink3); text-wrap: pretty; }
+.passoAcoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+.portas { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.porta {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; min-height: 132px; box-sizing: border-box;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--cardShadow);
+  color: var(--ink); text-decoration: none; transition: border-color .12s, box-shadow .12s;
+}
+.porta:hover { border-color: var(--marca); box-shadow: var(--hoverShadow); text-decoration: none; }
+.portaNome { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.portaNome span { color: var(--ink4); transition: transform .12s, color .12s; }
+.porta:hover .portaNome span { color: var(--marca); transform: translateX(3px); }
+.portaNumero { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.portaNumero b { font-size: 28px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.portaNumero span { font-size: 13px; color: var(--ink3); }
+.portaLinha { margin-top: auto; font-size: 13px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

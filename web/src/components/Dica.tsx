@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
+import { noGuia } from "../lib/guia";
 import s from "./Dica.module.css";
 
 type Pos = { top?: number; bottom?: number; left?: number; right?: number };
@@ -10,7 +12,7 @@ type Pos = { top?: number; bottom?: number; left?: number; right?: number };
  * O balão vai para o body, para não ser cortado por cartões com overflow
  * escondido, e fecha ao rolar a tela.
  */
-export function Dica({ texto, children, className, style, bloco = false, sublinhar = false }: {
+export function Dica({ texto, children, className, style, bloco = false, sublinhar = false, guia }: {
   texto: ReactNode;
   children: ReactNode;
   className?: string;
@@ -19,7 +21,10 @@ export function Dica({ texto, children, className, style, bloco = false, sublinh
   bloco?: boolean;
   /** pontilhado embaixo do próprio alvo (quando ele é só o nome) */
   sublinhar?: boolean;
+  /** seção do Guia que explica o termo: clicar no alvo abre o Guia ali */
+  guia?: string;
 }) {
+  const nav = useNavigate();
   const id = useId();
   const alvo = useRef<HTMLElement | null>(null);
   const [pos, setPos] = useState<Pos | null>(null);
@@ -51,7 +56,14 @@ export function Dica({ texto, children, className, style, bloco = false, sublinh
     className: [s.alvo, sublinhar && s.sublinhado, className].filter(Boolean).join(" "),
     style, tabIndex: 0, "aria-describedby": pos ? id : undefined,
     onMouseEnter: abrir, onMouseLeave: fechar, onFocus: abrir, onBlur: fechar,
+    ...(guia ? {
+      role: "link",
+      onClick: () => nav(noGuia(guia)),
+      onKeyDown: (e: KeyboardEvent) => { if (e.key === "Enter") nav(noGuia(guia)); },
+    } : {}),
   };
-  const balao = pos && createPortal(<div id={id} role="tooltip" className={s.balao} style={pos}>{texto}</div>, document.body);
+  const balao = pos && createPortal(
+    <div id={id} role="tooltip" className={s.balao} style={pos}>{texto}{guia && <span className={s.guia}>Clique para ver no Guia</span>}</div>,
+    document.body);
   return bloco ? <div {...props}>{children}{balao}</div> : <span {...props}>{children}{balao}</span>;
 }

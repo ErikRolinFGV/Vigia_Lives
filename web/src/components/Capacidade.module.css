@@ -1,0 +1,21 @@
+/* Barra da capacidade do dia: cores validadas para daltonismo (claro e escuro);
+   "já usado" e "leitura da agenda" em cinza de propósito: não são escolhas de ninguém. */
+.capacidade {
+  --c-usado: #4A4A4A; --c-suas: #3347C9; --c-outras: #D4930F; --c-agenda: #B8B8B8;
+  display: flex; flex-direction: column; gap: 10px;
+}
+:global(html[data-tema="escuro"]) .capacidade { --c-usado: #D6D6D6; --c-suas: #6F82F0; --c-outras: #E9B865; --c-agenda: #707070; }
+
+.barra { position: relative; display: flex; gap: 2px; height: 12px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.barra i { display: block; height: 100%; flex: 0 0 auto; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.limite { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--surface); }
+
+.usado { background: var(--c-usado); }
+.suas { background: var(--c-suas); }
+.outras { background: var(--c-outras); }
+.agenda { background: var(--c-agenda); }
+
+.legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink2); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda i { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
+.legenda b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }

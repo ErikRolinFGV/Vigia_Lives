@@ -16,6 +16,8 @@ import st from "./live.module.css";
 import { Carregando } from "../../components/Carregando";
 import { MarcarMudanca } from "../../components/MarcarMudanca";
 import { useRelatorio, useTemFama } from "./useRelatorio";
+import { Dica } from "../../components/Dica";
+import { definicao } from "../../lib/guia";
 
 export function useLive(id: string) {
   const live = useApi<LiveDetalhe>(`/lives/${id}`);
@@ -28,7 +30,7 @@ export function useCrumbsLive(l: LiveDetalhe | null, replay = false) {
     { label: l.canal.nome, to: `/yt/canais/${l.canal.id}` },
     {
       label: apelido(l.titulo), num: l.numero ? `#${l.numero}` : undefined,
-      tag: replay ? { t: "replay", bg: "var(--s3)", bd: "var(--line2)", ink: "var(--ink2)" } : l.estado ? TAG[l.estado] : undefined,
+      tag: replay ? { t: "replay", bg: "var(--s3)", bd: "var(--line2)", ink: "var(--ink2)" } : l.estado ? (l.estado === "agendada" && !l.coletar ? TAG.nao_escolhida : l.ao_vivo && (l.estado === "nao_escolhida" || l.estado === "perdida") ? { ...TAG.perdida, t: "no ar, sem acompanhar", dot: "var(--red)" } : TAG[l.estado]) : undefined,
     },
   ] : []);
 }
@@ -166,7 +168,7 @@ function Mais({ live, temSerie, descartar, marcar }: { live: LiveDetalhe; temSer
                 {live.trechos.length > 1 ? "Ajustar quando a live mudou" : "Marcar quando a live mudou"}
               </button>
             )}
-            {!live.descartada && <button type="button" role="menuitem" onClick={() => { setAberto(false); descartar(); }}>Descartar coleta</button>}
+            {!live.descartada && <button type="button" role="menuitem" onClick={() => { setAberto(false); descartar(); }}>Descartar live</button>}
           </div>
         </>
       )}
@@ -174,14 +176,16 @@ function Mais({ live, temSerie, descartar, marcar }: { live: LiveDetalhe; temSer
   );
 }
 
-/** Quanto da transmissão a coleta ouviu, ao lado do título; parcial em destaque. */
-function SeloColeta({ live }: { live: LiveDetalhe }) {
+/** Quanto da transmissão a Lively ouviu, ao lado do título; ouvida em parte em destaque. */
+function SeloOuvida({ live }: { live: LiveDetalhe }) {
   if (live.acompanhada == null) return null;
   const parcial = live.estado === "parcial";
   return (
-    <span className={st.seloColeta} data-parcial={parcial} title="Quanto da transmissão a coleta acompanhou">
-      {parcial ? "Parcial · " : ""}{pct(live.acompanhada, 0)} ouvida
-    </span>
+    <Dica texto={definicao("ouvida")} guia="numeros">
+      <span className={st.seloColeta} data-parcial={parcial}>
+        {parcial ? `Acompanhada em parte · ${pct(live.acompanhada, 0)}` : `${pct(live.acompanhada, 0)} acompanhada`}
+      </span>
+    </Dica>
   );
 }
 
@@ -211,7 +215,7 @@ function LiveColetada({ live, serie, carregandoSerie, reler }: { live: LiveDetal
           <h1 className={st.titulo}>
             {live.numero && <span className={st.num}>#{live.numero}</span>}
             {nomeLive(live.titulo, 3)}
-            <SeloColeta live={live} />
+            <SeloOuvida live={live} />
           </h1>
         </div>
 

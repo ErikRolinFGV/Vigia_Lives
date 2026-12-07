@@ -1,11 +1,15 @@
-// Registro do sistema: avisos e erros do serviço, dos coletores e da API
-// (collector/registro.py). Só o admin vê. É o que substitui olhar o terminal
-// quando a Lively roda numa VM.
+// Sistema: a capacidade do dia em unidades (07/12/2026) e o registro de avisos
+// e erros do serviço, dos coletores e da API (collector/registro.py). Só o admin
+// vê. É o que substitui olhar o terminal quando a Lively roda numa VM.
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useApi } from "../api/client";
 import { CHAVE_VISTO, useCrumbs } from "../components/AppLayout";
-import { dataHora, ha, nomeLive } from "../lib/format";
+import { dataHora, ha, n, nomeLive } from "../lib/format";
+import type { CapacidadeAdmin } from "../api/types";
+import { CotaPrevista } from "../components/Coleta";
+import { pctDia } from "../components/Capacidade";
+import t from "./v2.module.css";
 import { useSessao } from "../state/sessao";
 import s from "./canais.module.css";
 import { Carregando } from "../components/Carregando";
@@ -55,8 +59,41 @@ function Linha({ e, tz }: { e: Evento; tz: string }) {
   );
 }
 
+/** A capacidade de hoje em unidades da API: por tipo de leitura, por conta e a previsão. */
+function Capacidade({ tz }: { tz: string }) {
+  const { dados: c, erro } = useApi<CapacidadeAdmin>("/operacao/capacidade");
+  if (erro) return <div className={s.erroCaixa}>{erro.message}</div>;
+  if (!c) return <Carregando texto="Carregando a capacidade…" />;
+  const tabela = (titulo: string, linhas: { k: string; nome: string; u: number; extra?: string }[]) => (
+    <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+      <table className={t.tabela}>
+        <thead><tr><th>{titulo}</th><th className={t.n}>Unidades</th><th className={t.n}>Do dia</th></tr></thead>
+        <tbody>
+          {linhas.map(l => (
+            <tr key={l.k}><td>{l.nome}{l.extra && <span className={t.sub}> · {l.extra}</span>}</td><td className={t.n}>{n(l.u)}</td><td className={t.n}>{pctDia(l.u, c.limite)}</td></tr>
+          ))}
+          {!linhas.length && <tr><td colSpan={3} className={t.sub}>Nada gasto hoje.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <div className={s.painel} style={{ marginTop: 18 }}>
+      <div className={s.painelTopo}>
+        <h2 className={s.h2}>Capacidade de hoje</h2>
+        <span className="mono tnum" style={{ fontSize: 13, color: "var(--ink2)" }}>{n(c.gasto)} de {n(c.limite)} unidades gastas · {pctDia(c.gasto, c.limite)}</span>
+      </div>
+      <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 20 }}>
+        {tabela("Por leitura", c.por_leitura.map(x => ({ k: x.metodo, nome: x.leitura, u: x.unidades, extra: `${n(x.chamadas)} chamadas` })))}
+        {tabela("Por conta", c.por_conta.map(x => ({ k: x.conta, nome: x.conta, u: x.unidades })))}
+      </div>
+      <CotaPrevista dias={c.dias} tz={tz} max={3} />
+    </div>
+  );
+}
+
 export function Registro() {
-  useCrumbs([{ label: "Registro do sistema" }]);
+  useCrumbs([{ label: "Sistema" }]);
   const { admin, conta } = useSessao();
   const [nivel, setNivel] = useState<"" | "erro" | "aviso">("");
   const [origem, setOrigem] = useState("");
@@ -78,15 +115,14 @@ export function Registro() {
     <div className={`${s.pagina} view-in`}>
       <div className={s.conteudo}>
         <div style={{ padding: "36px 0 6px" }}>
-          <h1 className={s.h1}>Registro do sistema</h1>
-          <p style={{ margin: 0, fontSize: 15, color: "var(--ink2)", textWrap: "pretty", maxWidth: 760 }}>
-            Avisos e erros do serviço, dos coletores e da API. O que se repete em poucos minutos vira uma linha só.
-            {dados && ` Ficam guardados ${dados.guardados_dias} dias.`}
-          </p>
+          <h1 className={s.h1}>Sistema</h1>
         </div>
+
+        <Capacidade tz={conta.tz} />
 
         <div className={s.painel} style={{ marginTop: 18 }}>
           <div className={s.painelTopo} style={{ alignItems: "center" }}>
+            <h2 className={s.h2} style={{ marginRight: 8 }}>Registro</h2>
             <select aria-label="Nível" value={nivel} onChange={e => setNivel(e.target.value as typeof nivel)} style={sel}>
               <option value="">Avisos e erros</option>
               <option value="erro">Só erros</option>
@@ -108,7 +144,7 @@ export function Registro() {
           {lista.map(e => <Linha key={e.id} e={e} tz={conta.tz} />)}
           {lista.length > 0 && (
             <div className={s.vazioLista} style={{ paddingTop: 12 }}>
-              Último registro {ha(lista[0].ultimo_em)}. Mostrando os {lista.length} mais recentes.
+              Último registro {ha(lista[0].ultimo_em)}. Mostrando os {lista.length} mais recentes; o que se repete em poucos minutos vira uma linha só e fica guardado {dados?.guardados_dias} dias.
             </div>
           )}
         </div>

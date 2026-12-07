@@ -24,11 +24,11 @@ const SEM_COLETA = ["perdida", "nao_escolhida"];
 // mesma cor = mesmo conteúdo, em qualquer link (categórica, só neste mapa)
 const CORES_CONTEUDO = ["var(--aud)", "var(--msg)", "var(--part)", "var(--amb)", "var(--ink3)"];
 
-/** Por que o outro link ficou sem coleta, em palavras. */
+/** Por que o outro link não foi ouvido, em palavras. */
 function motivo(fora: LiveDetalhe["mesmo_jogo"]) {
   const perdida = fora.some(m => m.estado === "perdida"), nao = fora.some(m => m.estado === "nao_escolhida");
-  if (perdida && nao) return "um estava marcado e não foi coletado, outro não estava marcado";
-  return perdida ? "estava marcado, mas a Lively não percebeu quando entrou no ar" : "não estava marcado para coletar";
+  if (perdida && nao) return "um estava marcado e não foi acompanhado, outro não estava marcado";
+  return perdida ? "estava marcado, mas a Lively não percebeu quando entrou no ar" : "não estava marcado";
 }
 
 /**
@@ -46,23 +46,23 @@ function mesmoConteudo(live: LiveDetalhe): { alerta: boolean; texto: React.React
     alerta: true,
     texto: <>
       <b style={{ color: "var(--ambInk)" }}>Parte do público pode estar fora destes números.</b>{" "}
-      O mesmo conteúdo passou, ao mesmo tempo, {fora.length === 1 ? "no link" : "nos links"} {nomes(fora)}, que não foi coletado ({motivo(fora)}).
+      O mesmo conteúdo passou, ao mesmo tempo, {fora.length === 1 ? "no link" : "nos links"} {nomes(fora)}, que não foi acompanhado ({motivo(fora)}).
       Cada link tem a própria audiência e o próprio chat: quem assistiu e escreveu por lá não entra nesta página.
-      Costuma ser a parte menor, porque o público tende a ficar no link onde já estava, mas o que não foi coletado não dá para medir.
+      Costuma ser a parte menor, porque o público tende a ficar no link onde já estava, mas o que não foi acompanhado não dá para medir.
     </>,
   };
   const privadas = live.mesmo_jogo.filter(m => m.estado === "privada");
   if (privadas.length && !fora.length) return {
     alerta: false,
-    texto: <>O mesmo conteúdo também passou {privadas.length === 1 ? "no link" : "nos links"} {nomes(privadas)}, mas privado: só o canal via. Sem público por lá, não havia chat para coletar, e nada ficou de fora destes números.</>,
+    texto: <>O mesmo conteúdo também passou {privadas.length === 1 ? "no link" : "nos links"} {nomes(privadas)}, mas privado: só o canal via. Sem público por lá, não havia chat para acompanhar, e nada ficou de fora destes números.</>,
   };
   if (!esta && outras.length) return {
     alerta: false,
-    texto: <>Este link não foi coletado, mas o mesmo conteúdo foi coletado, ao mesmo tempo, {outras.length === 1 ? "no link" : "nos links"} {nomes(outras)}. Os dados da transmissão estão lá; só o chat deste link ficou de fora.</>,
+    texto: <>Este link não foi acompanhado, mas o mesmo conteúdo foi acompanhado, ao mesmo tempo, {outras.length === 1 ? "no link" : "nos links"} {nomes(outras)}. Os dados da transmissão estão lá; só o chat deste link ficou de fora.</>,
   };
   return {
     alerta: false,
-    texto: <>O mesmo conteúdo também passou {live.mesmo_jogo.length === 1 ? "no link" : "nos links"} {nomes(live.mesmo_jogo)}. São vídeos diferentes, cada um com o próprio coletor: nada foi coletado em dobro, e os números de cada link são só dele.</>,
+    texto: <>O mesmo conteúdo também passou {live.mesmo_jogo.length === 1 ? "no link" : "nos links"} {nomes(live.mesmo_jogo)}. São vídeos diferentes, cada um acompanhado à parte: nada foi contado em dobro, e os números de cada link são só dele.</>,
   };
 }
 
@@ -93,10 +93,10 @@ export function ContextoLinks({ live, ajustar }: { live: LiveDetalhe; ajustar?: 
   if (live.trecho && meu) {
     const n = live.trecho.n;
     frase = n === 1
-      ? <>Esta página é o <b>1º trecho</b> do link {nomeProprio}, aberto às {abriu}. Vai até as {hora(meu.fim, tz)}, quando o canal trocou o título e passou a transmitir outra coisa no mesmo link.</>
-      : <>Esta página é o <b>{n}º trecho</b> do link que começou como {nomeProprio} às {abriu}. Às {hora(meu.inicio, tz)} o canal trocou o título desse link e passou a transmitir {nomeLink(meu.titulo)}; os números desta página contam só daí{meu.fim ? ` até as ${hora(meu.fim, tz)}` : " em diante"}.</>;
+      ? <>Esta página é a <b>1ª parte</b> do link {nomeProprio}, aberto às {abriu}. Vai até as {hora(meu.fim, tz)}, quando o canal trocou o título e passou a transmitir outra coisa no mesmo link.</>
+      : <>Esta página é a <b>{n}ª parte</b> do link que começou como {nomeProprio} às {abriu}. Às {hora(meu.inicio, tz)} o canal trocou o título desse link e passou a transmitir {nomeLink(meu.titulo)}; os números desta página contam só daí{meu.fim ? ` até as ${hora(meu.fim, tz)}` : " em diante"}.</>;
   } else if (inteiro) {
-    frase = <>Esta página é o <b>link inteiro</b>, que começou como {nomeProprio} às {abriu} e carregou {live.trechos.length} transmissões. Cada trecho tem dados e relatório próprios.</>;
+    frase = <>Esta página é o <b>link inteiro</b>, que começou como {nomeProprio} às {abriu} e teve {live.trechos.length} partes. Cada parte tem dados e relatório próprios.</>;
   } else {
     frase = <>Esta página é o link {nomeProprio}, aberto às {abriu}, com uma transmissão só.</>;
   }
@@ -147,10 +147,10 @@ export function ContextoLinks({ live, ajustar }: { live: LiveDetalhe; ajustar?: 
                   // coleta parcial: a parte sem coletor fica tracejada, a coletada cheia
                   const a0 = ms(t.inicio, agora), dur = Math.max(ms(t.fim, agora) - a0, 1);
                   const partes = !sem && t.coletado && t.coletado.length ? t.coletado : null;
-                  const coleta = partes ? ` · coletado ${partes.map(([i, f]) => `${hora(i, tz)}–${hora(f, tz)}`).join(", ")}` : "";
+                  const coleta = partes ? ` · acompanhado ${partes.map(([i, f]) => `${hora(i, tz)}–${hora(f, tz)}`).join(", ")}` : "";
                   return (
-                    <Link key={t.id} to={`/yt/lives/${t.id}`} aria-label={`${t.n ? `${t.n}º trecho, ` : ""}${nomeLive(t.titulo, 1)}, ${quando}${sem ? ", sem coleta" : ""}`}
-                      title={`${t.n ? `${t.n}º trecho · ` : ""}${nomeLive(t.titulo, 2)} · ${quando}${sem ? " · sem coleta" : coleta}`}
+                    <Link key={t.id} to={`/yt/lives/${t.id}`} aria-label={`${t.n ? `${t.n}ª parte, ` : ""}${nomeLive(t.titulo, 1)}, ${quando}${sem ? ", não acompanhada" : ""}`}
+                      title={`${t.n ? `${t.n}ª parte · ` : ""}${nomeLive(t.titulo, 2)} · ${quando}${sem ? " · não acompanhada" : coleta}`}
                       style={{ position: "absolute", left: `${a}%`, width: `${w}%`, top: 3, bottom: 3, borderRadius: 5, overflow: "hidden",
                         background: sem || partes ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${c} 25%, transparent) 0 5px, transparent 5px 10px)` : `color-mix(in srgb, ${c} 28%, transparent)`,
                         border: `1px ${sem ? "dashed" : "solid"} ${c}`, outline: atual ? "2px solid var(--ink)" : "none", outlineOffset: 1,
@@ -180,7 +180,7 @@ export function ContextoLinks({ live, ajustar }: { live: LiveDetalhe; ajustar?: 
       </div>
 
       <div style={{ fontSize: 11.5, color: "var(--ink4)" }}>
-        mesma cor = mesmo conteúdo · tracejado = sem coleta (o link inteiro ou o pedaço que ficou de fora) · contorno = esta página · clique num trecho para abrir
+        mesma cor = mesmo conteúdo · tracejado = não acompanhado (o link inteiro ou o pedaço que ficou de fora) · contorno = esta página · clique numa parte para abrir
       </div>
 
       {mc && (

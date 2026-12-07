@@ -13,24 +13,23 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
   return [
     {
       titulo: "Boas-vindas à Lively",
-      texto: "A Lively ouve o chat e a audiência das lives do YouTube enquanto elas estão no ar. Veja onde fica cada coisa.",
+      texto: "A Lively acompanha o chat e a audiência das lives do YouTube enquanto elas estão no ar. Veja onde fica cada coisa.",
     },
     {
       alvo: "canais", lado: "direita", titulo: "Comece pelos canais",
-      texto: "Busque um canal pelo nome ou cole o @. A Lively segue a agenda dele e ouve as próximas lives sozinha, mesmo com o app fechado.",
-      nota: "Só dá para ouvir o que ainda vai ao ar: o chat some quando a live acaba.",
+      texto: "Busque um canal pelo nome ou cole o @. A Lively segue a agenda dele e acompanha as lives sozinha, mesmo com o app fechado.",
+    },
+    {
+      alvo: "agenda", lado: "direita", titulo: "Agenda",
+      texto: "As próximas lives de todos os canais. Ligue “Acompanhar” nas que interessam e veja quanto da capacidade do dia elas usam.",
     },
     {
       alvo: "aovivo", lado: "direita", titulo: "Ao vivo",
-      texto: "As lives que a Lively está ouvindo agora, com audiência e chat minuto a minuto. O número em vermelho diz quantas são.",
+      texto: "As lives que a Lively está acompanhando agora, com audiência e chat minuto a minuto. O número em vermelho diz quantas são.",
     },
     {
       alvo: "acervo", lado: "direita", titulo: "Acervo",
-      texto: "Toda live ouvida fica guardada aqui. Abra uma para ver o que aconteceu: audiência, conversa, momentos, público e o que veio depois.",
-    },
-    {
-      alvo: "comparar", lado: "direita", titulo: "Comparar",
-      texto: "Escolha algumas lives e veja audiência, conversa, momentos e visualizações lado a lado.",
+      texto: "Toda live acompanhada fica guardada aqui. Abra uma para ver o que aconteceu, ou escolha algumas para comparar lado a lado.",
     },
     ...(temFama ? [{
       alvo: "relatorios", lado: "direita" as Lado, titulo: "Relatórios",
@@ -44,8 +43,12 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
       texto: "A assistente da Lively responde perguntas sobre suas lives e escreve relatórios. Ela vem no plano Empresarial.",
     },
     {
+      alvo: "guia", lado: "direita", titulo: "Guia",
+      texto: "O que é a capacidade, o que quer dizer cada situação de uma live e cada número. O ? no topo também abre o Guia, e lá dá para refazer este tour.",
+    },
+    {
       alvo: "conta", lado: "abaixo", titulo: "Sua conta",
-      texto: `Na sua foto ficam o plano${temFama ? ", os créditos" : ""} e as preferências. O ? abre este tutorial de novo.`,
+      texto: `Na sua foto ficam o plano${temFama ? ", os créditos" : ""} e as preferências.`,
     },
   ];
 }

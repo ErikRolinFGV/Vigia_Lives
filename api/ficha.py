@@ -30,12 +30,12 @@ JANELA_MINIMA = 15 * 60
 # ranking em trecho), contexto (mostrado, nao ranqueado)
 METRICAS = [
     # nomes e descricoes para leigos, iguais aos da pagina da live (07/12/2026); a Fama le os mesmos
-    ("pico", "audiencia", "Pico de espectadores", "int", "total", "O maior número de pessoas assistindo ao mesmo tempo, no tempo ouvido."),
+    ("pico", "audiencia", "Pico de espectadores", "int", "total", "O maior número de pessoas assistindo ao mesmo tempo, no tempo acompanhado."),
     ("media", "audiencia", "Média de espectadores", "int", "taxa", "Quantas pessoas assistiam, em média, a cada minuto da live."),
-    ("crescimento", "audiencia", "Crescimento da audiência", "x", "taxa", "Espectadores no fim ÷ espectadores no começo (média dos primeiros e dos últimos minutos ouvidos). Acima de 1× a audiência cresceu."),
+    ("crescimento", "audiencia", "Crescimento da audiência", "x", "taxa", "Espectadores no fim ÷ espectadores no começo (média dos primeiros e dos últimos minutos acompanhados). Acima de 1× a audiência cresceu."),
     ("mensagens", "conversa", "Mensagens no chat", "int", "total", "Mensagens escritas no chat durante a live, sem contar as ações da moderação."),
     ("pessoas", "conversa", "Escreveram no chat", "int", "total", "Pessoas diferentes que mandaram pelo menos uma mensagem no chat."),
-    ("mpm", "conversa", "Mensagens por minuto", "dec1", "taxa", "Quantas mensagens o chat recebeu por minuto, no tempo ouvido."),
+    ("mpm", "conversa", "Mensagens por minuto", "dec1", "taxa", "Quantas mensagens o chat recebeu por minuto, no tempo acompanhado."),
     ("participacao", "conversa", "Espectadores que escreveram", "pct2", "taxa", "Pessoas que escreveram ÷ pico de espectadores. Não aparece nas telas da Lively (é difícil de entender); se perguntarem, diga como \"1 a cada N\": para cada N pessoas assistindo no pico, 1 escreveu no chat."),
     ("msgs_pessoa", "conversa", "Mensagens por pessoa", "dec1", "taxa", "Quantas mensagens, em média, cada pessoa que escreveu mandou."),
     ("concentracao", "conversa", "Chat nos picos de reação", "pct", "taxa", "Quanto das mensagens caiu nos minutos em torno dos picos de reação."),
@@ -48,7 +48,7 @@ METRICAS = [
     ("views_24h", "depois", "Visualizações em 24 h", "int", "video", "Visualizações do vídeo 24 horas depois do fim da live."),
     ("comentarios_24h", "depois", "Comentários em 24 h", "int", "video", "Comentários do vídeo 24 horas depois do fim da live."),
     ("duracao", "coleta", "Duração no ar", "dur", "contexto", "Do início ao fim da transmissão."),
-    ("acompanhada", "coleta", "Live ouvida", "pct1", "contexto", "Quanto do tempo da live a Lively ouviu."),
+    ("acompanhada", "coleta", "Live acompanhada", "pct1", "contexto", "Quanto do tempo da live a Lively acompanhou."),
 ]
 GRUPOS = {"audiencia": "Audiência", "conversa": "Conversa", "apoio": "Apoio", "comunidade": "Comunidade",
           "depois": "Depois da live", "coleta": "Coleta"}

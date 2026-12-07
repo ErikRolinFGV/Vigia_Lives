@@ -119,7 +119,7 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
             </div>
             {p && (
               <>
-                <Medidor rotulo={admin ? "Canais acompanhados na Lively" : "Canais próprios"} usado={p.em_uso} limite={p.limite_slots} />
+                <Medidor rotulo={admin ? "Canais acompanhados na Lively" : "Canais do plano"} usado={p.em_uso} limite={p.limite_slots} />
                 {f && (f.incluida ? (
                   <Medidor rotulo="Créditos da Fama este mês" usado={f.usadas} limite={f.limite}
                     nota={[

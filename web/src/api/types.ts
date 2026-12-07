@@ -118,14 +118,27 @@ export type CanalSugestao = {
 
 export type ListaCanais = { limite_slots: number; em_uso: number; canais: Canal[] };
 
-export type ItemAgenda = LiveResumo & { canal_id: string; canal: string };
+// custo: unidades que a live deve gastar se for ouvida (só nas próximas que ainda não estão sendo ouvidas)
+export type ItemAgenda = LiveResumo & { canal_id: string; canal: string; custo?: number };
 export type CotaDia = {
   dia: string;              // data do dia de cota (meia-noite do Pacífico)
   lives: { id: string; titulo: string | null; canal: string; agendada_para: string; custo: number; fim_estimado: string }[];
-  estimado: number; gasto: number; agenda: number; total: number; limite: number;
+  // gasto: já usado hoje; em_curso: o que as lives ouvidas agora ainda devem usar
+  estimado: number; gasto: number; em_curso: number; agenda: number; total: number; limite: number;
   pico_simultaneas: number; pico_em: string | null;
 };
-export type Agenda = { proximas: ItemAgenda[]; recentes: ItemAgenda[]; cota: CotaDia[] };
+export type Agenda = {
+  proximas: ItemAgenda[]; recentes: ItemAgenda[]; cota: CotaDia[]; limite: number;
+  ouvidas: number; ultima_ouvida: ItemAgenda | null;   // para o Início: conta nova e porta do Acervo
+};
+
+/** Só o admin: a capacidade do dia em unidades (Sistema). */
+export type CapacidadeAdmin = {
+  dia: string; limite: number; gasto: number;
+  por_leitura: { leitura: string; metodo: string; unidades: number; chamadas: number }[];
+  por_conta: { conta: string; unidades: number }[];
+  dias: CotaDia[];
+};
 
 export type Momento = { t: number; tipo: "pico_chat" | "pico_audiencia" | "pico_doacao" | "queda_audiencia" | "virada_sentimento"; magnitude: number; url: string };
 

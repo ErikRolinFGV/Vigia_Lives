@@ -121,9 +121,9 @@ export function nomeLink(comecouComo: string | null | undefined, max = 40): stri
   return `“${apelido(nomeLive(comecouComo, 1), max)}”`;
 }
 
-/** "2º trecho do link “Vasco × Boca Juniors”": de onde vem um trecho, em listas. */
+/** "2ª parte do link “Vasco × Boca Juniors”": de onde vem uma parte, em listas. */
 export function origemTrecho(n: number, comecouComo: string | null | undefined, max = 30): string {
-  return `${n}º trecho do link ${nomeLink(comecouComo, max)}`;
+  return `${n}ª parte do link ${nomeLink(comecouComo, max)}`;
 }
 
 /** "412 mil", "1,7 mi" — para contadores públicos grandes. */

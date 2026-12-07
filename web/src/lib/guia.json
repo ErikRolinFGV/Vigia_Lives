@@ -1,0 +1,127 @@
+{
+  "_sobre": "Texto único do Guia da Lively (07/12/2026). A página Guia (web/src/pages/Guia.tsx), as dicas dos números (DEFINICAO em web/src/lib/ficha.ts) e a ajuda da Fama (api/guia.py) leem daqui. Mude o texto só aqui. Escrito para quem usa o plano, não para quem cuida da Lively: sem limites internos nem falhas. \"planos\" restringe uma seção, um bloco ou um item a esses planos (gratuito, pesquisador, empresarial, visitante); \"se\": \"compartilhado\" só aparece para quem tem canal compartilhado. No texto, {plano}, {canais}, {expira} e {creditos} viram os da conta.",
+  "secoes": [
+    {
+      "id": "como",
+      "titulo": "Como a Lively funciona",
+      "blocos": [
+        {
+          "tipo": "passos",
+          "itens": [
+            { "titulo": "Canais", "texto": "Você escolhe os canais, e a Lively segue a agenda deles." },
+            { "titulo": "Agenda", "texto": "Você marca as lives que quer acompanhar." },
+            { "titulo": "Ao vivo", "texto": "No ar, a Lively acompanha o chat e a audiência, mesmo com o app fechado." },
+            { "titulo": "Acervo", "texto": "Quando a live acaba, ela fica guardada com os números e gráficos." },
+            { "titulo": "Relatórios", "planos": ["empresarial"], "texto": "A Fama escreve o que os números significam." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "capacidade",
+      "titulo": "Capacidade",
+      "destaque": true,
+      "blocos": [
+        { "tipo": "texto", "texto": "Cada dia tem uma capacidade, e cada live acompanhada usa uma parte dela. A Agenda mostra quanto de cada dia já está reservado e quanto cada live deve usar." },
+        {
+          "tipo": "numeros",
+          "itens": [
+            { "valor": "~3%", "texto": "por hora de live com o chat calmo" },
+            { "valor": "~9%", "texto": "por hora de live com o chat cheio" },
+            { "valor": "~1%", "texto": "por dia, por canal, para ler a agenda" }
+          ]
+        },
+        {
+          "tipo": "cartoes",
+          "itens": [
+            { "titulo": "Quando renova", "texto": "Todo dia às 5h, horário de Brasília (às 4h de março ao começo de novembro)." },
+            { "titulo": "Como cuidar dela", "texto": "Na Agenda, o dia fica vermelho quando as lives marcadas passam da capacidade: desligue alguma antes de ela começar. Em canais com muitas lives por dia, use \"Só as que eu marcar\"." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canais",
+      "titulo": "Canais e plano",
+      "blocos": [
+        { "tipo": "texto", "planos": ["gratuito", "pesquisador", "empresarial"], "texto": "Seu plano, {plano}, acompanha até {canais} ao mesmo tempo." },
+        { "tipo": "texto", "planos": ["visitante"], "texto": "Seu acesso de visitante vale até {expira} e acompanha até {canais} ao mesmo tempo." },
+        {
+          "tipo": "termos",
+          "itens": [
+            { "termo": "Acompanhar um canal", "texto": "A Lively segue a agenda do canal e acompanha as lives quando elas entram no ar." },
+            { "termo": "Todas as lives / Só as que eu marcar", "chave": "modo", "texto": "O modo de cada canal. No segundo, só entram as lives que você ligar em \"Acompanhar\", na Agenda." },
+            { "termo": "Canais do plano", "chave": "plano", "texto": "Quantos canais você acompanha ao mesmo tempo. Parar de acompanhar um canal libera o lugar na hora, e as lives dele continuam no Acervo." },
+            { "termo": "Acompanhar uma live pelo link", "texto": "Só aquela live, de qualquer canal, sem ocupar lugar no plano." },
+            { "termo": "Canal compartilhado", "se": "compartilhado", "texto": "Um canal que a equipe da Lively abriu para você. Você vê e marca as lives; o modo do canal fica com quem o adicionou." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "situacoes",
+      "titulo": "Situações de uma live",
+      "blocos": [
+        {
+          "tipo": "termos",
+          "itens": [
+            { "termo": "Marcada", "selo": "marcada", "texto": "Vai ao ar e a Lively vai acompanhar." },
+            { "termo": "Não marcada", "selo": "nao_marcada", "texto": "Vai ao ar sem ser acompanhada. Ligue \"Acompanhar\" na Agenda para mudar." },
+            { "termo": "Acompanhando", "selo": "ouvindo", "texto": "No ar agora, com a Lively acompanhando." },
+            { "termo": "No ar, sem acompanhar", "selo": "no_ar_sem_ouvir", "texto": "No ar e não marcada. \"Acompanhar agora\" começa em até 1 minuto." },
+            { "termo": "Acompanhada", "selo": "ouvida", "texto": "A Lively acompanhou a live inteira." },
+            { "termo": "Acompanhada em parte", "selo": "parcial", "texto": "A Lively acompanhou uma parte da live. O selo ao lado do título, como \"78% acompanhada\", diz quanto." },
+            { "termo": "Perdida", "selo": "perdida", "texto": "Estava marcada e não foi acompanhada." },
+            { "termo": "Privada", "selo": "privada", "texto": "Foi ao ar como privada, sem chat público." },
+            { "termo": "Fora do link", "selo": "fora_do_link", "texto": "Estava marcada, mas o canal transmitiu em outro link." },
+            { "termo": "Descartada", "selo": "descartada", "texto": "Alguém tirou a live do Acervo e das comparações, com o motivo anotado." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "numeros",
+      "titulo": "Os números",
+      "blocos": [
+        {
+          "tipo": "termos",
+          "itens": [
+            { "termo": "Pico de espectadores", "chave": "pico", "texto": "O maior número de pessoas assistindo ao mesmo tempo." },
+            { "termo": "Média de espectadores", "chave": "media", "texto": "Quantas pessoas assistiam, em média, a cada minuto da live." },
+            { "termo": "Escreveram no chat", "chave": "pessoas", "texto": "Pessoas diferentes que mandaram pelo menos uma mensagem no chat." },
+            { "termo": "Mensagens", "chave": "mensagens", "texto": "Mensagens escritas no chat durante a live." },
+            { "termo": "Mensagens por minuto", "chave": "mpm", "texto": "Quantas mensagens o chat recebeu por minuto, na média da live." },
+            { "termo": "Visualizações em 24 h", "chave": "views24", "texto": "Visualizações do vídeo 24 horas depois do fim da live." },
+            { "termo": "Momentos", "texto": "Os minutos em que o chat ou a audiência mudaram de repente, cada um com as palavras que mais subiram no chat e o link para assistir." },
+            { "termo": "78% acompanhada", "chave": "ouvida", "texto": "Quanto do tempo da live a Lively acompanhou." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "partes",
+      "titulo": "Quando a live muda",
+      "blocos": [
+        { "tipo": "texto", "planos": ["empresarial"], "texto": "Às vezes o canal passa outra coisa no mesmo link: o jogo e, depois, o pós-jogo. A Lively divide o link em partes, e cada parte tem a própria página e o próprio relatório. Para marcar a hora da troca você mesmo, use \"Mais › Marcar quando a live mudou\" na página da live." },
+        { "tipo": "texto", "planos": ["gratuito", "pesquisador", "visitante"], "texto": "Às vezes o canal passa outra coisa no mesmo link: o jogo e, depois, o pós-jogo. A Lively divide o link em partes, e cada parte tem a própria página. Para marcar a hora da troca você mesmo, use \"Mais › Marcar quando a live mudou\" na página da live." }
+      ]
+    },
+    {
+      "id": "fama",
+      "titulo": "Relatórios e Fama",
+      "planos": ["empresarial"],
+      "blocos": [
+        { "tipo": "texto", "texto": "A página da live mostra o que aconteceu, em números e gráficos. O relatório diz o que isso significa: a Fama escreve e compara a live com as parecidas do mesmo canal. Ele fica em Relatórios, sai em PDF ou vira um link para compartilhar." },
+        { "tipo": "texto", "texto": "Seu plano tem {creditos} créditos da Fama por mês, que renovam no dia 1: uma pergunta gasta 1, um relatório 5 e comparar com outro grupo 2. O saldo fica em Sua conta." }
+      ]
+    },
+    {
+      "id": "privacidade",
+      "titulo": "Privacidade",
+      "blocos": [
+        { "tipo": "texto", "texto": "Quem escreve no chat é guardado com um código, nunca com o nome." },
+        { "tipo": "texto", "planos": ["empresarial"], "texto": "Para explicar um momento, a Fama lê uma amostra do que foi escrito naquele minuto, sem saber quem escreveu." }
+      ]
+    }
+  ]
+}

@@ -1,15 +1,15 @@
-// Filtro de transmissões por situação: o que está sendo coletado, o que já
-// foi, o que vai ser e o que ficou de fora.
+// Filtro de lives por situação: o que está sendo ouvido, o que já foi, o que
+// vai ser e o que ficou de fora.
 import type { LiveResumo } from "../api/types";
 
 export type Grupo = "todas" | "coletando" | "coletadas" | "vao" | "nao_escolhidas" | "perdidas" | "descartadas";
 
 export const NOMES_GRUPO: Record<Grupo, string> = {
   todas: "Todas",
-  coletando: "Coletando agora",
-  coletadas: "Coletadas",
-  vao: "Vão ser coletadas",
-  nao_escolhidas: "Não escolhidas",
+  coletando: "Acompanhando agora",
+  coletadas: "Acompanhadas",
+  vao: "Marcadas",
+  nao_escolhidas: "Não marcadas",
   perdidas: "Perdidas",
   descartadas: "Descartadas",
 };
@@ -32,7 +32,7 @@ export function Filtros({ itens, ativo, mudar, grupos }: {
   // descartadas ficam fora de "Todas": só aparecem no filtro delas
   const conta = (g: Grupo) => (g === "todas" ? itens.filter(l => !l.descartada).length : itens.filter(l => grupo(l) === g).length);
   return (
-    <div role="radiogroup" aria-label="Filtrar transmissões" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <div role="radiogroup" aria-label="Filtrar lives" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
       {grupos.filter(g => g === "todas" || g === ativo || conta(g) > 0).map(g => {
         const sel = g === ativo;
         return (

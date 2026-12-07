@@ -1,6 +1,7 @@
 // Formato e regras de comparação da ficha de métricas (espelho de api/ficha.py).
 import type { Ficha, FormatoMetrica, MetricaDef } from "../api/types";
 import { brl, duracao, n } from "./format";
+import { definicao } from "./guia";
 
 export function valorMetrica(v: number | null | undefined, f: FormatoMetrica): string {
   if (v == null) return "—";
@@ -19,9 +20,9 @@ export function valorMetrica(v: number | null | undefined, f: FormatoMetrica): s
 /** Por que o valor desta live não entra no ranking; null = entra. */
 export function foraDoRanking(f: Ficha, m: MetricaDef): string | null {
   if (m.escopo === "contexto") return "contexto, não ranqueia";
-  if (f.curta) return "coleta de menos de 15 min";
-  if (m.escopo === "total" && f.parcial) return "coleta parcial: o total é da janela coletada";
-  if (m.escopo === "video" && f.trecho) return "número do vídeo inteiro, não do trecho";
+  if (f.curta) return "acompanhada por menos de 15 min";
+  if (m.escopo === "total" && f.parcial) return "acompanhada em parte: o total é só do que foi acompanhado";
+  if (m.escopo === "video" && f.trecho) return "número do vídeo inteiro, não da parte";
   if (f.valores[m.chave] == null) return "sem dado";
   return null;
 }
@@ -40,19 +41,20 @@ export const PILARES: { titulo: string; chaves: string[]; soComValor?: boolean }
   { titulo: "Momentos", chaves: ["momentos"] },
   { titulo: "Visualizações", chaves: ["views_24h"] },
   { titulo: "Apoio", chaves: ["novos_membros", "apoio_brl"], soComValor: true },
-  { titulo: "Coleta", chaves: ["duracao", "acompanhada"] },
+  { titulo: "Quanto foi acompanhado", chaves: ["duracao", "acompanhada"] },
 ];
 
 /**
  * O que cada número quer dizer, com as mesmas palavras na página da live, no
- * relatório e no Comparar (aparece ao passar o mouse; 07/12/2026).
+ * relatório, no Comparar e no Guia (aparece ao passar o mouse; 07/12/2026).
+ * O texto vem do Guia (lib/guia.json).
  */
 export const DEFINICAO = {
-  pico: "O maior número de pessoas assistindo ao mesmo tempo.",
-  media: "Quantas pessoas assistiam, em média, a cada minuto da live.",
-  mensagens: "Mensagens escritas no chat durante a live.",
-  pessoas: "Pessoas diferentes que mandaram pelo menos uma mensagem no chat.",
-  mpm: "Quantas mensagens o chat recebeu por minuto, na média da live.",
-  views24: "Visualizações do vídeo 24 horas depois do fim da live.",
-  ouvida: "Quanto do tempo da live a Lively ouviu.",
+  pico: definicao("pico"),
+  media: definicao("media"),
+  mensagens: definicao("mensagens"),
+  pessoas: definicao("pessoas"),
+  mpm: definicao("mpm"),
+  views24: definicao("views24"),
+  ouvida: definicao("ouvida"),
 };

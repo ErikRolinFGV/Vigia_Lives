@@ -1,13 +1,13 @@
-// Escolha do que coletar: botão por live, modo do canal e cota prevista.
-// A escolha existe por causa da cota: um canal como a CazéTV transmite mais
-// lives num dia do que as 10.000 unidades diárias conseguem coletar.
+// O que ouvir: botão por live, modo do canal e a capacidade prevista (em
+// unidades, só no Sistema). A escolha existe por causa da capacidade: um canal
+// como a CazéTV transmite mais lives num dia do que as 10.000 unidades aguentam.
 import { useState } from "react";
 import type { MouseEvent } from "react";
 import { api } from "../api/client";
 import type { CotaDia, LiveResumo, ModoColeta } from "../api/types";
 import { dataCurta, hora, n } from "../lib/format";
 
-/** Coletar / não coletar uma live agendada; "Coletar agora" numa live no ar sem coletor. */
+/** Ouvir / não ouvir uma live agendada; "Ouvir agora" numa live no ar que ninguém marcou. */
 export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo["estado"] | null; ao_vivo: boolean; coletar: boolean }; mudou: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
@@ -28,14 +28,14 @@ export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo
     }
   };
 
-  const dica = agora ? "Começa a ouvir em até 1 minuto. O chat de antes não volta."
-    : l.coletar ? "Não ouvir esta live" : "Ouvir esta live";
+  const dica = agora ? "Começa a acompanhar em até 1 minuto."
+    : l.coletar ? "Não acompanhar esta live" : "Acompanhar esta live";
 
   return (
     <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", gap: 3, flex: "0 0 auto" }}>
       {agora ? (
         <button type="button" className="botao-escuro" onClick={trocar} disabled={enviando} title={dica} style={{ padding: "6px 12px", fontSize: 13, whiteSpace: "nowrap" }}>
-          {enviando ? "…" : "Ouvir agora"}
+          {enviando ? "…" : "Acompanhar agora"}
         </button>
       ) : (
         <button type="button" role="switch" aria-checked={l.coletar} onClick={trocar} disabled={enviando} title={dica}
@@ -44,7 +44,7 @@ export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo
             border: `1px solid ${l.coletar ? "#3347C9" : "var(--ink3)"}`, background: l.coletar ? "#3347C9" : "var(--surface)", transition: "background .12s" }}>
             <i style={{ position: "absolute", top: 3, left: l.coletar ? 23 : 3, width: 12, height: 12, borderRadius: "50%", background: l.coletar ? "#FFFFFF" : "var(--ink3)", transition: "left .12s" }} />
           </span>
-          Ouvir
+          Acompanhar
         </button>
       )}
       {erro && <span style={{ fontSize: 11, color: "var(--redInk)", maxWidth: 220 }}>{erro}</span>}
@@ -71,11 +71,11 @@ export function SeletorModo({ canalId, modo, mudou, pode }: { canalId: string; m
   };
   const opcoes: { m: ModoColeta; t: string; d: string }[] = [
     { m: "todas", t: "Todas as lives", d: "toda live do canal" },
-    { m: "escolhidas", t: "Só as que eu marcar", d: "você escolhe na agenda" },
+    { m: "escolhidas", t: "Só as que eu marcar", d: "você marca na Agenda" },
   ];
   return (
     <div>
-      <div role="radiogroup" aria-label="Modo de coleta" style={{ display: "inline-flex", background: "var(--s3)", border: "1px solid var(--line2)", borderRadius: 4, padding: 3, gap: 3 }}>
+      <div role="radiogroup" aria-label="O que acompanhar" style={{ display: "inline-flex", background: "var(--s3)", border: "1px solid var(--line2)", borderRadius: 4, padding: 3, gap: 3 }}>
         {opcoes.map(o => (
           <button key={o.m} type="button" role="radio" aria-checked={o.m === modo} onClick={() => escolher(o.m)} disabled={enviando || !pode}
             style={{ fontSize: 13, fontWeight: 600, borderRadius: 4, padding: "7px 13px", border: 0, cursor: o.m === modo || !pode ? "default" : "pointer",
@@ -91,11 +91,11 @@ export function SeletorModo({ canalId, modo, mudou, pode }: { canalId: string; m
   );
 }
 
-/** Quanto as lives escolhidas devem gastar em cada dia de cota. */
+/** Quanto as lives marcadas devem gastar em cada dia, em unidades (Sistema). */
 export function CotaPrevista({ dias, tz, max = 2 }: { dias: CotaDia[]; tz: string; max?: number }) {
   const mostrar = dias.slice(0, max);
   if (!mostrar.length) {
-    return <div style={{ fontSize: 13, color: "var(--ink3)", marginBottom: 14 }}>Nenhuma live escolhida na agenda: nada de cota reservado.</div>;
+    return <div style={{ fontSize: 13, color: "var(--ink3)", marginBottom: 14 }}>Nenhuma live marcada na agenda: nada reservado.</div>;
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
@@ -106,28 +106,29 @@ export function CotaPrevista({ dias, tz, max = 2 }: { dias: CotaDia[]; tz: strin
         return (
           <div key={d.dia} style={{ background: passa ? "var(--redT)" : "var(--s2)", border: `1px solid ${passa ? "var(--redLine)" : "var(--div)"}`, borderRadius: 4, padding: "11px 13px" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 7 }}>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>Cota de {dataCurta(d.dia + "T12:00:00Z", "UTC").slice(0, 5)}</span>
+              <span style={{ fontSize: 13, fontWeight: 700 }}>Capacidade de {dataCurta(d.dia + "T12:00:00Z", "UTC").slice(0, 5)}</span>
               <span className="mono tnum" style={{ fontSize: 12, color: passa ? "var(--redInk)" : "var(--ink2)" }}>~{n(d.total)} de {n(d.limite)} un.</span>
             </div>
             <div style={{ height: 6, borderRadius: 99, background: "var(--line)", overflow: "hidden" }}>
               <div style={{ width: Math.min(100, fr * 100) + "%", height: "100%", background: cor, transition: "width .5s cubic-bezier(.2,.8,.2,1)" }} />
             </div>
             <div style={{ fontSize: 12, color: "var(--ink3)", marginTop: 7, textWrap: "pretty" }}>
-              {d.lives.length} {d.lives.length === 1 ? "live escolhida" : "lives escolhidas"}
+              {d.lives.length} {d.lives.length === 1 ? "live marcada" : "lives marcadas"}
               {d.pico_simultaneas > 1 && d.pico_em ? ` · até ${d.pico_simultaneas} ao mesmo tempo, às ${hora(d.pico_em, tz)}` : ""}
               {d.gasto > 0 ? ` · inclui ${n(d.gasto)} já gastas` : ""}
+              {d.em_curso > 0 ? ` · ~${n(d.em_curso)} das lives acompanhadas agora` : ""}
               {d.agenda > 0 ? ` · ~${n(d.agenda)} da leitura de agenda` : ""}
             </div>
             {passa && (
               <div style={{ fontSize: 12, fontWeight: 600, color: "var(--redInk)", marginTop: 5, textWrap: "pretty" }}>
-                Passa da cota: quando ela acabar, todas as coletas param juntas. Tire algumas lives.
+                Passa da capacidade: quando ela acabar, todas as lives param de ser acompanhadas juntas. Desmarque algumas.
               </div>
             )}
           </div>
         );
       })}
       <div style={{ fontSize: 11.5, color: "var(--ink4)", textWrap: "pretty" }}>
-        Estimativa: chat e audiência pelo gasto medido nas coletas do canal × duração típica das lives dele, até 3 buscas de concorrência por live (100 un. cada) e a leitura da agenda. O dia de cota vira à meia-noite do Pacífico.
+        Estimativa: chat e audiência pelo gasto medido nas lives acompanhadas do canal × duração típica das lives dele, até 3 buscas de concorrência por live (100 un. cada) e a leitura da agenda. O dia vira à meia-noite do Pacífico.
       </div>
     </div>
   );

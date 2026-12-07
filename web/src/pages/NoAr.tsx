@@ -12,6 +12,7 @@ import { useSaude } from "../state/saude";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
 import { Carregando } from "../components/Carregando";
+import { pctDia } from "../components/Capacidade";
 
 const RELER_MS = 30_000;
 
@@ -35,6 +36,7 @@ export function NoAr() {
   // coletor de pé de live que a agenda não lista (colada pelo link, por exemplo)
   const soNoServico = coletas.filter(c => !noAr.some(a => a.id === c.id));
   const semOuvir = noAr.filter(a => !(a.estado === "no_ar" || porId.has(a.id)));
+  const limite = agenda.dados?.limite ?? 10000;
   const vazio = agenda.dados && ouvindo.length === 0 && soNoServico.length === 0 && semOuvir.length === 0;
 
   return (
@@ -43,7 +45,7 @@ export function NoAr() {
         <h1>Ao vivo</h1>
         <span className={s.sub} style={{ fontSize: 13, paddingBottom: 4 }}>atualiza sozinho</span>
         <div className={s.acoes}>
-          <button type="button" className="botao-claro" onClick={() => setPorLink(true)}>Ouvir live pelo link</button>
+          <button type="button" className="botao-claro" onClick={() => setPorLink(true)}>Acompanhar live pelo link</button>
         </div>
       </div>
 
@@ -51,19 +53,19 @@ export function NoAr() {
 
       {vazio && (
         <section className={s.cartao}>
-          <div className={s.vazio}>Nenhuma live no ar agora. As próximas estão no <Link to="/yt/inicio">Início</Link>.</div>
+          <div className={s.vazio}>Nenhuma live no ar agora. As próximas estão na <Link to="/yt/agenda">Agenda</Link>.</div>
         </section>
       )}
 
       {(ouvindo.length > 0 || soNoServico.length > 0) && (
         <section className={s.cartao}>
           <div className={s.cab}>
-            <span className={`${s.st} ${s.vivo}`}><i />OUVINDO</span>
+            <span className={`${s.st} ${s.vivo}`}><i />ACOMPANHANDO</span>
             <h2>{ouvindo.length + soNoServico.length} {ouvindo.length + soNoServico.length === 1 ? "live" : "lives"}</h2>
           </div>
           <div className={s.rolar}>
             <table className={s.tabela}>
-              <thead><tr><th>Live</th><th>Desde</th><th className={s.n}>Pico até agora</th><th className={s.n}>Mensagens</th>{admin && <th className={s.n}>Cota na última hora</th>}<th /></tr></thead>
+              <thead><tr><th>Live</th><th>Desde</th><th className={s.n}>Pico até agora</th><th className={s.n}>Mensagens</th>{admin && <th className={s.n}>Capacidade na última hora</th>}<th /></tr></thead>
               <tbody>
                 {ouvindo.map(a => {
                   const c = porId.get(a.id);
@@ -73,7 +75,7 @@ export function NoAr() {
                       <td style={{ whiteSpace: "nowrap" }}>{ha(c?.desde || a.coleta_inicio || a.inicio)}</td>
                       <td className={s.n} style={{ fontWeight: 600 }}>{n(a.pico)}</td>
                       <td className={s.n}>{n(a.mensagens)}</td>
-                      {admin && <td className={s.n}>{c ? `${n(c.ultima_hora)} un.` : "—"}</td>}
+                      {admin && <td className={s.n} title={c ? `${n(c.ultima_hora)} unidades` : undefined}>{c ? `${pctDia(c.ultima_hora, limite)} do dia` : "—"}</td>}
                       <td style={{ textAlign: "right" }}><Link to={`/yt/lives/${a.id}`} onClick={e => e.stopPropagation()}>Abrir</Link></td>
                     </tr>
                   );
@@ -84,7 +86,7 @@ export function NoAr() {
                     <td style={{ whiteSpace: "nowrap" }}>{ha(c.desde)}</td>
                     <td className={s.n}>—</td>
                     <td className={s.n}>—</td>
-                    {admin && <td className={s.n}>{n(c.ultima_hora)} un.</td>}
+                    {admin && <td className={s.n} title={`${n(c.ultima_hora)} unidades`}>{pctDia(c.ultima_hora, limite)} do dia</td>}
                     <td style={{ textAlign: "right" }}><Link to={`/yt/lives/${c.id}`} onClick={e => e.stopPropagation()}>Abrir</Link></td>
                   </tr>
                 ))}
@@ -97,7 +99,7 @@ export function NoAr() {
       {semOuvir.length > 0 && (
         <section className={s.cartao}>
           <div className={s.cab}>
-            <span className={`${s.st} ${s.cinza}`}>NO AR, SEM OUVIR</span>
+            <span className={`${s.st} ${s.cinza}`}>NO AR, SEM ACOMPANHAR</span>
             <h2>{semOuvir.length} {semOuvir.length === 1 ? "live" : "lives"}</h2>
           </div>
           <div className={s.rolar}>

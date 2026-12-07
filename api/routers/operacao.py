@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from collector import config, db, processo, registro, yt
 
 from .. import fama
+from . import lives
 from ..deps import LIMITE_SLOTS, conexao, escopo
 from ..escopo import NOME_PLANO, Escopo
 
@@ -196,6 +197,55 @@ def eventos(req: Request, nivel: str | None = None, origem: str | None = None, l
         f"""SELECT e.*, l.titulo FROM evento e LEFT JOIN live l ON l.video_id = e.video_id
             {onde} ORDER BY e.ultimo_em DESC LIMIT ?""", (*args, max(1, min(limite, 1000)))).fetchall()
     return {"eventos": [dict(r) for r in linhas], "guardados_dias": registro.GUARDAR.days}
+
+
+# o nome de cada metodo da API em palavras, para o Sistema
+LEITURA = {
+    "liveChatMessages.list": "chat das lives",
+    "videos.list": "audiência e agenda",
+    "commentThreads.list": "comentários do vídeo",
+    "search.list": "busca de lives parecidas",
+    "channels.list": "dados dos canais",
+    "playlistItems.list": "vídeos novos dos canais",
+}
+
+
+@router.get("/operacao/capacidade")
+def capacidade(req: Request, con: sqlite3.Connection = Depends(conexao)):
+    """
+    A capacidade do dia em unidades da API, so para o admin: o que ja foi
+    gasto hoje, por tipo de leitura e por conta, e a previsao dos proximos
+    dias com o nome de todas as lives. As outras contas veem so a % do dia,
+    na Agenda.
+    """
+    _so_admin(req)
+    agora = datetime.now(timezone.utc)
+    hoje = lives._dia_cota(agora.isoformat())
+    rows = con.execute(
+        """SELECT g.metodo, g.chamado_em, g.custo_unidades u, g.video_id,
+                  COALESCE(CASE WHEN l.avulsa = 1 THEN (SELECT a.usuario FROM live_acesso a
+                                                       WHERE a.video_id = l.video_id ORDER BY a.em LIMIT 1) END,
+                           c.dono, 'admin') conta
+           FROM coleta_log g LEFT JOIN live l ON l.video_id = g.video_id
+           LEFT JOIN canal c ON c.canal_id = l.canal_id
+           WHERE g.chamado_em >= ?""",
+        ((agora - timedelta(days=2)).isoformat(timespec="seconds"),)).fetchall()
+    metodo, conta = {}, {}
+    total = 0
+    for r in rows:
+        if lives._dia_cota(r["chamado_em"]) != hoje or not r["u"]:
+            continue
+        total += r["u"]
+        m = metodo.setdefault(r["metodo"], {"leitura": LEITURA.get(r["metodo"], r["metodo"]), "metodo": r["metodo"], "unidades": 0, "chamadas": 0})
+        m["unidades"] += r["u"]
+        m["chamadas"] += 1
+        # sem live: agenda e dados dos canais, que servem a todas as contas
+        quem = r["conta"] if r["video_id"] else "agenda e canais"
+        conta[quem] = conta.get(quem, 0) + r["u"]
+    return {"dia": hoje, "limite": lives.COTA_DIA, "gasto": total,
+            "por_leitura": sorted(metodo.values(), key=lambda x: -x["unidades"]),
+            "por_conta": [{"conta": k, "unidades": v} for k, v in sorted(conta.items(), key=lambda x: -x[1])],
+            "dias": lives.cota_por_dia(con)}
 
 
 @router.get("/operacao/eventos/resumo")

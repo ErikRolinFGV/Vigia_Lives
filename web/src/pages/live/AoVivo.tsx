@@ -37,7 +37,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
   useEffect(() => {
     if (!replay) {
       if (!reler) return;
-      const iv = setInterval(reler, RELER_MS);   // coleta real: relê cabeçalho e série
+      const iv = setInterval(reler, RELER_MS);   // ao vivo de verdade: relê cabeçalho e série
       return () => clearInterval(iv);
     }
     const iv = setInterval(() => setLi(i => Math.min(total - 1, i + 1)), PASSO_REPLAY_MS);
@@ -45,7 +45,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
   }, [replay, total, reler]);
 
   const encerrar = async () => {
-    if (!confirm("Encerrar a coleta agora? O que já foi capturado fica salvo; o resto da transmissão não será coletado.")) return;
+    if (!confirm("Parar de acompanhar esta live agora? O que já foi acompanhado fica salvo; o resto da transmissão fica de fora.")) return;
     try {
       await api(`/lives/${live.id}/encerrar`, { method: "POST" });
       setEncerrando("pedido");
@@ -57,7 +57,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
   if (!serie || total === 0) {
     return (
       <div className={`${st.pagina} view-in`}><div className={st.conteudo}>
-        <div className={st.carregando}>A coleta começou e ainda não fechou a primeira janela de 60 s.</div>
+        <div className={st.carregando}>A Lively começou a acompanhar e ainda não fechou o primeiro minuto.</div>
       </div></div>
     );
   }
@@ -90,7 +90,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
       <div className={st.conteudo}>
         {replay && (
           <div style={{ marginTop: 24, background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: 6, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 13.5 }}>
-            <b>Replay da coleta de {dataCurta(live.inicio, conta.tz)}.</b>
+            <b>Replay da live de {dataCurta(live.inicio, conta.tz)}.</b>
             <span style={{ color: "var(--ink2)" }}>Nada aqui está acontecendo agora: a série gravada avança uma janela a cada {PASSO_REPLAY_MS / 1000} s, com os números de cada minuto.</span>
             <Link to={`/yt/lives/${live.id}`} className={st.botao} style={{ marginLeft: "auto", fontSize: 13, padding: "7px 13px" }}>Voltar aos dados</Link>
           </div>
@@ -100,16 +100,16 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
           <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 11, flexWrap: "wrap" }}>
             <div className={st.selo} style={{ background: "var(--redT)", borderColor: "var(--redLine)", marginBottom: 0 }}>
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--red)", animation: "pulseDot 1.4s infinite" }} />
-              <span className={st.seloTxt} style={{ color: "var(--redInk)" }}>{replay ? "REPLAY" : "NO AR"}</span>
+              <span className={st.seloTxt} style={{ color: "var(--redInk)" }}>{replay ? "REPLAY" : "ACOMPANHANDO"}</span>
             </div>
             <span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
-              {live.canal.nome} · {replay ? `minuto ${hhmm(serie.t[fim])} da transmissão` : `coletando há ${hhmm(decorrido).replace(":", " h ")} min`}
+              {live.canal.nome} · {replay ? `minuto ${hhmm(serie.t[fim])} da transmissão` : `acompanhando há ${hhmm(decorrido).replace(":", " h ")} min`}
             </span>
             <span style={{ marginLeft: "auto" }} />
             <BotaoYouTube url={live.url} />
             {!replay && (
               <button type="button" className={st.botao} disabled={encerrando === "pedido"} onClick={encerrar}>
-                {encerrando === "pedido" ? "Encerrando…" : "Encerrar coleta"}
+                {encerrando === "pedido" ? "Parando…" : "Parar de acompanhar esta live"}
               </button>
             )}
             {encerrando && encerrando !== "pedido" && <span style={{ fontSize: 12.5, color: "var(--redInk)" }}>{encerrando}</span>}
@@ -140,12 +140,12 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
             <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>até agora</div>
           </div>
           {admin && <div style={kpi("var(--rose)", "var(--roseLine)")}>
-            <div style={rot}>Cota desta coleta</div>
-            <div style={valor("var(--ink)")}>{n(cota)}</div>
+            <div style={rot}>Capacidade usada</div>
+            <div style={valor("var(--ink)")} title={`${n(cota)} unidades`}>{n(cotaPct, 1)}%</div>
             <div style={{ height: 6, background: "var(--track)", borderRadius: 3, overflow: "hidden", marginTop: 9 }}>
               <div style={{ width: Math.min(100, cotaPct) + "%", height: "100%", background: "var(--accent)", transition: "width .6s cubic-bezier(.2,.8,.2,1)" }} />
             </div>
-            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 7 }}>{n(cotaPct, 1)}% da cota do dia</div>
+            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 7 }}>da capacidade do dia, por esta live</div>
           </div>}
         </div>
 
@@ -181,7 +181,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
           </div>
 
           {admin && <div className={st.cartao} style={{ marginBottom: 0, padding: "18px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ fontFamily: "var(--fonte)", fontSize: 15.5, fontWeight: 700, letterSpacing: "-.01em" }}>Coleta em andamento</div>
+            <div style={{ fontFamily: "var(--fonte)", fontSize: 15.5, fontWeight: 700, letterSpacing: "-.01em" }}>Como está sendo acompanhada</div>
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 7 }}>
                 <span style={{ fontSize: 13.5, color: "var(--ink2)" }}>Consulta de espectadores</span>
@@ -190,7 +190,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
               <div className={st.trilho}><div style={{ width: consultadas ? (ok / consultadas) * 100 + "%" : 0, height: "100%", background: "var(--aud)" }} /></div>
               <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 7 }}>{n(ok)} de {n(consultadas)} consultas com número reportado</div>
               {lead > 0 && <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 4 }}>as {n(lead)} primeiras janelas saem da conta: o YouTube ainda não reportava simultâneos</div>}
-              <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6, textWrap: "pretty" }}>A cobertura do chat, que é a declarada no relatório, tem janela e denominador próprios e só fecha no fim da coleta.</div>
+              <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6, textWrap: "pretty" }}>Quanto do chat foi acompanhado, o número declarado no relatório, tem janela e denominador próprios e só fecha no fim da live.</div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--div)", paddingTop: 13 }}>
               <div className={st.kv} style={{ fontSize: 13.5 }}><span>Pessoas distintas no chat</span><span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>só no fechamento</span></div>
@@ -198,8 +198,8 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
             </div>
             <div style={{ marginTop: "auto", background: "var(--s3)", border: "1px solid var(--line)", borderRadius: 4, padding: "13px 15px", fontSize: 13, color: "var(--ink2)", textWrap: "pretty" }}>
               {replay
-                ? "No dia, o relatório ficou pronto quando a coleta encerrou. Os dados completos estão na aba da transmissão."
-                : "O relatório final fica pronto quando a transmissão encerrar. Pode fechar a aba: quem garante a coleta é o processo."}
+                ? "No dia, o relatório ficou pronto quando a live acabou. Os dados completos estão na aba da transmissão."
+                : "O relatório final fica pronto quando a transmissão encerrar. Pode fechar a aba: a Lively continua acompanhando."}
             </div>
           </div>}
         </div>

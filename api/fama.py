@@ -31,7 +31,7 @@ except ImportError:  # extra [llm] nao instalado: a API sobe e a Fama fica desli
 
 from collector import db, yt
 
-from . import ficha, secoes, trechos
+from . import ficha, guia, secoes, trechos
 from .escopo import Escopo, base
 from .transmissoes import serie as serie_live
 
@@ -69,7 +69,7 @@ def pode(e: Escopo):
 
 # ---------------------------------------------------------------- instrucoes
 
-SISTEMA = """Você é a Fama, a assistente da Lively. A Lively coleta lives do YouTube enquanto estão no ar: audiência minuto a minuto, o chat em números agregados e os momentos em que o chat reagiu ou a audiência caiu.
+SISTEMA = """Você é a Fama, a assistente da Lively. A Lively acompanha lives do YouTube enquanto estão no ar: audiência minuto a minuto, o chat em números agregados e os momentos em que o chat reagiu ou a audiência caiu.
 
 Quem pergunta usa a Lively para entender as próprias lives e quase nunca sabe estatística. Responda em português do Brasil, em linguagem simples:
 - Dê a resposta na primeira frase. Depois, só os números que a sustentam. Detalhe só se pedirem.
@@ -79,7 +79,8 @@ Quem pergunta usa a Lively para entender as próprias lives e quase nunca sabe e
 
 Números:
 - Todo número da resposta precisa ter vindo de uma ferramenta nesta conversa. Nunca estime nem complete um número que não veio.
-- Se faltar dado, ou a coleta for parcial (campo "parcial" verdadeiro ou "acompanhada" abaixo de 90%), diga isso.
+- Se faltar dado, ou a live tiver sido acompanhada em parte (campo "parcial" verdadeiro ou "acompanhada" abaixo de 90%), diga isso.
+- Use as palavras do app: a live é acompanhada (nunca "coletada" nem "ouvida"), acompanhada em parte, perdida, marcada ou não marcada; o canal é acompanhado; o limite diário do YouTube é a capacidade, em % do dia; um link dividido tem partes.
 - Para dizer se algo foi melhor ou pior, compare com lives parecidas: mesmo canal e mesmo tipo de conteúdo (jogo com jogo, nunca jogo com compacto ou reprise). Diga com quais lives comparou. As posições da ferramenta ficha ajudam.
 - "Espectadores que escreveram" (pessoas que escreveram ÷ pico; a antiga "participação") não aparece em nenhuma tela da Lively. Só fale dele se perguntarem: diga como "1 a cada N" (N = pico ÷ pessoas que escreveram) e explique em uma frase.
 - Uma hipótese só entra se os números a sustentarem (por exemplo, a audiência de um canal rival subindo enquanto a da live cai) e precisa ser chamada de hipótese.
@@ -96,28 +97,20 @@ Escopo:
 - Para dúvidas sobre como usar a Lively ou o que um número significa, use a ferramenta ajuda.
 - Fora disso (assuntos que não são as lives nem a Lively), diga em uma frase que só ajuda com isso."""
 
-AJUDA = """Como a Lively funciona
-
-Coleta
-- A pessoa acompanha canais na página Canais. A Lively lê a agenda de cada canal sem gastar cota e começa a ouvir a live quando ela entra no ar.
-- Em "Acompanhar canal", a pessoa digita o nome do canal e escolhe entre as sugestões do YouTube (ou cola o @ ou o link). Antes de acompanhar, a Lively mostra o canal encontrado, com o link para conferir no YouTube.
-- Cada canal tem um modo: "Todas as lives" ou "Só as que eu marcar" (a chave "Ouvir" na agenda).
-- Uma live de qualquer canal também pode ser ouvida pelo link ("Ouvir live pelo link", na página Ao vivo).
-- A cota da API do YouTube é de 10 mil unidades por dia. Uma live com chat movimentado gasta perto de mil unidades por hora.
-
-Páginas
-- Início: lives no ar, a agenda das próximas 48 horas e as lives recentes.
-- Ao vivo: o que a Lively está ouvindo agora.
-- Acervo: todas as lives coletadas, com busca. Dá para marcar até 4 e abrir o Comparar.
-- Comparar: de 2 a 4 lives lado a lado, com os números de cada pilar, as curvas de espectadores e de mensagens por minuto e os picos de reação no tempo.
-- Página de uma live: "o que aconteceu", só números e gráficos. No topo, uma faixa com 5 números: pico de espectadores, média de espectadores, escreveram no chat (pessoas diferentes que mandaram mensagem), mensagens por minuto e visualizações em 24 horas. Passar o mouse num número mostra o que ele quer dizer. "Espectadores que escreveram" (a antiga "participação") não aparece na página porque é difícil de entender: se perguntarem quantos espectadores escreveram, responda com a ficha, em "1 a cada N" (para cada N pessoas assistindo no pico, 1 escreveu no chat; N = pico ÷ pessoas que escreveram), e explique em uma frase. Ela não aparece em nenhuma tela: nem na página, nem no relatório, nem no Comparar. Depois, as seções, com um menu que acompanha a rolagem: Audiência (curva de espectadores com os momentos numerados; pico, média, ao fim, início e atraso, duração), Conversa (mensagens por minuto; tom; palavras da live; perguntas; idiomas; recolhidos: moderação, emojis e marcas citadas), Momentos (picos de reação, quedas e recorde, cada um com as palavras que mais subiram no chat, o link para assistir e "Perguntar à Fama"), Enquetes (quando houver: cada enquete do chat com a hora, a pergunta, os votos, todas as opções em % e "Assistir" no ponto do vídeo), Público (pessoas por quantidade de mensagens, quem escreveu uma vez, os 10% mais ativos, membros, apoio) e Depois da live (views ao fim, em +1 h, +6 h, 24 h e dias depois, curtidas, comentários e trocas de título ou thumbnail) e, por último, Quando a live mudou (quando o canal passou outra coisa no mesmo vídeo, como a CazéTV emendando um compacto ou o pós-jogo: a hora da troca, de qual transmissão para qual, quantos assistiam nos 5 min antes e nos 5 min depois, e cada parte com horário, duração, pico, média, mensagens por minuto e o link para a página dela; o botão "Ver no relatório" abre essa parte no relatório da Fama, ou "Gerar relatório" se ainda não há um com ela). A Lively divide sozinha quando o canal troca o título do link; quando não troca, ou quando a hora ficou errada, quem adicionou o canal (e o admin) marca em "Mais ▾ > Marcar quando a live mudou" ou no botão "Ajustar" da seção: clica no gráfico de audiência do link inteiro na hora da troca (ou digita a hora), pode marcar mais de uma troca e dar nome a cada parte (ex.: "Pós-jogo"), que vira o nome dela em toda a Lively. Nenhum dado é apagado: cada parte só lê o seu pedaço. "Voltar ao automático" desfaz a marcação. Quem só recebeu o canal compartilhado vê as partes, mas não muda. Nos gráficos, os momentos são círculos numerados e as enquetes, quadrados na base; clicar num deles leva ao item na seção. No fim da página, o botão "Comparar com outras lives" abre o Comparar com a live já marcada (falta escolher pelo menos mais uma). O selo ao lado do título diz quanto da live foi ouvido.
-- No topo da live: "Assistir no YouTube", "Compartilhar" (exporta os números em .csv ou .json, ou publica um link público, que só mostra números agregados), "Mais" ("Ver como foi ao vivo" repassa a live minuto a minuto; "Comparar com outras lives"; "Descartar coleta") e o relatório da Fama.
+AJUDA_TELAS = """Onde fica cada coisa no app
+- Menu lateral, nesta ordem: Início, Canais, Agenda, Ao vivo, Acervo, Relatórios (só com a Fama), Guia e, para o admin, Sistema. Lido de cima para baixo, ele segue a vida de uma live.
+- Início: avisos só quando há algo a fazer (live no ar sem ser acompanhada, dia que passa da capacidade, a Lively em pausa) e uma porta para cada espaço, com um número. Numa conta que ainda não acompanhou nenhuma live, o Início mostra três primeiros passos: acompanhar um canal, marcar as lives na Agenda e abrir a primeira live acompanhada.
+- Canais: os canais acompanhados e quantos o plano permite ("5 de 10 canais do plano"). Em "+ Acompanhar canal", a pessoa digita o nome do canal e escolhe entre as sugestões do YouTube (ou cola o @ ou o link). Antes de acompanhar, a Lively mostra o canal encontrado, com o link para conferir no YouTube. Na página de um canal ficam o modo ("Todas as lives" ou "Só as que eu marcar"), o pico de cada live e a lista das lives, com filtros por situação.
+- Agenda: as próximas lives de todos os canais, agrupadas pelo dia da capacidade (das 5h às 5h), cada uma com a chave "Acompanhar" e quanto deve usar da capacidade do dia. No topo, a barra da capacidade de hoje e dos próximos dias: o que já foi usado, as lives marcadas da pessoa, as de outras contas (somadas, sem nome) e a leitura da agenda. "Acompanhar live pelo link" fica na Agenda, no Ao vivo e nos primeiros passos do Início.
+- Ao vivo: o que a Lively está acompanhando agora e o que está no ar sem ser acompanhado ("Acompanhar agora").
+- Acervo: todas as lives acompanhadas, com busca. Dá para marcar até 4 e abrir o Comparar.
+- Comparar (fora do menu; abre pelo Acervo, pela página da live e pela do canal): de 2 a 4 lives lado a lado, com os números de cada pilar, as curvas de espectadores e de mensagens por minuto e os picos de reação no tempo.
+- Guia: o texto de "Como a Lively funciona", acima, com um índice no topo que leva a cada seção; cada conta vê só o que vale para o plano dela. O "?" do topo abre o Guia, e "Refazer o tour" fica nele. O tour abre sozinho na primeira entrada de cada conta.
+- Página de uma live: "o que aconteceu", só números e gráficos. No topo, uma faixa com 5 números: pico de espectadores, média de espectadores, escreveram no chat (pessoas diferentes que mandaram mensagem), mensagens por minuto e visualizações em 24 horas. Passar o mouse num número mostra o que ele quer dizer. "Espectadores que escreveram" (a antiga "participação") não aparece na página porque é difícil de entender: se perguntarem quantos espectadores escreveram, responda com a ficha, em "1 a cada N" (para cada N pessoas assistindo no pico, 1 escreveu no chat; N = pico ÷ pessoas que escreveram), e explique em uma frase. Ela não aparece em nenhuma tela: nem na página, nem no relatório, nem no Comparar. Depois, as seções, com um menu que acompanha a rolagem: Audiência (curva de espectadores com os momentos numerados; pico, média, ao fim, início e atraso, duração), Conversa (mensagens por minuto; tom; palavras da live; perguntas; idiomas; recolhidos: moderação, emojis e marcas citadas), Momentos (picos de reação, quedas e recorde, cada um com as palavras que mais subiram no chat, o link para assistir e "Perguntar à Fama"), Enquetes (quando houver: cada enquete do chat com a hora, a pergunta, os votos, todas as opções em % e "Assistir" no ponto do vídeo), Público (pessoas por quantidade de mensagens, quem escreveu uma vez, os 10% mais ativos, membros, apoio) e Depois da live (views ao fim, em +1 h, +6 h, 24 h e dias depois, curtidas, comentários e trocas de título ou thumbnail) e, por último, Quando a live mudou (quando o canal passou outra coisa no mesmo vídeo, como a CazéTV emendando um compacto ou o pós-jogo: a hora da troca, de qual transmissão para qual, quantos assistiam nos 5 min antes e nos 5 min depois, e cada parte com horário, duração, pico, média, mensagens por minuto e o link para a página dela; o botão "Ver no relatório" abre essa parte no relatório da Fama, ou "Gerar relatório" se ainda não há um com ela). A Lively divide sozinha quando o canal troca o título do link; quando não troca, ou quando a hora ficou errada, quem adicionou o canal (e o admin) marca em "Mais ▾ > Marcar quando a live mudou" ou no botão "Ajustar" da seção: clica no gráfico de audiência do link inteiro na hora da troca (ou digita a hora), pode marcar mais de uma troca e dar nome a cada parte (ex.: "Pós-jogo"), que vira o nome dela em toda a Lively. Nenhum dado é apagado: cada parte só lê o seu pedaço. "Voltar ao automático" desfaz a marcação. Quem só recebeu o canal compartilhado vê as partes, mas não muda. Nos gráficos, os momentos são círculos numerados e as enquetes, quadrados na base; clicar num deles leva ao item na seção. No fim da página, o botão "Comparar com outras lives" abre o Comparar com a live já marcada (falta escolher pelo menos mais uma). O selo ao lado do título ("78% acompanhada") diz quanto da live foi acompanhado.
+- No topo da live: "Assistir no YouTube", "Compartilhar" (exporta os números em .csv ou .json, ou publica um link público, que só mostra números agregados), "Mais" ("Ver como foi ao vivo" repassa a live minuto a minuto; "Comparar com outras lives"; "Descartar live") e o relatório da Fama.
 - Fora da página, só com a Fama: inscritos do canal antes e depois da live e as lives anteriores do canal. Interpretar e comparar também é com a Fama e o relatório.
-- Um link do YouTube que transmitiu mais de um conteúdo (jogo e pós-jogo, por exemplo) vira partes (trechos), e cada parte tem a própria página e o próprio relatório; o relatório de cada parte tem a seção "Quando a live mudou", com as partes lado a lado e a troca. A página do link inteiro lista os relatórios das partes em "Relatórios ▾". "Ajustar quando a live mudou" muda a hora da troca e o nome das partes.
-- O "?" no topo abre o tutorial: um passo a passo rápido pelo menu, pela Fama e pela conta. Ele abre sozinho na primeira entrada de cada conta.
-
-Créditos da Fama
-- Cada conta do plano Empresarial tem 300 créditos por mês, que renovam no dia 1. Uma pergunta gasta 1, um relatório 5 (já com a comparação) e refazer a comparação com outro grupo 2. O saldo aparece em "Sua conta".
+- Um link do YouTube que transmitiu mais de um conteúdo (jogo e pós-jogo, por exemplo) vira partes, e cada parte tem a própria página e o próprio relatório; o relatório de cada parte tem a seção "Quando a live mudou", com as partes lado a lado e a troca. A página do link inteiro lista os relatórios das partes em "Relatórios ▾". "Ajustar quando a live mudou" muda a hora da troca e o nome das partes.
+- Se a pessoa usar palavras antigas do app: "slot" é um lugar no plano (um canal), "cota" é a capacidade, "coletada" e "ouvida" são acompanhada, "parcial" e "ouvida em parte" são acompanhada em parte, "não escolhida" é não marcada e "trecho" é parte.
 
 Relatórios
 - O relatório é "o que significa", para entregar a quem não usa a Lively. Na página de uma live, "Gerar relatório" pede à Fama: resumo, como a live se saiu contra as lives parecidas do canal (medianas e posição; sem parecidas, todas do canal), momentos para assistir (cada um com o assunto do chat naquele minuto), audiência, chat, público e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos. "Ver na live" leva de cada seção do relatório para o mesmo lugar na página da live.
@@ -125,12 +118,12 @@ Relatórios
 - "Baixar PDF" salva o relatório; "Publicar link" cria um link público com ele.
 
 Planos
-- Gratuito: 1 canal próprio. Pesquisador: 10 canais. Empresarial: 4 canais e a Fama. Visitante: 3 canais por 7 dias.
-- O app não tem página de planos nem de preços: para mudar de plano, a pessoa fala com a equipe da Lively.
+- O app não tem página de planos nem de preços: para mudar de plano, a pessoa fala com a equipe da Lively."""
 
-Privacidade
-- Quem escreve no chat é guardado com um código, nunca com o nome.
-- Para explicar um momento, a Fama lê uma amostra do que foi escrito naquela janela, sem saber quem escreveu. O resto do chat ela só vê em números."""
+
+def ajuda_texto():
+    """O Guia do app (o mesmo texto da página Guia) e, depois, onde fica cada coisa."""
+    return "Como a Lively funciona (o texto do Guia do app)\n\n" + guia.texto() + "\n\n" + AJUDA_TELAS
 
 
 # ---------------------------------------------------------------- utilitarios
@@ -469,7 +462,7 @@ def ferramentas(e: Escopo):
             tema: assunto da dúvida, se houver (por exemplo "espectadores que escreveram" ou "planos").
         """
         defs = [f"- {m['rotulo']}: {m['descricao']}" for m in ficha.definicoes()]
-        return AJUDA + "\n\nMétricas da ficha\n" + "\n".join(defs)
+        return ajuda_texto() + "\n\nMétricas da ficha\n" + "\n".join(defs)
 
     return [listar_lives, ficha_live, comparar, audiencia, momentos, mensagens_do_momento, concorrencia, chat_agregado,
             pessoas_e_apoio, video_e_canal, ajuda]

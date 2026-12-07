@@ -14,7 +14,7 @@ from collector import config, db, acompanhamento, yt
 from ..deps import LIMITE_SLOTS, conexao, escopo
 from ..escopo import Escopo
 from ..transmissoes import lives_do_canal, mesmo_conteudo, outro_link, resumo_live, vai_coletar
-from .lives import cota_por_dia
+from .lives import COTA_DIA, _estimar, cota_por_dia
 
 router = APIRouter(tags=["canais"])
 
@@ -158,6 +158,7 @@ def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
     """
     agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     proximas, recentes = [], []
+    ouvidas, custos = 0, {}
     so_avulsas = con.execute(
         """SELECT DISTINCT c.* FROM canal c JOIN live l ON l.canal_id = c.canal_id
            WHERE l.avulsa = 1 AND NOT (c.acompanhado = 1 AND c.removido_em IS NULL)""").fetchall()
@@ -170,13 +171,20 @@ def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
             item = {"canal_id": c["canal_id"], "canal": c["nome"], **resumo_live(l)}
             no_ar_sem_escolha = l["estado"] == "nao_escolhida" and l["status"] == "ao_vivo"
             if l["estado"] == "no_ar" or no_ar_sem_escolha or (l["estado"] == "agendada" and (l["agendada_para"] or "") >= agora[:16]):
+                # quanto a live deve gastar da capacidade do dia, ouvida ou nao (a Agenda mostra ao lado da chave)
+                if l["estado"] != "no_ar":
+                    item["custo"] = _estimar(con, c["canal_id"], custos)[4]
                 proximas.append(item)
             elif l["estado"] in ("coletada", "parcial", "perdida") and not l["_descarte"]:
                 recentes.append(item)
+                ouvidas += l["estado"] != "perdida"
     proximas.sort(key=lambda x: (not x["ao_vivo"], x["agendada_para"] or ""))
     recentes.sort(key=lambda x: x["inicio"] or x["agendada_para"] or "", reverse=True)
-    # a agenda inteira (nao so as 6 primeiras): e nela que se escolhe o que coletar
-    return {"proximas": proximas, "recentes": recentes[:5], "cota": cota_por_dia(con, e)}
+    # a agenda inteira: e nela que se escolhe o que ouvir. `ouvidas` e a
+    # ultima ouvida alimentam o Inicio (conta nova ou porta do Acervo)
+    ultima = next((r for r in recentes if r["estado"] != "perdida"), None)
+    return {"proximas": proximas, "recentes": recentes[:5], "ouvidas": ouvidas, "ultima_ouvida": ultima,
+            "cota": cota_por_dia(con, e), "limite": COTA_DIA}
 
 
 # ---------------------------------------------------- acompanhar: busca e previa
@@ -293,7 +301,7 @@ def acompanhar(corpo: NovoCanal, con: sqlite3.Connection = Depends(conexao), e: 
                 return _visao_canal(con, _canal_ou_404(con, canal_id), e)
             raise HTTPException(409, "Esse canal já é acompanhado por outra conta. Peça ao administrador para compartilhá-lo com você.")
     if not ja_acompanhado and em_uso >= LIMITE_SLOTS:
-        raise HTTPException(409, f"Todos os {LIMITE_SLOTS} slots do plano estão em uso.")
+        raise HTTPException(409, f"A Lively já acompanha {LIMITE_SLOTS} canais, o máximo. Pare de acompanhar um para abrir espaço.")
     if e.limite_proprio and not ja_acompanhado and _slots(con, e)["em_uso"] >= e.limite_proprio:
         n = e.limite_proprio
         raise HTTPException(409, f"Seu plano acompanha até {n} {'canal' if n == 1 else 'canais'}. Pare de acompanhar um para abrir espaço.")

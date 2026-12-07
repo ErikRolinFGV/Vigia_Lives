@@ -11,6 +11,8 @@ import { Replay } from "./pages/live/AoVivo";
 import { Publico } from "./pages/Publico";
 import { Comparar } from "./pages/Comparar";
 import { Registro } from "./pages/Registro";
+import { Agenda } from "./pages/Agenda";
+import { Guia } from "./pages/Guia";
 import { RelatorioPagina, Relatorios } from "./pages/Relatorios";
 
 export function App() {
@@ -26,12 +28,14 @@ export function App() {
         <Route path="acervo" element={<Acervo />} />
         <Route path="relatorios" element={<Relatorios />} />
         <Route path="relatorios/:id" element={<RelatorioPagina />} />
+        <Route path="agenda" element={<Agenda />} />
         <Route path="aovivo" element={<NoAr />} />
         <Route path="canais" element={<Canais />} />
         <Route path="canais/:id" element={<CanalPagina />} />
         <Route path="lives/:id" element={<LivePagina />} />
         <Route path="lives/:id/replay" element={<Replay />} />
         <Route path="comparar" element={<Comparar />} />
+        <Route path="guia" element={<Guia />} />
         <Route path="registro" element={<Registro />} />
       </Route>
       <Route path="*" element={<Navigate to="/yt/inicio" replace />} />

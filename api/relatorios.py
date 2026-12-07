@@ -90,12 +90,12 @@ def dados(e: Escopo, video_id):
     sem_leitura = sum(1 for x in (s["esp"] if s else []) if x is None)
     ressalvas = []
     if f["trecho"]:
-        ressalvas.append(f"{f.get('trecho_n') or ''}º trecho do link ({_hora(ini, 0)} às {_hora(ini, dur or 0)})".strip())
-    ressalvas.append(f"{_n(v.get('acompanhada'), 0)}% da transmissão acompanhada" if v.get("acompanhada") is not None else "Cobertura não medida")
+        ressalvas.append(f"{f.get('trecho_n') or ''}ª parte do link ({_hora(ini, 0)} às {_hora(ini, dur or 0)})".strip())
+    ressalvas.append(f"{_n(v.get('acompanhada'), 0)}% da live acompanhada" if v.get("acompanhada") is not None else "Sem medida de quanto foi acompanhado")
     if s:
         ressalvas.append(f"{sem_leitura} {'minuto' if sem_leitura == 1 else 'minutos'} sem leitura de audiência")
     if f["parcial"]:
-        ressalvas.append("Coleta parcial: os totais podem estar abaixo do real")
+        ressalvas.append("Acompanhada em parte: os totais podem estar abaixo do real")
 
     return {
         "cab": {"video_id": video_id, "nome": _rotulo(f), "titulo": f["titulo"], "canal": f["canal"], "canal_id": f["canal_id"],
@@ -166,7 +166,7 @@ Regras:
 - Horários no relógio de Brasília, como no campo "hora" (ex.: 21h32).
 - Cada item de "momentos" traz "amostra_do_chat": o que foi escrito naquela janela, sem quem escreveu (a mesma mensagem repetida vem uma vez, com "vezes"). Em "contextos", escreva para cada momento, com o mesmo "t", uma frase de até 15 palavras com o assunto do chat ali (ex.: "Torcida reagindo à eliminação nos pênaltis."). Resuma com as suas palavras: não copie mensagens, não repita ofensas e não fale de quem escreveu. Se a amostra não deixar o assunto claro, escreva "O chat não deixa claro o motivo."
 - Fora dos contextos, não invente o motivo de uma reação.
-- Só cite ressalvas no resumo se a coleta for parcial ("parcial" verdadeiro) ou acompanhada abaixo de 90%.
+- Só cite ressalvas no resumo se a live foi acompanhada em parte ("parcial" verdadeiro) ou menos de 90% dela foi acompanhada. Diga "acompanhada", nunca "coletada" nem "ouvida".
 - "resumo": exatamente 3 itens, cada um com até 25 palavras, o mais importante primeiro.
 - "audiencia", "chat", "publico": um parágrafo de até 60 palavras cada, sobre o que os números daquela seção mostram.
 - "mudanca": se o JSON tiver "mudanca", esta live é uma parte de um link em que o canal mudou o que transmitia (ex.: o jogo virou pós-jogo, com quem já estava assistindo). Escreva um parágrafo de até 70 palavras, do ponto de vista desta parte ("parte" diz qual é ela): quando e para o quê a transmissão mudou, quanto da audiência seguiu depois da troca ("depois_pct" é a média dos 5 min depois sobre a dos 5 min antes) e como os números desta parte ficam ao lado dos da outra. Chame cada parte pelo "nome". Não diga que as pessoas saíram ou ficaram: a Lively mede quantas assistiam, não quem. Sem "mudanca" no JSON, devolva ""."""
@@ -325,7 +325,7 @@ def _grupo(fs, f, modo, ids=None):
     if modo == "parecidas":
         grupo = [x for x in fs if x["id"] != f["id"] and x["canal_id"] == f["canal_id"] and _tipo(x) == _tipo(f)
                  and x["categoria"] == f["categoria"] and not x["parcial"] and not x["curta"]]
-        rotulo = f"{'jogos' if _tipo(f) == 'jogo' else 'lives'} parecidos do canal {f['canal']}, com coleta completa"
+        rotulo = f"{'jogos' if _tipo(f) == 'jogo' else 'lives'} parecidos do canal {f['canal']}, acompanhadas inteiras"
     elif modo == "canal":
         grupo = [x for x in fs if x["id"] != f["id"] and x["canal_id"] == f["canal_id"] and not x["curta"]]
         rotulo = f"todas as lives do canal {f['canal']}"
