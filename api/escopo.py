@@ -10,6 +10,9 @@ que expira) tem um espaco proprio, mais o que o admin compartilhar com elas:
   canal parcial   canal de que ele so colou lives pelo link: a pagina do
                   canal mostra so essas
   live visivel    de canal visivel, ou colada pelo link por ele (live_acesso)
+  recorte         num canal com recorte, das lives que ja tinham acabado so
+                  as escolhidas (python -m api.acessos recorte); as que vem
+                  depois aparecem normalmente
 
 O que se faz numa live (marcar para coleta, encerrar, descartar, publicar,
 gerar dossie) vale em toda live visivel. Configuracao do canal (modo de
@@ -23,6 +26,7 @@ middleware de api/main.py). As listas (canais, agenda, fichas, coletas em
 andamento) filtram no proprio router, com Escopo.
 """
 import re
+from datetime import datetime, timedelta
 
 # visitante pode ter ate tantos canais proprios acompanhados (a cota do YouTube e
 # uma so para todo mundo; o limite geral do plano continua valendo). O usuario
@@ -55,6 +59,8 @@ class Escopo:
         self.limite_proprio = (SLOTS_VISITANTE if self.papel == "visitante"
                                else CANAIS_POR_PLANO.get(self.plano or "gratuito") if self.papel == "usuario" else None)
         self.proprios, self.compartilhados, self.soltas, self.parciais = set(), set(), set(), set()
+        # canal -> (lives que ja tinham acabado no recorte, as escolhidas delas)
+        self.recorte = {}
         if self.admin:
             return
         u = self.usuario
@@ -64,6 +70,17 @@ class Escopo:
                               WHERE a.usuario = ?""", (u,)).fetchall()
         self.soltas = {r[0] for r in rows}
         self.parciais = {r[1] for r in rows} - self.proprios - self.compartilhados
+        for canal_id, desde in con.execute("SELECT canal_id, desde FROM recorte WHERE usuario = ?", (u,)).fetchall():
+            # agendada que nao subiu ate 6 h depois do horario tambem e antiga
+            limite_agendada = (datetime.fromisoformat(desde) - timedelta(hours=6)).isoformat(timespec="seconds")
+            antigas = {r[0] for r in con.execute(
+                """SELECT video_id FROM live WHERE canal_id = ? AND status != 'ao_vivo'
+                   AND CASE WHEN status = 'agendada' THEN agendada_para < ?
+                            ELSE COALESCE(fim_real, inicio_real, agendada_para, criado_em) < ? END""",
+                (canal_id, limite_agendada, desde))}
+            escolhidas = {r[0] for r in con.execute(
+                "SELECT video_id FROM recorte_live WHERE usuario = ? AND canal_id = ?", (u, canal_id))}
+            self.recorte[canal_id] = (antigas, escolhidas)
 
     def canal(self, canal_id):
         """Ve o canal inteiro."""
@@ -73,7 +90,17 @@ class Escopo:
         return self.canal(canal_id) or canal_id in self.parciais
 
     def live(self, video_id, canal_id):
+        if canal_id in self.recorte and not self._no_recorte(video_id, canal_id):
+            return False
         return self.canal(canal_id) or base(video_id) in self.soltas
+
+    def _no_recorte(self, video_id, canal_id):
+        antigas, escolhidas = self.recorte[canal_id]
+        v = base(video_id)
+        if v not in antigas:
+            return True
+        # a parte escolhida; o video inteiro, se ele ou alguma parte dele foi escolhido
+        return video_id in escolhidas or v in escolhidas or (video_id == v and any(base(x) == v for x in escolhidas))
 
     def gerencia(self, canal_id):
         """Pode mudar a configuracao do canal."""

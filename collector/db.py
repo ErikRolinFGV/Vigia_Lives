@@ -242,6 +242,15 @@ def migrar(con):
     CREATE TABLE IF NOT EXISTS live_acesso (
         usuario TEXT NOT NULL, video_id TEXT NOT NULL, em TEXT NOT NULL,
         PRIMARY KEY (usuario, video_id));
+    -- recorte (08/12/2026): a conta ve o canal normalmente, mas das lives que
+    -- ja tinham acabado em `desde` so as escolhidas em recorte_live (live
+    -- inteira ou parte, "V~2"). Feito para a conta de demonstracao.
+    CREATE TABLE IF NOT EXISTS recorte (
+        usuario TEXT NOT NULL, canal_id TEXT NOT NULL, desde TEXT NOT NULL,
+        PRIMARY KEY (usuario, canal_id));
+    CREATE TABLE IF NOT EXISTS recorte_live (
+        usuario TEXT NOT NULL, canal_id TEXT NOT NULL, video_id TEXT NOT NULL,
+        PRIMARY KEY (usuario, video_id));
     """)
     # avisos e erros do servico, dos coletores e da API (collector/registro.py):
     # o que o admin le na pagina Registro quando a Lively roda numa VM

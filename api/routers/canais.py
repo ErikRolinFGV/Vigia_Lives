@@ -82,9 +82,8 @@ def _com_outro_link(resumos):
 
 def _visao_canal(con, c, e: Escopo):
     lives = lives_do_canal(con, c["canal_id"])
-    # canal de que a conta so colou lives pelo link: so essas aparecem
-    if not e.canal(c["canal_id"]):
-        lives = [l for l in lives if e.live(l["video_id"], c["canal_id"])]
+    # canal de que a conta so colou lives pelo link, ou com recorte: so as que ela ve
+    lives = [l for l in lives if e.live(l["video_id"], c["canal_id"])]
     # descartada nao entra em total nenhum do canal
     coletadas = [l for l in lives if l["estado"] in ("coletada", "parcial") and not l["_descarte"]]
     # no ar = o YouTube diz que esta no ar, com ou sem coletor. Sem coletor

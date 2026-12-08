@@ -21,6 +21,9 @@ A conta fixa sempre tem plano: gratuito (1 canal), pesquisador (10) ou
 empresarial (4); os limites ficam em api/escopo.py.
     python -m api.acessos compartilhar cazetv @cazetv     # canal seu, com historico
     python -m api.acessos descompartilhar cazetv @cazetv
+    python -m api.acessos passar ana @cazetv              # o canal fica com a conta: ela gerencia
+    python -m api.acessos recorte ana @cazetv ID ID~2 ... # das lives que ja acabaram, so estas
+    python -m api.acessos sem-recorte ana @cazetv
     python -m api.acessos listar
     python -m api.acessos senha cazetv                    # gera outra senha
     python -m api.acessos revogar cazetv                  # derruba na hora
@@ -329,6 +332,67 @@ def descompartilhar(con, usuario, ref):
     return c
 
 
+def passar(con, usuario, ref):
+    """
+    O canal passa a ser da conta: ela muda o modo, a foto e as partes, e ele
+    conta no plano dela. O admin continua vendo e fazendo tudo.
+    """
+    from .escopo import Escopo
+    c, u = _canal(con, ref), conta(con, usuario)
+    if not u:
+        raise ValueError(f"'{usuario}' não existe")
+    if u["papel"] == "admin":
+        raise ValueError(f"'{usuario}' é admin: já gerencia todos os canais")
+    dono = con.execute("SELECT dono FROM canal WHERE canal_id = ?", (c["canal_id"],)).fetchone()[0]
+    if dono == u["usuario"]:
+        return c
+    if dono:
+        raise ValueError(f"{c['nome']} já é de '{dono}'")
+    limite = Escopo(con, dict(u)).limite_proprio
+    em_uso = con.execute("SELECT COUNT(*) FROM canal WHERE dono = ? AND acompanhado = 1 AND removido_em IS NULL",
+                         (u["usuario"],)).fetchone()[0]
+    if limite is not None and em_uso >= limite:
+        raise ValueError(f"'{usuario}' já usa os {limite} canais do plano")
+    con.execute("UPDATE canal SET dono = ? WHERE canal_id = ?", (u["usuario"], c["canal_id"]))
+    con.commit()
+    return c
+
+
+def recortar(con, usuario, ref, ids):
+    """
+    Das lives do canal que já acabaram, a conta só vê `ids` (a live inteira ou
+    uma parte, "V~2"); as que vierem depois aparecem normalmente. Rodar de novo
+    troca a escolha e mantém a data do primeiro recorte.
+    """
+    c, u = _canal(con, ref), conta(con, usuario)
+    if not u:
+        raise ValueError(f"'{usuario}' não existe")
+    if u["papel"] == "admin":
+        raise ValueError(f"'{usuario}' é admin: vê tudo")
+    do_canal = {r[0] for r in con.execute("SELECT video_id FROM live WHERE canal_id = ?", (c["canal_id"],))}
+    fora = [i for i in ids if i.split("~")[0] not in do_canal]
+    if fora:
+        raise ValueError(f"não são lives de {c['nome']}: {', '.join(fora)}")
+    con.execute("INSERT OR IGNORE INTO recorte (usuario, canal_id, desde) VALUES (?, ?, ?)",
+                (u["usuario"], c["canal_id"], db.agora()))
+    con.execute("DELETE FROM recorte_live WHERE usuario = ? AND canal_id = ?", (u["usuario"], c["canal_id"]))
+    con.executemany("INSERT INTO recorte_live (usuario, canal_id, video_id) VALUES (?, ?, ?)",
+                    [(u["usuario"], c["canal_id"], i) for i in dict.fromkeys(ids)])
+    con.commit()
+    desde = con.execute("SELECT desde FROM recorte WHERE usuario = ? AND canal_id = ?",
+                        (u["usuario"], c["canal_id"])).fetchone()[0]
+    return c, desde
+
+
+def sem_recorte(con, usuario, ref):
+    c = _canal(con, ref)
+    u = usuario.strip().lower()
+    con.execute("DELETE FROM recorte WHERE usuario = ? AND canal_id = ?", (u, c["canal_id"]))
+    con.execute("DELETE FROM recorte_live WHERE usuario = ? AND canal_id = ?", (u, c["canal_id"]))
+    con.commit()
+    return c
+
+
 # ---------------------------------------------------------------- linha de comando
 
 def _hora_local(iso):
@@ -380,6 +444,16 @@ def main():
         x = sub.add_parser(nome, help=ajuda)
         x.add_argument("usuario")
         x.add_argument("canal", help="@handle ou id UC... de um canal que o banco já conhece")
+    x = sub.add_parser("passar", help="o canal passa a ser da conta (ela gerencia; conta no plano dela)")
+    x.add_argument("usuario")
+    x.add_argument("canal")
+    x = sub.add_parser("recorte", help="das lives do canal que já acabaram, a conta só vê estas")
+    x.add_argument("usuario")
+    x.add_argument("canal")
+    x.add_argument("lives", nargs="+", help="id da live ou da parte (V~2)")
+    x = sub.add_parser("sem-recorte", help="a conta volta a ver todas as lives do canal")
+    x.add_argument("usuario")
+    x.add_argument("canal")
     a = p.parse_args()
 
     con = db.conectar()
@@ -421,6 +495,16 @@ def main():
         elif a.cmd == "descompartilhar":
             c = descompartilhar(con, a.usuario, a.canal)
             print(f"{c['nome']} saiu do espaço de {a.usuario}")
+        elif a.cmd == "passar":
+            c = passar(con, a.usuario, a.canal)
+            print(f"{c['nome']} agora é de {a.usuario}: ele muda o modo, a foto e as partes")
+        elif a.cmd == "recorte":
+            c, desde = recortar(con, a.usuario, a.canal, a.lives)
+            print(f"{a.usuario} vê {len(dict.fromkeys(a.lives))} das lives de {c['nome']} que acabaram antes de "
+                  f"{_hora_local(desde)}, e todas as de depois")
+        elif a.cmd == "sem-recorte":
+            c = sem_recorte(con, a.usuario, a.canal)
+            print(f"{a.usuario} volta a ver todas as lives de {c['nome']}")
         elif a.cmd == "listar":
             linhas = [conta(con, u) for (u,) in con.execute("SELECT usuario FROM acesso ORDER BY criado_em")]
             if not linhas:
