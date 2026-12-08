@@ -6,6 +6,7 @@ import type { MouseEvent } from "react";
 import { api } from "../api/client";
 import type { CotaDia, LiveResumo, ModoColeta } from "../api/types";
 import { dataCurta, hora, n } from "../lib/format";
+import { avisarCapacidade } from "./Capacidade";
 
 /** Ouvir / não ouvir uma live agendada; "Ouvir agora" numa live no ar que ninguém marcou. */
 export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo["estado"] | null; ao_vivo: boolean; coletar: boolean }; mudou: () => void }) {
@@ -20,6 +21,7 @@ export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo
     setErro("");
     try {
       await api(`/lives/${l.id}/coletar`, { method: "PUT", body: JSON.stringify({ coletar: agora ? true : !l.coletar }) });
+      avisarCapacidade();
       mudou();
     } catch (err) {
       setErro((err as Error).message);
@@ -62,6 +64,7 @@ export function SeletorModo({ canalId, modo, mudou, pode }: { canalId: string; m
     setErro("");
     try {
       await api(`/canais/${canalId}/modo`, { method: "PUT", body: JSON.stringify({ modo: m }) });
+      avisarCapacidade();
       mudou();
     } catch (err) {
       setErro((err as Error).message);

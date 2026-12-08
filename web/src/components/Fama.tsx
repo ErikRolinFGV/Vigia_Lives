@@ -344,6 +344,11 @@ function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => voi
   );
 }
 
+/** Abre o painel da Fama de qualquer tela, sem pergunta pronta. */
+export function abrirFama() {
+  window.dispatchEvent(new CustomEvent("lively:fama", { detail: null }));
+}
+
 /** O botão do canto e o painel. Fica no AppLayout: a conversa sobrevive à troca de página. */
 export function Fama() {
   const [aberto, setAberto] = useState(false);
@@ -353,9 +358,9 @@ export function Fama() {
   const fecharPainel = useCallback(() => setAberto(false), []);
   useEffect(() => {
     const ouvir = (e: Event) => {
-      const d = (e as CustomEvent<{ pergunta: string; lives?: string[] }>).detail;
-      if (!d?.pergunta) return;
-      setPedido(p => ({ pergunta: d.pergunta, lives: d.lives ?? [], n: (p?.n ?? 0) + 1 }));
+      const d = (e as CustomEvent<{ pergunta: string; lives?: string[] } | null>).detail;
+      // sem pergunta: só abre o painel (atalho do Início)
+      if (d?.pergunta) setPedido(p => ({ pergunta: d.pergunta, lives: d.lives ?? [], n: (p?.n ?? 0) + 1 }));
       setMontado(true);
       setAberto(true);
     };

@@ -3,7 +3,6 @@ import { AppLayout, Protegido } from "./components/AppLayout";
 import { Login } from "./pages/Login";
 import { Inicio } from "./pages/Inicio";
 import { Acervo } from "./pages/Acervo";
-import { NoAr } from "./pages/NoAr";
 import { Canais } from "./pages/Canais";
 import { CanalPagina } from "./pages/Canal";
 import { LivePagina } from "./pages/live/LivePagina";
@@ -29,7 +28,8 @@ export function App() {
         <Route path="relatorios" element={<Relatorios />} />
         <Route path="relatorios/:id" element={<RelatorioPagina />} />
         <Route path="agenda" element={<Agenda />} />
-        <Route path="aovivo" element={<NoAr />} />
+        {/* o "Ao vivo" virou a primeira lista do Início (07/12/2026) */}
+        <Route path="aovivo" element={<Navigate to="/yt/inicio" replace />} />
         <Route path="canais" element={<Canais />} />
         <Route path="canais/:id" element={<CanalPagina />} />
         <Route path="lives/:id" element={<LivePagina />} />

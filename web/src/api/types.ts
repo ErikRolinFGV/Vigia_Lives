@@ -128,8 +128,9 @@ export type CotaDia = {
   pico_simultaneas: number; pico_em: string | null;
 };
 export type Agenda = {
+  // recentes: as últimas 5 acompanhadas (Início, "Acabaram de acontecer"); ouvidas: quantas a conta já acompanhou
   proximas: ItemAgenda[]; recentes: ItemAgenda[]; cota: CotaDia[]; limite: number;
-  ouvidas: number; ultima_ouvida: ItemAgenda | null;   // para o Início: conta nova e porta do Acervo
+  ouvidas: number; ultima_ouvida: ItemAgenda | null;
 };
 
 /** Só o admin: a capacidade do dia em unidades (Sistema). */

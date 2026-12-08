@@ -12,6 +12,7 @@ import { api } from "../api/client";
 import type { CanalDetalhe, CanalSugestao } from "../api/types";
 import { apelido } from "../lib/format";
 import { Erro } from "./basicos";
+import { avisarCapacidade } from "./Capacidade";
 import { CanalAvatar } from "./CanalFoto";
 import { Item } from "./ModaisCanal";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
@@ -103,6 +104,7 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
     setEnviando(true); setErro("");
     try {
       setCanal(await api<CanalDetalhe>("/canais", { method: "POST", body: JSON.stringify({ handle: escolhido.id }) }));
+      avisarCapacidade();
       adicionado();
       setEtapa("pronto");
     } catch (e) {

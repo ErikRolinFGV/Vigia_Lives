@@ -10,7 +10,7 @@
           "itens": [
             { "titulo": "Canais", "texto": "Você escolhe os canais, e a Lively segue a agenda deles." },
             { "titulo": "Agenda", "texto": "Você marca as lives que quer acompanhar." },
-            { "titulo": "Ao vivo", "texto": "No ar, a Lively acompanha o chat e a audiência, mesmo com o app fechado." },
+            { "titulo": "No ar", "texto": "A Lively acompanha o chat e a audiência, mesmo com o app fechado." },
             { "titulo": "Acervo", "texto": "Quando a live acaba, ela fica guardada com os números e gráficos." },
             { "titulo": "Relatórios", "planos": ["empresarial"], "texto": "A Fama escreve o que os números significam." }
           ]
@@ -22,7 +22,7 @@
       "titulo": "Capacidade",
       "destaque": true,
       "blocos": [
-        { "tipo": "texto", "texto": "Cada dia tem uma capacidade, e cada live acompanhada usa uma parte dela. A Agenda mostra quanto de cada dia já está reservado e quanto cada live deve usar." },
+        { "tipo": "texto", "texto": "Cada dia tem uma capacidade, e cada live acompanhada usa uma parte dela. O pé do menu mostra quanto de hoje já está usado ou reservado; a Agenda mostra cada dia e quanto cada live deve usar." },
         {
           "tipo": "numeros",
           "itens": [

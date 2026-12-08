@@ -180,9 +180,11 @@ def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
                 ouvidas += l["estado"] != "perdida"
     proximas.sort(key=lambda x: (not x["ao_vivo"], x["agendada_para"] or ""))
     recentes.sort(key=lambda x: x["inicio"] or x["agendada_para"] or "", reverse=True)
-    # a agenda inteira: e nela que se escolhe o que ouvir. `ouvidas` e a
-    # ultima ouvida alimentam o Inicio (conta nova ou porta do Acervo)
-    ultima = next((r for r in recentes if r["estado"] != "perdida"), None)
+    # a agenda inteira: e nela que se escolhe o que acompanhar. `recentes` (so
+    # as acompanhadas) e `ouvidas` alimentam o Inicio: "Acabaram de acontecer"
+    # e os primeiros passos de uma conta nova
+    recentes = [r for r in recentes if r["estado"] != "perdida"]
+    ultima = recentes[0] if recentes else None
     return {"proximas": proximas, "recentes": recentes[:5], "ouvidas": ouvidas, "ultima_ouvida": ultima,
             "cota": cota_por_dia(con, e), "limite": COTA_DIA}
 

@@ -9,6 +9,7 @@ import { ContaDrawer } from "./ContaDrawer";
 import { Tutorial, passosDoTutorial } from "./Tutorial";
 import { Fama } from "./Fama";
 import { ServicoModal } from "./ModaisCanal";
+import { CapacidadeMenu } from "./Capacidade";
 import s from "./layout.module.css";
 import { BarraCarregando } from "./Carregando";
 import { useApi } from "../api/client";
@@ -80,7 +81,6 @@ const ICONE: Record<string, ReactNode> = {
   acervo: <><rect x="2" y="3" width="14" height="4" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M3 7v7.5h12V7M7 10h4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   agenda: <><rect x="2.5" y="3.5" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M2.5 7.5h13M6 2v3M12 2v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><rect x="5.5" y="10" width="2.5" height="2.5" rx=".5" fill="currentColor" /></>,
   guia: <><path d="M9 4.5C7.5 3.3 5.3 3 2.5 3.2v10.6c2.8-.2 5 .1 6.5 1.3 1.5-1.2 3.7-1.5 6.5-1.3V3.2C12.7 3 10.5 3.3 9 4.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M9 4.5v10.6" stroke="currentColor" strokeWidth="1.5" /></>,
-  aovivo: <><circle cx="9" cy="9" r="1.8" fill="currentColor" /><path d="M6 6a4.2 4.2 0 0 0 0 6M12 6a4.2 4.2 0 0 1 0 6M3.6 3.6a7.6 7.6 0 0 0 0 10.8M14.4 3.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   relatorios: <><path d="M5 2.5h6l3 3v10H5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M7.5 9.5h4M7.5 12.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
   sistema: <><circle cx="9" cy="9" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
 };
@@ -89,7 +89,7 @@ function Item({ to, icone, rotulo, ativo, conta }: { to: string; icone: string; 
   return (
     <Link to={to} className={`${s.item} ${ativo ? s.on : ""}`} aria-current={ativo ? "page" : undefined} data-tour={icone}>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>{ICONE[icone]}</svg>{rotulo}
-      {!!conta && <span className={s.conta} aria-label={`${conta} ao vivo`}>{conta}</span>}
+      {!!conta && <span className={s.conta} aria-label={`${conta} ${conta === 1 ? "live sendo acompanhada" : "lives sendo acompanhadas"}`}>{conta}</span>}
     </Link>
   );
 }
@@ -149,22 +149,24 @@ export function AppLayout() {
 
         <div className={s.corpo} data-imprimir-corpo>
           <nav className={s.menu} aria-label="Principal" data-imprimir="nao">
-            <Item to="/yt/inicio" icone="inicio" rotulo="Início" ativo={em("/yt/inicio")} />
+            <Item to="/yt/inicio" icone="inicio" rotulo="Início" ativo={em("/yt/inicio")} conta={nColetas} />
             <Item to="/yt/canais" icone="canais" rotulo="Canais" ativo={em("/yt/canais") || em("/yt/lives")} />
             <Item to="/yt/agenda" icone="agenda" rotulo="Agenda" ativo={em("/yt/agenda")} />
-            <Item to="/yt/aovivo" icone="aovivo" rotulo="Ao vivo" ativo={em("/yt/aovivo")} conta={nColetas} />
             <Item to="/yt/acervo" icone="acervo" rotulo="Acervo" ativo={em("/yt/acervo") || em("/yt/comparar")} />
             {temFama && <Item to="/yt/relatorios" icone="relatorios" rotulo="Relatórios" ativo={em("/yt/relatorios")} />}
             <div className={s.sep} />
             <Item to="/yt/guia" icone="guia" rotulo="Guia" ativo={em("/yt/guia")} />
             {admin && <Item to="/yt/registro" icone="sistema" rotulo="Sistema" ativo={em("/yt/registro")} />}
-            {/* o estado do serviço: o admin liga e pausa; os outros só veem */}
-            <button type="button" className={s.servico} disabled={!saude || transicao || !admin} onClick={() => setServico(true)}>
-              <span className={s.ponto} style={dePe && !v?.parando
-                ? { background: "#3347C9", animation: nColetas ? "pulseDot 2.4s ease-in-out infinite" : undefined }
-                : { background: "var(--latao)", animation: transicao ? "pulseDot 1.2s ease-in-out infinite" : undefined }} />
-              {saude ? rotulo : "…"}
-            </button>
+            <div className={s.pe}>
+              <CapacidadeMenu todas={admin} />
+              {/* o estado do serviço: o admin liga e pausa; os outros só veem */}
+              <button type="button" className={s.servico} disabled={!saude || transicao || !admin} onClick={() => setServico(true)}>
+                <span className={s.ponto} style={dePe && !v?.parando
+                  ? { background: "#3347C9", animation: nColetas ? "pulseDot 2.4s ease-in-out infinite" : undefined }
+                  : { background: "var(--latao)", animation: transicao ? "pulseDot 1.2s ease-in-out infinite" : undefined }} />
+                {saude ? rotulo : "…"}
+              </button>
+            </div>
           </nav>
 
           <main className={s.main}>

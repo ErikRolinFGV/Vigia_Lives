@@ -19,3 +19,21 @@
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .legenda i { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
 .legenda b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* no pé do menu lateral */
+.menu {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 4px;
+  color: var(--ink2); font-size: 13px; text-decoration: none;
+}
+.menu:hover { background: var(--s3); color: var(--ink); text-decoration: none; }
+.menuTopo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.menuTopo b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.menuBarra { display: block; }
+.menuBarra .barra { height: 8px; }
+.passa { color: var(--redInk) !important; font-weight: 600; font-size: 12px; }
+.menuTopo b.passa { font-size: 13px; }
+
+@media (max-width: 860px) {
+  .menu { flex: 1 1 300px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; }
+  .menuBarra { flex: 1 1 120px; }
+}

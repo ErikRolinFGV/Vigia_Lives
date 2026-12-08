@@ -16,6 +16,10 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
       texto: "A Lively acompanha o chat e a audiência das lives do YouTube enquanto elas estão no ar. Veja onde fica cada coisa.",
     },
     {
+      alvo: "inicio", lado: "direita", titulo: "Início",
+      texto: "O que está no ar, o que acabou de acontecer e as próximas 24 horas. O número em vermelho diz quantas lives a Lively está acompanhando agora.",
+    },
+    {
       alvo: "canais", lado: "direita", titulo: "Comece pelos canais",
       texto: "Busque um canal pelo nome ou cole o @. A Lively segue a agenda dele e acompanha as lives sozinha, mesmo com o app fechado.",
     },
@@ -24,8 +28,8 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
       texto: "As próximas lives de todos os canais. Ligue “Acompanhar” nas que interessam e veja quanto da capacidade do dia elas usam.",
     },
     {
-      alvo: "aovivo", lado: "direita", titulo: "Ao vivo",
-      texto: "As lives que a Lively está acompanhando agora, com audiência e chat minuto a minuto. O número em vermelho diz quantas são.",
+      alvo: "capacidade", lado: "direita", titulo: "Capacidade de hoje",
+      texto: "Quanto do dia já está usado ou reservado, em todas as páginas. Clique para ver os próximos dias na Agenda.",
     },
     {
       alvo: "acervo", lado: "direita", titulo: "Acervo",

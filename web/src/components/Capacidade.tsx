@@ -1,6 +1,9 @@
 // A capacidade do dia, em % para todas as contas (07/12/2026). O limite do
 // YouTube é um só para todas as contas e renova à meia-noite do Pacífico; as
 // lives de outras contas entram somadas, sem nome.
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../api/client";
 import type { CotaDia } from "../api/types";
 import s from "./Capacidade.module.css";
 
@@ -84,5 +87,38 @@ export function BarraCapacidade({ d, legenda = true, todas = false }: { d: CotaD
         </div>
       )}
     </div>
+  );
+}
+
+const MUDOU = "lively:capacidade";
+const RELER_MS = 60_000;
+
+/** Avisa o menu que a capacidade mudou: live marcada, modo do canal, canal novo ou parado. */
+export function avisarCapacidade() {
+  window.dispatchEvent(new Event(MUDOU));
+}
+
+/** A capacidade de hoje no pé do menu, em todas as páginas; leva à Agenda. */
+export function CapacidadeMenu({ todas }: { todas: boolean }) {
+  const [dias, setDias] = useState<CotaDia[] | null>(null);
+  useEffect(() => {
+    const ler = () => api<{ dias: CotaDia[] }>("/cota/previsao").then(r => setDias(r.dias), () => {});
+    ler();
+    const t = window.setInterval(ler, RELER_MS);
+    window.addEventListener(MUDOU, ler);
+    return () => { window.clearInterval(t); window.removeEventListener(MUDOU, ler); };
+  }, []);
+  const hoje = dias?.find(d => d.dia === diaCapacidade());
+  if (!dias || !hoje) return null;
+  const outro = dias.find(d => d.dia !== hoje.dia && d.total > d.limite);
+  return (
+    <Link to="/yt/agenda" className={s.menu} data-tour="capacidade">
+      <span className={s.menuTopo}>
+        Capacidade de hoje
+        <b className={hoje.total > hoje.limite ? s.passa : undefined}>{pctDia(hoje.total, hoje.limite)}</b>
+      </span>
+      <span className={s.menuBarra}><BarraCapacidade d={hoje} legenda={false} todas={todas} /></span>
+      {outro && <span className={s.passa}>{rotuloDia(outro.dia)} passa da capacidade</span>}
+    </Link>
   );
 }

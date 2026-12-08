@@ -1,22 +1,29 @@
-// Início (07/12/2026): o ponto de partida. Avisos só quando há algo a fazer,
-// uma porta por espaço do menu e, numa conta sem live ouvida, os primeiros passos.
-import { useState } from "react";
+// Início (07/12/2026, v3): a lista das lives da conta pela ordem do tempo:
+// no ar agora, as que acabaram de acontecer e as próximas 24 h, com atalhos
+// para o que mais se faz no app. Absorveu o antigo "Ao vivo": relê sozinho.
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useApi } from "../api/client";
-import type { Agenda, ListaCanais, Plano, RelatorioItem } from "../api/types";
+import { api, useApi } from "../api/client";
+import type { Agenda, ItemAgenda, ListaCanais, Plano, RelatorioItem } from "../api/types";
 import { useCrumbs, useShell } from "../components/AppLayout";
 import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
 import { AcompanharModal } from "../components/AcompanharCanal";
-import { BarraCapacidade, diaCapacidade, pctDia, renovaAs, rotuloDia } from "../components/Capacidade";
+import { pctDia, rotuloDia } from "../components/Capacidade";
 import { Carregando } from "../components/Carregando";
-import { falta, ha, nomeLive } from "../lib/format";
-import { noGuia } from "../lib/guia";
+import { CHIP, chipDa } from "../lib/estados";
+import type { Chip } from "../lib/estados";
+import { compacto, duracao, falta, ha, hora, n, nomeLive } from "../lib/format";
+import { abrirFama } from "../components/Fama";
 import { useSessao } from "../state/sessao";
 import { useSaude } from "../state/saude";
 import s from "./v2.module.css";
 import h from "./inicio.module.css";
+
+const RELER_MS = 30_000;
+const DIA_MS = 86_400_000;
+const MAX_PROXIMAS = 8;
 
 function saudacao(tz: string) {
   const hr = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: tz }).format(new Date()));
@@ -28,28 +35,66 @@ function hoje(tz: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-function Porta({ to, nome, numero, legenda, linha }: { to: string; nome: string; numero: ReactNode; legenda?: string; linha: ReactNode }) {
+function dataLocal(quando: string | number, tz: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(quando));
+}
+
+/** "Hoje", "Ontem" ou "sáb 05/12", no fuso da conta. */
+function diaDe(iso: string, tz: string) {
+  const d = dataLocal(iso, tz);
+  if (d === dataLocal(Date.now(), tz)) return "Hoje";
+  if (d === dataLocal(Date.now() - DIA_MS, tz)) return "Ontem";
+  return new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: tz }).replace(".", "").replace(",", "");
+}
+
+/** "21:00" hoje; "ter 00:00" em outro dia. */
+function quandoComeca(iso: string, tz: string) {
+  const outroDia = dataLocal(iso, tz) !== dataLocal(Date.now(), tz);
+  const dia = new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", timeZone: tz }).replace(".", "");
+  return `${outroDia ? dia + " " : ""}${hora(iso, tz)}`;
+}
+
+function Selo({ ch, vivo }: { ch: Chip; vivo?: boolean }) {
   return (
-    <Link to={to} className={h.porta}>
-      <span className={h.portaNome}>{nome}<span aria-hidden>→</span></span>
-      <span className={h.portaNumero}><b>{numero}</b>{legenda && <span>{legenda}</span>}</span>
-      <span className={h.portaLinha}>{linha}</span>
-    </Link>
+    <span className={h.selo} style={{ background: ch.bg, borderColor: ch.border, color: ch.ink }}>
+      {vivo && <i style={{ background: ch.accent }} />}{ch.label}
+    </span>
   );
 }
 
-function Passo({ n, feito, titulo, texto, children }: { n: number; feito?: boolean; titulo: string; texto: string; children?: ReactNode }) {
+/** Uma linha das três listas: quando, qual live, a situação, os números e o que fazer. */
+function Linha({ id, quando, sub, titulo, canal, selo, meta, children }: {
+  id: string; quando: string; sub?: string; titulo: string | null; canal: string; selo: ReactNode; meta: ReactNode; children?: ReactNode;
+}) {
+  const nav = useNavigate();
+  const ir = () => nav(`/yt/lives/${id}`);
   return (
-    <li className={`${h.passo} ${feito ? h.feito : ""}`}>
-      <span className={h.passoNum} aria-label={feito ? "feito" : undefined}>{feito ? "✓" : n}</span>
-      <div className={h.passoCorpo}>
-        <b>{titulo}</b>
-        <span>{texto}</span>
-        {children && !feito && <div className={h.passoAcoes}>{children}</div>}
-      </div>
+    <div className={h.linha} role="link" tabIndex={0} onClick={ir} onKeyDown={e => e.key === "Enter" && e.target === e.currentTarget && ir()}>
+      <div className={h.quando}><b className="tnum">{quando}</b>{sub && <span>{sub}</span>}</div>
+      <div className={h.tit}><b>{nomeLive(titulo)}</b><span>{canal}</span></div>
+      <div className={h.seloCol}>{selo}</div>
+      <div className={h.meta}>{meta}</div>
+      <div className={h.acao} onClick={e => e.stopPropagation()}>{children}</div>
+    </div>
+  );
+}
+
+function Passo({ n: num, feito, atual, titulo, texto }: { n: number; feito: boolean; atual: boolean; titulo: string; texto: string }) {
+  return (
+    <li className={`${h.passo} ${feito ? h.feito : ""} ${atual ? h.atual : ""}`}>
+      <span className={h.passoNum} aria-label={feito ? "feito" : undefined}>{feito ? "✓" : num}</span>
+      <div className={h.passoCorpo}><b>{titulo}</b><span>{texto}</span></div>
     </li>
   );
 }
+
+const ICONES = {
+  mais: <path d="M9 3.5v11M3.5 9h11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />,
+  link: <path d="M7.5 10.5l3-3M6.2 8.3L4.8 9.7a2.5 2.5 0 0 0 3.5 3.5l1.4-1.4M11.8 9.7l1.4-1.4a2.5 2.5 0 0 0-3.5-3.5L8.3 6.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />,
+  comparar: <path d="M4 14.5V9M9 14.5V4M14 14.5v-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />,
+  fama: <path d="M3 4h12v7.5H9l-3.5 3v-3H3z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />,
+};
+const Icone = ({ i }: { i: keyof typeof ICONES }) => <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden>{ICONES[i]}</svg>;
 
 export function Inicio() {
   useCrumbs([]);
@@ -64,120 +109,171 @@ export function Inicio() {
   const rels = useApi<{ relatorios: RelatorioItem[] }>(temFama ? "/relatorios" : null);
   const [add, setAdd] = useState(false);
   const [porLink, setPorLink] = useState(false);
+  const [gerando, setGerando] = useState("");
+  const [erroRel, setErroRel] = useState<{ id: string; msg: string } | null>(null);
+  const { recarregar: reler } = agenda;
+  useEffect(() => {
+    const t = window.setInterval(reler, RELER_MS);
+    return () => window.clearInterval(t);
+  }, [reler]);
   const recarregar = () => { agenda.recarregar(); lista.recarregar(); plano.recarregar(); };
 
+  const tz = conta.tz;
   const dados = agenda.dados;
   const proximas = dados?.proximas ?? [];
-  const ouvindo = proximas.filter(l => l.estado === "no_ar");
-  const semOuvir = proximas.filter(l => l.ao_vivo && l.estado === "nao_escolhida");
-  const marcadas = proximas.filter(l => l.estado === "agendada" && l.coletar);
-  const passam = (dados?.cota ?? []).filter(d => d.total > d.limite);
-  const pausa = !!saude && !saude.servico.de_pe && !saude.servico.ligando;
-  const capHoje = dados?.cota.find(d => d.dia === diaCapacidade());
+  const limite = dados?.limite ?? 10000;
+  const coletas = saude?.coletas ?? [];
+  const porId = new Map(coletas.map(c => [c.id, c]));
+
+  // no ar: as acompanhadas primeiro, depois as que estão no ar sem acompanhar
+  const noAr = proximas.filter(l => l.estado === "no_ar" || l.ao_vivo);
+  const acompanhando = (l: ItemAgenda) => l.estado === "no_ar" || porId.has(l.id);
+  const doAr = [...noAr.filter(acompanhando), ...noAr.filter(l => !acompanhando(l))];
+  // coleta de pé de live que a agenda não lista
+  const soNoServico = coletas.filter(c => !noAr.some(l => l.id === c.id));
+
+  const acabaram = (dados?.recentes ?? []).slice(0, 3);
+  const relDe = new Map((rels.dados?.relatorios ?? []).map(r => [r.video_id, r]));
+
+  const ate = Date.now() + DIA_MS;
+  const em24h = proximas.filter(l => !(l.estado === "no_ar" || l.ao_vivo) && l.agendada_para && new Date(l.agendada_para).getTime() <= ate);
+  const passa = (dados?.cota ?? []).find(d => d.total > d.limite);
+
   const canais = lista.dados?.canais ?? [];
+  const pausa = !!saude && !saude.servico.de_pe && !saude.servico.ligando;
   const nome = acesso?.usuario ? acesso.usuario.charAt(0).toUpperCase() + acesso.usuario.slice(1) : "";
   const novo = !!dados && dados.ouvidas === 0;
+  const passos = [canais.length > 0, proximas.some(l => l.coletar || l.estado === "no_ar"), false];
+  const atual = passos.indexOf(false);
+
+  const gerar = async (id: string) => {
+    setGerando(id); setErroRel(null);
+    try {
+      const r = await api<{ id: number }>(`/lives/${encodeURIComponent(id)}/relatorios`, { method: "POST" });
+      nav(`/yt/relatorios/${r.id}`);
+    } catch (e) { setErroRel({ id, msg: (e as Error).message }); setGerando(""); }
+  };
 
   if (!dados && !agenda.erro) return <div className={s.pagina}><Carregando texto="Carregando o início…" /></div>;
 
   return (
-    <div className={s.pagina}>
-      <div className={s.titulo}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className={s.sub} style={{ fontSize: 13 }}>{hoje(conta.tz)}</span>
-          <h1>{saudacao(conta.tz)}{nome && `, ${nome}`}</h1>
-        </div>
+    <div className={`${s.pagina} ${h.pagina}`}>
+      <div className={h.ola}>
+        <span>{hoje(tz)}</span>
+        <h1>{novo ? "Boas-vindas à Lively" : `${saudacao(tz)}${nome ? `, ${nome}` : ""}`}</h1>
       </div>
 
-      {(pausa || semOuvir.length > 0 || passam.length > 0) && (
-        <section className={`${s.cartao} ${h.avisos}`} aria-label="Precisa de você">
-          <div className={s.cab}><h2>Precisa de você</h2></div>
-          {pausa && (
-            <div className={h.aviso}>
-              <i className={h.pontoAmb} />
-              <div className={h.avisoTexto}><b>A Lively está em pausa</b><span>Nenhuma live é acompanhada até ela voltar.</span></div>
-              {admin && <button type="button" className="botao-escuro" onClick={abrirServico}>Ligar</button>}
-            </div>
-          )}
-          {semOuvir.map(l => (
-            <div key={l.id} className={h.aviso}>
-              <i className={h.pontoVermelho} />
-              <div className={h.avisoTexto}>
-                <b><Link to={`/yt/lives/${l.id}`}>{nomeLive(l.titulo)}</Link></b>
-                <span>{l.canal} · no ar {ha(l.inicio || l.detectada_em)}, sem acompanhar</span>
-              </div>
-              <BotaoColetar l={l} mudou={recarregar} />
-            </div>
-          ))}
-          {passam.map(d => (
-            <div key={d.dia} className={h.aviso}>
-              <i className={h.pontoVermelho} />
-              <div className={h.avisoTexto}>
-                <b>{rotuloDia(d.dia)}: {pctDia(d.total, d.limite)} da capacidade</b>
-                <span>Passa da capacidade do dia. Desligue alguma live antes de ela começar.</span>
-              </div>
-              <Link to="/yt/agenda" className="botao-claro" style={{ textDecoration: "none" }}>Abrir a Agenda</Link>
-            </div>
-          ))}
+      <div className={h.rapido} role="group" aria-label="Atalhos">
+        <button type="button" className="botao-escuro" onClick={() => setAdd(true)}><Icone i="mais" />Acompanhar canal</button>
+        <button type="button" className="botao-claro" onClick={() => setPorLink(true)}><Icone i="link" />Acompanhar live pelo link</button>
+        <button type="button" className="botao-claro" onClick={() => nav("/yt/comparar")} disabled={(dados?.ouvidas ?? 0) < 2}><Icone i="comparar" />Comparar lives</button>
+        {temFama && <button type="button" className="botao-claro" onClick={abrirFama}><Icone i="fama" />Perguntar à Fama</button>}
+      </div>
+
+      {pausa && (
+        <section className={`${s.cartao} ${h.pausa}`}>
+          <i className={h.pontoAmb} />
+          <span><b>A Lively está em pausa.</b> Nenhuma live é acompanhada até ela voltar.</span>
+          {admin && <button type="button" className="botao-escuro" onClick={abrirServico}>Ligar</button>}
         </section>
       )}
 
       {novo && (
-        <div className={s.duas}>
-          <section className={`${s.cartao} ${s.larga}`}>
-            <div className={s.cab}>
-              <h2>Primeiros passos</h2>
-              {plano.dados && <span className={s.sub} style={{ marginLeft: "auto" }}>Plano {plano.dados.nome} · {plano.dados.em_uso} de {plano.dados.limite_slots} canais do plano</span>}
-            </div>
-            <ol className={h.passos}>
-              <Passo n={1} feito={canais.length > 0} titulo="Acompanhe um canal" texto="A Lively segue a agenda dele e acompanha as lives quando entram no ar.">
-                <button type="button" className="botao-escuro" onClick={() => setAdd(true)}>+ Acompanhar canal</button>
-                <button type="button" className="botao-claro" onClick={() => setPorLink(true)}>Acompanhar uma live pelo link</button>
-              </Passo>
-              <Passo n={2} feito={marcadas.length > 0 || ouvindo.length > 0} titulo="Marque as lives na Agenda" texto="Ligue “Acompanhar” nas lives que interessam, de olho na capacidade do dia.">
-                <Link to="/yt/agenda" className="botao-claro" style={{ textDecoration: "none" }}>Abrir a Agenda</Link>
-              </Passo>
-              <Passo n={3} titulo="Abra a primeira live acompanhada" texto="Quando ela acabar, fica no Acervo com os números e os gráficos.">
-                {ouvindo[0] && <Link to={`/yt/lives/${ouvindo[0].id}`} className="botao-claro" style={{ textDecoration: "none" }}>Abrir a live que está sendo acompanhada</Link>}
-              </Passo>
-            </ol>
-          </section>
-          <div className={s.estreita}>
-            <section className={s.cartao}>
-              <div className={s.cab}><h2>A capacidade do dia</h2></div>
-              <div className={s.corpo} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {capHoje && <>
-                  <span className={s.sub} style={{ fontSize: 13 }}><b style={{ fontSize: 20, color: "var(--ink)" }}>{pctDia(capHoje.total, capHoje.limite)}</b> reservado hoje · renova às {renovaAs(conta.tz)}</span>
-                  <BarraCapacidade d={capHoje} legenda={false} todas={admin} />
-                </>}
-                <Link to={noGuia("capacidade")} style={{ fontSize: 13, fontWeight: 600 }}>Ler no Guia →</Link>
-              </div>
-            </section>
-          </div>
-        </div>
+        <section className={s.cartao} aria-label="Primeiros passos">
+          <div className={h.cab}><h2>Primeiros passos</h2><span className={h.dir}>{passos.filter(Boolean).length} de 3</span></div>
+          <ol className={h.passos}>
+            <Passo n={1} feito={passos[0]} atual={atual === 0} titulo="Acompanhe um canal" texto="Busque pelo nome ou cole o @. A Lively passa a seguir a agenda dele." />
+            <Passo n={2} feito={passos[1]} atual={atual === 1} titulo="Marque as lives que quer acompanhar" texto="Ligue “Acompanhar” nas próximas lives, aqui embaixo ou na Agenda." />
+            <Passo n={3} feito={passos[2]} atual={atual === 2} titulo="Abra a primeira live acompanhada" texto="Quando ela acabar, aparece em Acabaram de acontecer, com os números dela." />
+          </ol>
+        </section>
       )}
 
-      <nav className={h.portas} aria-label="Espaços da Lively">
-        <Porta to="/yt/canais" nome="Canais"
-          numero={lista.dados ? `${lista.dados.em_uso} de ${lista.dados.limite_slots}` : "…"} legenda="canais do plano"
-          linha={canais.length ? canais.slice(0, 3).map(c => c.nome).join(", ") + (canais.length > 3 ? ` e mais ${canais.length - 3}` : "") : "Nenhum canal ainda"} />
-        <Porta to="/yt/agenda" nome="Agenda"
-          numero={capHoje ? pctDia(capHoje.total, capHoje.limite) : "—"} legenda="da capacidade de hoje"
-          linha={marcadas[0] ? `Próxima marcada ${falta(marcadas[0].agendada_para)}: ${marcadas[0].canal}` : "Nenhuma live marcada"} />
-        <Porta to="/yt/aovivo" nome="Ao vivo"
-          numero={ouvindo.length} legenda={ouvindo.length === 1 ? "live acompanhada agora" : "lives acompanhadas agora"}
-          linha={semOuvir.length ? `${semOuvir.length} no ar sem acompanhar` : ouvindo[0] ? nomeLive(ouvindo[0].titulo) : "Nenhuma live no ar"} />
-        <Porta to="/yt/acervo" nome="Acervo"
-          numero={dados?.ouvidas ?? "—"} legenda={dados?.ouvidas === 1 ? "live acompanhada" : "lives acompanhadas"}
-          linha={dados?.ultima_ouvida ? `Última: ${nomeLive(dados.ultima_ouvida.titulo)}` : "Nenhuma ainda"} />
-        {temFama && (
-          <Porta to="/yt/relatorios" nome="Relatórios"
-            numero={rels.dados?.relatorios.length ?? "…"} legenda={rels.dados?.relatorios.length === 1 ? "relatório" : "relatórios"}
-            linha={rels.dados?.relatorios[0] ? `Último: ${nomeLive(rels.dados.relatorios[0].nome)}` : "A Fama escreve o que os números significam"} />
+      {(doAr.length > 0 || soNoServico.length > 0) && (
+        <section className={s.cartao} aria-label="No ar agora">
+          <div className={h.cab}>
+            <i className={h.pontoVermelho} />
+            <h2>No ar agora</h2>
+            <span className={h.sub}>{doAr.length + soNoServico.length} {doAr.length + soNoServico.length === 1 ? "live" : "lives"}</span>
+          </div>
+          {doAr.map(l => {
+            const c = porId.get(l.id);
+            const desde = c?.desde || l.coleta_inicio || l.inicio || l.detectada_em;
+            const sim = acompanhando(l);
+            return (
+              <Linha key={l.id} id={l.id} quando={ha(desde)} sub={desde ? `desde ${hora(desde, tz)}` : undefined}
+                titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
+                selo={<Selo ch={sim ? CHIP.no_ar : chipDa(l)} vivo={sim} />}
+                meta={sim
+                  ? <>pico <b>{compacto(l.pico)}</b> até agora<br />{n(l.mensagens)} mensagens</>
+                  : l.custo ? `~${pctDia(l.custo, limite)} do dia` : null}>
+                {sim
+                  ? <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
+                  : <BotaoColetar l={l} mudou={agenda.recarregar} />}
+              </Linha>
+            );
+          })}
+          {soNoServico.map(c => (
+            <Linha key={c.id} id={c.id} quando={ha(c.desde)} sub={`desde ${hora(c.desde, tz)}`} titulo={c.titulo} canal={c.canal}
+              selo={<Selo ch={CHIP.no_ar} vivo />} meta={null}>
+              <Link to={`/yt/lives/${c.id}`} className="botao-claro">Abrir</Link>
+            </Linha>
+          ))}
+        </section>
+      )}
+
+      <section className={s.cartao} aria-label="Acabaram de acontecer">
+        <div className={h.cab}>
+          <h2>Acabaram de acontecer</h2>
+          {acabaram.length > 0 && <div className={h.dir}><Link to="/yt/acervo" className={h.mais}>Ver todas no Acervo →</Link></div>}
+        </div>
+        {acabaram.length === 0 ? <div className={h.vazio}>Nenhuma live acompanhada ainda.</div> : acabaram.map(l => {
+          const ini = l.inicio || l.agendada_para;
+          const rel = relDe.get(l.id);
+          return (
+            <Linha key={l.id} id={l.id} quando={ini ? diaDe(ini, tz) : "—"}
+              sub={ini ? `${hora(ini, tz)}${l.duracao_s ? ` · ${duracao(l.duracao_s)}` : ""}` : undefined}
+              titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
+              selo={<Selo ch={chipDa(l)} />}
+              meta={<>pico <b>{compacto(l.pico)}</b><br />{n(l.mensagens)} mensagens</>}>
+              {erroRel?.id === l.id && <span className={h.erro}>{erroRel.msg}</span>}
+              {temFama && rels.dados && (rel
+                ? <Link to={`/yt/relatorios/${rel.id}`} className="botao-claro">Ver relatório</Link>
+                : <button type="button" className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando} title="5 créditos da Fama">
+                    {gerando === l.id ? "Gerando…" : "Gerar relatório"}
+                  </button>)}
+              <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
+            </Linha>
+          );
+        })}
+      </section>
+
+      <section className={s.cartao} aria-label="Próximas 24 horas">
+        <div className={h.cab}>
+          <h2>Próximas 24 h</h2>
+          <div className={h.dir}>
+            <Link to="/yt/agenda" className={h.mais}>Ver a agenda inteira →</Link>
+          </div>
+        </div>
+        {passa && (
+          <div className={h.aviso}>
+            {rotuloDia(passa.dia)}: {pctDia(passa.total, passa.limite)} da capacidade. Passa da capacidade do dia. Desligue alguma live antes de ela começar.
+          </div>
         )}
-        <Porta to="/yt/guia" nome="Guia" numero="?"
-          linha="Capacidade, situações de uma live e o que cada número quer dizer" />
-      </nav>
+        {em24h.length === 0
+          ? <div className={h.vazio}>{canais.length === 0 ? "Nenhum canal acompanhado ainda." : "Nenhuma live nas próximas 24 h."}</div>
+          : em24h.slice(0, MAX_PROXIMAS).map(l => (
+            <Linha key={l.id} id={l.id} quando={quandoComeca(l.agendada_para!, tz)} sub={falta(l.agendada_para)}
+              titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
+              selo={<Selo ch={chipDa(l)} />}
+              meta={l.custo ? `~${pctDia(l.custo, limite)} do dia` : null}>
+              <BotaoColetar l={l} mudou={agenda.recarregar} />
+            </Linha>
+          ))}
+        {em24h.length > MAX_PROXIMAS && (
+          <Link to="/yt/agenda" className={h.resto}>Mais {em24h.length - MAX_PROXIMAS} nas próximas 24 h, na Agenda →</Link>
+        )}
+      </section>
 
       {porLink && <LinkModal fechar={() => setPorLink(false)} marcada={id => { setPorLink(false); nav(`/yt/lives/${id}`); }} />}
       {add && <AcompanharModal fechar={() => setAdd(false)} adicionado={recarregar} />}

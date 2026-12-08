@@ -10,7 +10,7 @@ import { useSessao } from "../state/sessao";
 import { Erro } from "./basicos";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
 import u from "./ui.module.css";
-import { pctDia } from "./Capacidade";
+import { avisarCapacidade, pctDia } from "./Capacidade";
 
 function Marca({ m, tom }: { m: string; tom: "ok" | "red" | "neutro" }) {
   const c = tom === "ok" ? ["var(--okT)", "var(--okLine)", "var(--okInk)"]
@@ -39,6 +39,7 @@ export function PararModal({ canal, fechar, parado }: { canal: Canal; fechar: ()
     setEnviando(true);
     try {
       await api(`/canais/${canal.id}`, { method: "DELETE" });
+      avisarCapacidade();
       parado();
     } catch (err) {
       setErro((err as Error).message);
@@ -169,6 +170,7 @@ export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (i
     setErro("");
     try {
       const r = await api<{ id: string }>("/lives/link", { method: "POST", body: JSON.stringify({ link: link.trim() }) });
+      avisarCapacidade();
       marcada(r.id);
     } catch (err) {
       setErro((err as Error).message);
