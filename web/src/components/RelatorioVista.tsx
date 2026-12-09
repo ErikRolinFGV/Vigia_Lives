@@ -31,6 +31,8 @@ function TextoFama({ v }: { v: TextoSecao }) {
   return <>{v.leitura && <p className={s.conclusaoSecao}>{v.leitura}</p>}<p>{v.texto}</p></>;
 }
 
+const temTexto = (v?: TextoSecao) => !!v && (typeof v === "string" ? !!v.trim() : !!(v.leitura || v.texto));
+
 function Fama({ children }: { children: ReactNode }) {
   return (
     <div className={s.texto}>
@@ -103,6 +105,8 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
       : { k: "Live acompanhada", v: k.acompanhada, fmt: x => pct(x, 0), def: DEFINICAO.ouvida },
   ];
   const posPico = comp?.posicoes.pico;
+  const ctx = comp?.contexto ?? [];
+  const maxCtx = Math.max(1, ...ctx.flatMap(x => [x.pico, x.pico_iguais, x.pico_outros]));
   // quem está no grupo, para quem lê julgar se a comparação é justa; os relatórios antigos só guardaram as 8 mais recentes
   const nomes = comp ? (comp.nomes ?? comp.linhas.filter(l => !l.eu).map(l => ({ nome: l.nome, data: l.data }))) : [];
   const mostrados = nomes.slice(0, 8);
@@ -187,6 +191,30 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
           </div>
         )}
       </section>
+
+      {/* o que pode ter pesado (08/12/2026): a conta é da Lively, a leitura da Fama; associação, não causa */}
+      {!!ctx.length && (
+        <section className={s.sec}>
+          <div className={s.secCab}><h2 className={s.secTitulo}>Contexto do resultado</h2></div>
+          <div className={s.secCorpo}>
+            <div className={s.coluna}>
+              <span className={s.rotuloPeq}>Pico de espectadores; nos grupos, a mediana</span>
+              {ctx.map(x => (
+                <div key={x.fator} className={s.fator}>
+                  <div className={s.fatorCab}>
+                    <b>{x.fator}</b><span>{x.esta_live}</span>
+                    <small>{x.posicao[0]}º de {x.posicao[1]} entre os iguais</small>
+                  </div>
+                  <BarraH rotulo="Esta live" w={`${(x.pico / maxCtx) * 100}%`} valor={curto(x.pico)} cor="var(--aud)" colRotulo={196} colValor={64} />
+                  <BarraH rotulo={`${x.iguais} (${x.n_iguais})`} w={`${(x.pico_iguais / maxCtx) * 100}%`} valor={curto(x.pico_iguais)} cor="var(--audLine)" colRotulo={196} colValor={64} />
+                  <BarraH rotulo={`${x.outros} (${x.n_outros})`} w={`${(x.pico_outros / maxCtx) * 100}%`} valor={curto(x.pico_outros)} cor="var(--ink4)" colRotulo={196} colValor={64} />
+                </div>
+              ))}
+            </div>
+            {temTexto(t.contexto) && <Fama><TextoFama v={t.contexto!} /></Fama>}
+          </div>
+        </section>
+      )}
       {mu && (
         <section id="mudou" className={s.sec}>
           <div className={s.secCab}>
