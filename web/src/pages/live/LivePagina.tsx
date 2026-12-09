@@ -106,7 +106,7 @@ function RelatorioDestaLive({ live }: { live: LiveDetalhe }) {
                 <button type="button" role="menuitem" onClick={() => nav(`/yt/relatorios/${ultima.id}`)}>
                   Ver relatório<small className={st.menuNota}>gerado em {dataHora(ultima.criado_em, conta.tz)}</small>
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setAberto(false); r.gerar(); }}>Gerar um novo<small className={st.menuNota}>5 créditos</small></button>
+                <button type="button" role="menuitem" onClick={() => { setAberto(false); r.gerar(); }}>Gerar um novo</button>
               </div>
             </>
           )}
@@ -146,7 +146,7 @@ function ItemRelatorioParte({ id, n, titulo }: { id: string; n: number; titulo: 
   if (!r.pronto) return parado("…");
   return r.ultima
     ? <button type="button" role="menuitem" onClick={() => nav(`/yt/relatorios/${r.ultima!.id}`)}>{nome}<small className={st.menuNota}>ver relatório</small></button>
-    : <button type="button" role="menuitem" onClick={() => r.gerar()}>{nome}<small className={st.menuNota}>gerar · 5 créditos</small></button>;
+    : <button type="button" role="menuitem" onClick={() => r.gerar()}>{nome}<small className={st.menuNota}>gerar</small></button>;
 }
 
 /** O que sai do topo para não competir com os números: replay, comparar, quando a live mudou e descartar. */

@@ -88,7 +88,7 @@ export function Creditos() {
 
       <section className={s.bloco}>
         <span className={s.rotulo}>Quanto gasta</span>
-        {(["pergunta", "relatorio", "comparacao"] as const).map(k => (
+        {(["pergunta", "comparacao"] as const).map(k => (
           <div key={k} className={s.custo}><span>{ROTULO[k]}</span><b>{d.custos[k]}</b></div>
         ))}
       </section>

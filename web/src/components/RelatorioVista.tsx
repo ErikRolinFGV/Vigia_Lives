@@ -103,6 +103,11 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
       : { k: "Live acompanhada", v: k.acompanhada, fmt: x => pct(x, 0), def: DEFINICAO.ouvida },
   ];
   const posPico = comp?.posicoes.pico;
+  // quem está no grupo, para quem lê julgar se a comparação é justa; os relatórios antigos só guardaram as 8 mais recentes
+  const nomes = comp ? (comp.nomes ?? comp.linhas.filter(l => !l.eu).map(l => ({ nome: l.nome, data: l.data }))) : [];
+  const mostrados = nomes.slice(0, 8);
+  const nomesGrupo = mostrados.map(x => `${x.nome}${x.data ? ` (${x.data})` : ""}`).join(", ")
+    + (comp && comp.n > mostrados.length ? ` e mais ${comp.n - mostrados.length}` : "");
   // do relatório para o mesmo lugar da página da live; some no PDF e no link público
   const naLive = (secao: string) => publico ? null : (
     <Link to={`/yt/lives/${encodeURIComponent(r.video_id)}#${secao}`} className={s.naLive} data-imprimir="nao">Ver na live</Link>
@@ -170,10 +175,15 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
           })}
         </div>
 
-        {!publico && (comp || comparar) && (
-          <div className={s.heroAcoes} data-imprimir="nao">
-            {comp && <Link to={`/yt/comparar?ids=${encodeURIComponent(comp.ids_comparar.join(","))}`} className={s.ver}>Abrir no Comparar ↗</Link>}
-            {comparar}
+        {(comp || (!publico && comparar)) && (
+          <div className={s.heroAcoes}>
+            {comp && <p className={s.grupoNomes}><b>Comparada com</b> {nomesGrupo}</p>}
+            {!publico && (
+              <div className={s.heroBotoes} data-imprimir="nao">
+                {comp && <Link to={`/yt/comparar?ids=${encodeURIComponent(comp.ids_comparar.join(","))}`} className={s.ver}>Abrir no Comparar ↗</Link>}
+                {comparar}
+              </div>
+            )}
           </div>
         )}
       </section>

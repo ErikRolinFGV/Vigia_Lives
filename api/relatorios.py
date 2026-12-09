@@ -19,9 +19,16 @@ cada uma boa, ruim ou neutra (o tom da audiencia e do chat contra o grupo
 tambem sai daqui). As conclusoes dizem o que os numeros significam, sem
 repetir os dos cartoes. Refazer a comparacao reescreve esse topo.
 
-Custa creditos da Fama: relatorio 5 (com a comparacao), refazer a comparacao 2 (api/fama.py).
+Gerar o relatorio nao gasta creditos desde 08/12/2026 (ate fama.RELATORIOS_DIA
+por dia por conta); refazer a comparacao gasta 2 (api/fama.py).
+
+"Jogos parecidos" (08/12/2026): primeiro os da mesma competicao, o trecho do
+titulo depois do primeiro "|" ("LIGUE 1 26/27" vira "LIGUE 1"); sem
+MIN_PARECIDAS deles, os com um dos mesmos times; sem isso, todos os jogos do
+canal. Os nomes do grupo vao no relatorio, para quem le julgar se e justo.
 """
 import json
+import re
 import statistics
 from contextlib import closing
 
@@ -172,7 +179,7 @@ REGRAS_GERAIS = """Regras:
 # o topo do relatorio (08/12/2026): conclusoes para levar a uma diretoria, sem repetir os numeros dos cartoes
 REGRAS_TOPO = """- "manchete" e "conclusoes" são o topo do relatório, levado a uma reunião de diretoria para decidir rápido. Escreva como um analista que entrega o veredito: o julgamento primeiro, o porquê em poucas palavras, sem rodeio e sem adjetivo vazio.
 - Logo abaixo do topo a tela mostra, em cartões, o pico de espectadores, a média de espectadores, as mensagens por minuto, as pessoas que escreveram no chat e as visualizações em 24 h, cada um com a diferença para a mediana e a posição no grupo. Não repita esses números nem essas diferenças no topo: diga o que eles significam.
-- "manchete": uma frase de até 20 palavras com a conclusão principal, sem números. Se o JSON tiver "comparacao", comece com as palavras de "veredito_da_lively" (ex.: "Abaixo do grupo:") e diga em palavras o principal motivo (ex.: "Abaixo do grupo: audiência bem menor que a dos jogos parecidos, mas chat animado nos gols."). Sem "comparacao", diga o fato mais importante da live.
+- "manchete": uma frase de até 20 palavras com a conclusão principal, sem números. Se o JSON tiver "comparacao", comece com as palavras de "veredito_da_lively" (ex.: "Abaixo do grupo:") e diga em palavras o principal motivo (ex.: "Abaixo do grupo: audiência bem menor que a dos outros jogos da LaLiga, mas chat animado nos gols."). Chame o grupo como "grupo" o descreve (os jogos do canal, os jogos de uma competição, os de um time), sem dizer "parecidos" quando ele não diz. Sem "comparacao", diga o fato mais importante da live.
 - "conclusoes": de 3 a 5, a mais importante primeiro (3 ou 4 fortes valem mais que 5 com uma fraca), no máximo uma por "tema". Cada uma com até 14 palavras, um julgamento e não uma medida, começando pelo julgamento em uma ou duas palavras e dois-pontos (ex.: "Fraca:", "Engajado:", "Positivo:"), sem repetir o selo ("Abaixo do grupo", "Acima do grupo"), que já está na tela. Cada conclusão traz algo novo: "Chat" fala do chat como um todo (o ritmo e o que o move) e um momento específico fica só em "Momento", sem repetir o horário. Pode citar um horário, palavras do chat ou um número que não está nos cartões quando ele é a própria conclusão (ex.: "a maioria escreveu uma vez só").
 - Os temas: "Audiência" (o tamanho e como ela se comportou ao longo da live), "Chat" (quanto o chat se mexeu), "Clima" (o tom das mensagens, de "chat.tom"), "Público" (quem escreveu: uma vez só, os mais ativos, quem voltou na live seguinte), "Momento" (o momento mais marcante e o assunto do chat nele), "Apoio" (membros novos e Super Chats, só se houver), "Mudança" (só se o JSON tiver "mudanca"). "Público" e "Apoio" quase nunca entram no topo (a seção Público já fala deles): só quando são o fato mais marcante da live depois da audiência e do chat; na dúvida, deixe de fora. Nunca use no topo que a maioria escreveu uma vez só, nem a mesma ideia com outras palavras ("de passagem", "raso", "seis em cada dez", "mais da metade"): vale para quase toda live grande. Com "comparacao", "Audiência" e "Chat" entram sempre e concordam com "leitura_por_tema". "Público", "Apoio" e "Mudança" têm sempre "tom" "neutro": a Lively não tem com o que comparar.
 - "tom" de cada conclusão: "bom" ou "ruim" só com base clara. Contra o grupo, a de "leitura_por_tema". Na própria live, o normal dela (ex.: o chat reagiu muito acima do normal num momento; a audiência caiu forte no fim) ou o "tom" do chat (muito mais mensagens positivas que negativas é bom; muitas negativas é ruim). Sem base clara, "neutro". Não chame nada de alto, baixo, pouco ou muito sem uma dessas bases.
@@ -461,12 +468,54 @@ def veredito(comp):
     return {"tom": tom, "rotulo": rotulo, "acima": acima, "abaixo": abaixo, "na": tons.count("na")}
 
 
+# quantas outras lives a competicao (ou os times) precisa ter para virar o grupo
+MIN_PARECIDAS = 3
+# trechos do titulo que sao fase, rodada ou narracao, nao a competicao
+_FASE = re.compile(r"\bRODADA\b|\bFINAL\b|SEMIFINAL|QUARTAS|OITAVAS|^DIA \d|ÚLTIMO DIA|NARRAÇÃO|NOCHE DE COPA|SOM AMBIENTE")
+_SEM_NOME = re.compile(r"\bFIFA\b|\bMASCULIN[AO]\b|\b\d{2}/\d{2}\b|\b(?:19|20)\d{2}\b")
+_MINUSCULAS = {"DA", "DAS", "DE", "DO", "DOS", "E", "EM", "NA", "NO"}
+_GRAFIA = {"LALIGA": "LaLiga", "ATP": "ATP", "WTT": "WTT", "FIFA": "FIFA", "NBA": "NBA", "NFL": "NFL"}
+
+
+def _competicao(titulo):
+    """A competicao do titulo da CazeTV e parecidos ("AO VIVO: A X B | LIGUE 1 26/27 | 7ª RODADA" -> "LIGUE 1")."""
+    for parte in (titulo or "").upper().split("|")[1:]:
+        parte = parte.strip()
+        if not parte or " X " in f" {parte} " or _FASE.search(parte):
+            continue
+        nome = re.sub(r"\s+", " ", _SEM_NOME.sub(" ", parte)).strip(" -–")
+        if nome:
+            return nome
+    return None
+
+
+def _bonita(nome):
+    """"COPA DO MUNDO FEMININA SUB-17" -> "Copa do Mundo Feminina Sub-17"."""
+    return " ".join(_GRAFIA.get(p) or (p.lower() if i and p in _MINUSCULAS else p.capitalize())
+                    for i, p in enumerate(nome.split()))
+
+
+def _times(f):
+    """Os times do nucleo "A X B", sem "FC"."""
+    return {re.sub(r"^FC |\bFC$", "", t.strip()).strip() for t in (f["nucleo"] or "").upper().split(" X ") if t.strip()}
+
+
 def _grupo(fs, f, modo, ids=None):
     """As lives do grupo de comparacao e como o relatorio o descreve."""
     if modo == "parecidas":
         grupo = [x for x in fs if x["id"] != f["id"] and x["canal_id"] == f["canal_id"] and _tipo(x) == _tipo(f)
                  and x["categoria"] == f["categoria"] and not x["parcial"] and not x["curta"]]
-        rotulo = f"{'jogos' if _tipo(f) == 'jogo' else 'lives'} parecidos do canal {f['canal']}, acompanhadas inteiras"
+        rotulo = f"lives parecidas do canal {f['canal']}, acompanhadas inteiras"
+        if _tipo(f) == "jogo":
+            comp, times = _competicao(f["titulo"]), _times(f)
+            mesma = [x for x in grupo if comp and _competicao(x["titulo"]) == comp]
+            com_time = [x for x in grupo if _times(x) & times]
+            if len(mesma) >= MIN_PARECIDAS:
+                grupo, rotulo = mesma, f"jogos da {_bonita(comp)} no canal {f['canal']}, acompanhados inteiros"
+            elif len(com_time) >= MIN_PARECIDAS:
+                grupo, rotulo = com_time, f"jogos de {' ou '.join(sorted(_bonita(t) for t in times))} no canal {f['canal']}, acompanhados inteiros"
+            else:
+                rotulo = f"jogos do canal {f['canal']}, acompanhados inteiros"
     elif modo == "canal":
         grupo = [x for x in fs if x["id"] != f["id"] and x["canal_id"] == f["canal_id"] and not x["curta"]]
         rotulo = f"todas as lives do canal {f['canal']}"
@@ -504,7 +553,8 @@ def _comparacao(f, grupo, rotulo, modo):
                "medianas_do_grupo": {rot[k]: arred(k, v) for k, v in medianas.items()},
                "posicao_da_live": {rot[k]: f"{p[0]}º de {p[1]}" for k, p in posicoes.items() if p},
                "algumas_lives_do_grupo": [legivel(l) for l in linhas[1:]]}
-    comp = {"modo": modo, "grupo": rotulo, "n": len(grupo), "linhas": linhas, "medianas": medianas,
+    nomes = [{"nome": _rotulo(x), "data": (_data(x["inicio"]) or "")[:5]} for x in sorted(grupo, key=lambda x: x["inicio"] or "", reverse=True)]
+    comp = {"modo": modo, "grupo": rotulo, "n": len(grupo), "linhas": linhas, "nomes": nomes, "medianas": medianas,
             "posicoes": {k: list(p) for k, p in posicoes.items() if p}, "metricas": [{"chave": k, "rotulo": r} for k, r in METRICAS],
             "texto": "", "ids_comparar": [f["id"], *[x["id"] for x in recentes[:3]]], "criado_em": db.agora()}
     # a Fama repete o veredito e usa as diferencas prontas: nao faz conta

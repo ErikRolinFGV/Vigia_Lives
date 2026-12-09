@@ -421,6 +421,8 @@ export type RelatorioComparacao = {
   linhas: ({ id: string; nome: string; canal: string; data: string; eu: boolean } & Record<string, number | string | boolean | null>)[];
   medianas: Record<string, number | null>; posicoes: Record<string, [number, number]>;
   metricas: { chave: string; rotulo: string }[]; texto: string; ids_comparar: string[]; criado_em: string;
+  // todas as lives do grupo, da mais recente (desde 08/12/2026; antes, só as de "linhas")
+  nomes?: { nome: string; data: string }[];
 };
 // uma conclusão do topo do relatório: o tom de "Audiência" e "Chat" contra o grupo vem da conta da Lively
 export type Conclusao = { tema: string; tom: "bom" | "ruim" | "neutro"; texto: string };

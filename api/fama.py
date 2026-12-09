@@ -38,12 +38,14 @@ from .transmissoes import serie as serie_live
 MODELO = os.environ.get("FAMA_MODELO", "claude-sonnet-5-5")
 ESFORCO = os.environ.get("FAMA_ESFORCO", "medium")
 TETO_DIA_USD = float(os.environ.get("FAMA_TETO_DIA_USD", "5"))
-# creditos por conta por mes (o admin nao tem limite). Pergunta custa 1,
-# relatorio 5 e comparacao 2: no teste de 01/12 a pergunta media saiu
-# US$ 0,015, e 300 creditos ~ US$ 4,50/mes. O Erik preferiu "creditos" a
-# "perguntas" (01/12): e a unidade que a pessoa ve.
+# creditos por conta por mes (o admin nao tem limite). Pergunta custa 1 e
+# comparacao 2: no teste de 01/12 a pergunta media saiu US$ 0,015, e 300
+# creditos ~ US$ 4,50/mes. O Erik preferiu "creditos" a "perguntas" (01/12):
+# e a unidade que a pessoa ve. Gerar relatorio nao gasta credito desde
+# 08/12/2026 (custa ~US$ 0,03): e a entrega principal; RELATORIOS_DIA segura o gasto.
 LIMITE_MES = int(os.environ.get("FAMA_LIMITE_MES", "300"))
-CREDITOS = {"pergunta": 1, "relatorio": 5, "comparacao": 2}
+CREDITOS = {"pergunta": 1, "relatorio": 0, "comparacao": 2}
+RELATORIOS_DIA = int(os.environ.get("FAMA_RELATORIOS_DIA", "20"))
 MAX_LIVES = 4
 MAX_VOLTAS = 10
 GUARDA_DIAS = 30
@@ -81,7 +83,7 @@ Números:
 - Todo número da resposta precisa ter vindo de uma ferramenta nesta conversa. Nunca estime nem complete um número que não veio.
 - Se faltar dado, ou a live tiver sido acompanhada em parte (campo "parcial" verdadeiro ou "acompanhada" abaixo de 90%), diga isso.
 - Use as palavras do app: a live é acompanhada (nunca "coletada" nem "ouvida"), acompanhada em parte, perdida, marcada ou não marcada; o canal é acompanhado; o limite diário do YouTube é a capacidade, em % do dia; um link dividido tem partes.
-- Para dizer se algo foi melhor ou pior, compare com lives parecidas: mesmo canal e mesmo tipo de conteúdo (jogo com jogo, nunca jogo com compacto ou reprise). Diga com quais lives comparou. As posições da ferramenta ficha ajudam.
+- Para dizer se algo foi melhor ou pior, compare com lives parecidas: mesmo canal e mesmo tipo de conteúdo (jogo com jogo, nunca jogo com compacto ou reprise), de preferência jogos da mesma competição (o trecho do título depois do primeiro "|") ou com os mesmos times. Diga com quais lives comparou. As posições da ferramenta ficha ajudam.
 - "Espectadores que escreveram" (pessoas que escreveram ÷ pico; a antiga "participação") não aparece em nenhuma tela da Lively. Só fale dele se perguntarem: diga como "1 a cada N" (N = pico ÷ pessoas que escreveram) e explique em uma frase.
 - Uma hipótese só entra se os números a sustentarem (por exemplo, a audiência de um canal rival subindo enquanto a da live cai) e precisa ser chamada de hipótese.
 
@@ -112,12 +114,12 @@ AJUDA_TELAS = """Onde fica cada coisa no app
 - Se a pessoa usar palavras antigas do app: "slot" é um lugar no plano (um canal), "cota" é a capacidade, "coletada" e "ouvida" são acompanhada, "parcial" e "ouvida em parte" são acompanhada em parte, "não escolhida" é não marcada e "trecho" é parte.
 
 Relatórios
-- O relatório é "o que significa", para entregar a quem não usa a Lively. Na página de uma live, "Gerar relatório" pede à Fama o relatório. No topo, o veredito contra as lives parecidas do canal (sem parecidas, todas do canal): um selo calculado pela Lively ("Melhor do grupo", "Acima do grupo", "Resultado misto", "Na média do grupo", "Abaixo do grupo" ou "Pior do grupo", pela maioria dos números e pela posição no pico e na média), a frase da Fama com a conclusão, de 3 a 5 conclusões por tema (audiência, chat, clima, público, momento, apoio, mudança), cada uma marcada como boa, ruim ou neutra (contra o grupo, a da audiência e a do chat seguem a conta da Lively), e os números principais, cada um com a diferença para a mediana do grupo (verde acima, vermelho abaixo; até 5% para qualquer lado conta como na mediana) e a posição. Depois vêm os momentos para assistir (cada um com o assunto do chat naquele minuto), audiência, chat e público (cada uma com o gráfico e, da Fama, a conclusão da seção e o que ela significa) e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos. "Ver na live" leva de cada seção do relatório para o mesmo lugar na página da live.
+- O relatório é "o que significa", para entregar a quem não usa a Lively. Na página de uma live, "Gerar relatório" pede à Fama o relatório. No topo, o veredito contra os jogos mais parecidos do canal (os da mesma competição; sem 3 deles, os com um dos mesmos times; sem isso, todos os jogos do canal), com os nomes das lives do grupo em "Comparada com": um selo calculado pela Lively ("Melhor do grupo", "Acima do grupo", "Resultado misto", "Na média do grupo", "Abaixo do grupo" ou "Pior do grupo", pela maioria dos números e pela posição no pico e na média), a frase da Fama com a conclusão, de 3 a 5 conclusões por tema (audiência, chat, clima, público, momento, apoio, mudança), cada uma marcada como boa, ruim ou neutra (contra o grupo, a da audiência e a do chat seguem a conta da Lively), e os números principais, cada um com a diferença para a mediana do grupo (verde acima, vermelho abaixo; até 5% para qualquer lado conta como na mediana) e a posição. Depois vêm os momentos para assistir (cada um com o assunto do chat naquele minuto), audiência, chat e público (cada uma com o gráfico e, da Fama, a conclusão da seção e o que ela significa) e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos. "Ver na live" leva de cada seção do relatório para o mesmo lugar na página da live.
 - Os relatórios ficam na página "Relatórios", com as versões anteriores. Na comparação, "Comparar com outro grupo" refaz com todas as lives do canal ou com até 4 escolhidas.
 - "Baixar PDF" salva o relatório; "Publicar link" cria um link público com ele, assinado com o nome da conta.
 
 Créditos da Fama
-- Cada pergunta à Fama gasta 1 crédito, cada relatório 5 e cada "Comparar com outro grupo" 2. O botão mostra quanto gasta antes de clicar. Os créditos do mês renovam no dia 1.
+- Cada pergunta à Fama gasta 1 crédito e cada "Comparar com outro grupo" 2; o botão mostra quanto gasta antes de clicar. Gerar relatório não gasta crédito. Os créditos do mês renovam no dia 1.
 - O saldo fica no pé do menu lateral e embaixo do campo de perguntar. A aba "Créditos" do painel da Fama mostra o saldo, quanto custa cada coisa e no que os créditos do mês foram gastos.
 
 Sua conta
@@ -507,6 +509,12 @@ def checar(con, e: Escopo, tipo):
             resto = max(0, LIMITE_MES - usadas)
             raise FamaErro(429, f"Faltam {resto} créditos neste mês e isto usa {custo}. Os créditos renovam no dia 1."
                            if resto else f"Você usou os {LIMITE_MES} créditos deste mês. Eles renovam no dia 1.")
+    if tipo == "relatorio" and not e.admin:
+        hoje = datetime.now(BRT).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        n = con.execute("""SELECT COUNT(*) FROM fama_uso WHERE usuario = ? AND tipo = 'relatorio' AND erro IS NULL AND em >= ?""",
+                        (e.usuario, hoje.strftime("%Y-%m-%dT%H:%M:%S+00:00"))).fetchone()[0]
+        if n >= RELATORIOS_DIA:
+            raise FamaErro(429, f"Você já gerou {n} relatórios hoje. Amanhã dá para gerar mais.")
     if gasto_hoje(con) >= TETO_DIA_USD:
         raise FamaErro(429, "A Fama chegou ao limite de gasto de hoje. Volta amanhã.")
 
@@ -582,7 +590,8 @@ def extrato(con, usuario):
                             WHERE r.usuario = u.usuario AND r.video_id = u.video_id ORDER BY r.id DESC LIMIT 1), l.titulo) titulo,
                   (SELECT texto FROM fama_mensagem WHERE conversa_id = u.conversa_id AND papel = 'pessoa' ORDER BY id LIMIT 1) conversa
            FROM fama_uso u LEFT JOIN live l ON l.video_id = u.video_id
-           WHERE u.usuario = ? AND u.em >= ? AND u.erro IS NULL ORDER BY u.em DESC""", (usuario, mes)).fetchall()
+           WHERE u.usuario = ? AND u.em >= ? AND u.erro IS NULL AND COALESCE(u.creditos, 1) > 0
+           ORDER BY u.em DESC""", (usuario, mes)).fetchall()
     itens, por_conversa = [], {}
     for r in rows:
         if r["tipo"] == "pergunta":

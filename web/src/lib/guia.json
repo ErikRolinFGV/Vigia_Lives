@@ -112,7 +112,7 @@
       "planos": ["empresarial"],
       "blocos": [
         { "tipo": "texto", "texto": "A página da live mostra o que aconteceu, em números e gráficos. O relatório diz o que isso significa: a Fama escreve e compara a live com as parecidas do mesmo canal. Ele fica em Relatórios, sai em PDF ou vira um link para compartilhar." },
-        { "tipo": "texto", "texto": "Seu plano tem {creditos} créditos da Fama por mês, que renovam no dia 1: uma pergunta gasta 1, um relatório 5 e comparar com outro grupo 2. O saldo fica no pé do menu e embaixo do campo de perguntar à Fama; clicando nele, a aba Créditos mostra no que os créditos do mês foram gastos." }
+        { "tipo": "texto", "texto": "Seu plano tem {creditos} créditos da Fama por mês, que renovam no dia 1: uma pergunta gasta 1 e comparar com outro grupo 2; gerar relatório não gasta. O saldo fica no pé do menu e embaixo do campo de perguntar à Fama; clicando nele, a aba Créditos mostra no que os créditos do mês foram gastos." }
       ]
     },
     {

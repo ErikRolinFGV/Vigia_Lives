@@ -86,7 +86,7 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
       </div>
     );
   }
-  const opcoes: [Modo, string][] = [["parecidas", "Lives parecidas do canal"], ["canal", "Todas as lives do canal"], ["escolhidas", "Lives que eu escolher"]];
+  const opcoes: [Modo, string][] = [["parecidas", "As mais parecidas do canal"], ["canal", "Todas as lives do canal"], ["escolhidas", "Lives que eu escolher"]];
   return (
     <section className={r.comparar} data-imprimir="nao" aria-label="Comparar com outras lives">
       <h2 className={r.compTitulo}>Comparar com</h2>
@@ -166,7 +166,7 @@ export function RelatorioPagina() {
       )}
       <button type="button" className="botao-claro" onClick={() => window.print()}>Baixar PDF</button>
       <button type="button" className="botao-claro" onClick={publicar}>Publicar link</button>
-      <button type="button" className="botao-escuro" disabled={gerando} onClick={gerarNovo}>{gerando ? "Gerando…" : "Gerar um novo · 5 créditos"}</button>
+      <button type="button" className="botao-escuro" disabled={gerando} onClick={gerarNovo}>{gerando ? "Gerando…" : "Gerar um novo"}</button>
     </div>
   );
 

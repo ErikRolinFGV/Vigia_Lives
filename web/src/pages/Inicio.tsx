@@ -242,7 +242,7 @@ export function Inicio() {
               {temFama && rels.dados && (rel
                 ? <Link to={`/yt/relatorios/${rel.id}`} className="botao-claro">Ver relatório</Link>
                 : <button type="button" className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando}>
-                    {gerando === l.id ? "Gerando…" : "Gerar relatório · 5 créditos"}
+                    {gerando === l.id ? "Gerando…" : "Gerar relatório"}
                   </button>)}
               <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
             </Linha>

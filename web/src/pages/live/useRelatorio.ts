@@ -21,7 +21,7 @@ export function useRelatorio(id: string | null) {
   const rels = useApi<{ versoes: VersaoRelatorio[] }>(id ? `/lives/${encodeURIComponent(id)}/relatorios` : null);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
-  /** Gera uma versão nova (5 créditos) e abre; ancora = "#mudou" leva direto à seção. */
+  /** Gera uma versão nova (não gasta créditos) e abre; ancora = "#mudou" leva direto à seção. */
   const gerar = async (ancora = "") => {
     if (!id) return;
     setGerando(true); setErro("");

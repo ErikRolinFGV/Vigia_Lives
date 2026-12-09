@@ -33,7 +33,7 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
     },
     ...(temFama ? [{
       alvo: "creditos", lado: "direita" as Lado, titulo: "Créditos da Fama",
-      texto: "O que ainda dá para pedir à Fama este mês: uma pergunta gasta 1 crédito, um relatório 5 e uma comparação 2. Clique para ver no que os créditos foram gastos.",
+      texto: "O que ainda dá para pedir à Fama este mês: uma pergunta gasta 1 crédito e uma comparação 2. Clique para ver no que os créditos foram gastos.",
     }] : []),
     {
       alvo: "acervo", lado: "direita", titulo: "Acervo",
