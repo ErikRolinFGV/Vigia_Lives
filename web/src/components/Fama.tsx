@@ -7,9 +7,10 @@ import { api, useApi } from "../api/client";
 import type { FamaConversa, FamaConversaResumo, FamaEstado, FamaFonte, FamaResposta, Ficha, ListaFichas } from "../api/types";
 import { dataCurta, dataHora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
+import { avisarCreditos, Creditos } from "./Creditos";
 import s from "./Fama.module.css";
 
-type Vista = "conversa" | "historico";
+type Vista = "conversa" | "historico" | "creditos";
 
 // a ultima conversa, para voltar a ela ao reabrir (ou recarregar) dentro de 12 h
 const CHAVE_ULTIMA = "lively.fama.ultima";
@@ -137,8 +138,8 @@ function Historico({ abrir, atual }: { abrir: (id: number) => void; atual: numbe
   );
 }
 
-/** Pergunta que uma tela pede para escrever no campo (evento "lively:fama", pages/live/Pilares.tsx). */
-type Pedido = { pergunta: string; lives: string[]; n: number };
+/** Pergunta que uma tela pede para escrever no campo (evento "lively:fama", pages/live/Pilares.tsx), ou a aba a abrir. */
+type Pedido = { pergunta: string; lives: string[]; n: number; vista?: Vista };
 
 function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => void; pedido: Pedido | null }) {
   const { pathname } = useLocation();
@@ -197,6 +198,7 @@ function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => voi
   // a pergunta chega escrita, com as lives dela; quem envia é a pessoa
   useEffect(() => {
     if (!pedido) return;
+    if (pedido.vista) { setVista(pedido.vista); return; }
     setIds(pedido.lives.slice(0, max));
     setTexto(pedido.pergunta);
     setVista("conversa");
@@ -252,6 +254,7 @@ function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => voi
       setConversa(r.conversa);
       gravarUltima(r.conversa);
       setUsadas(usadasMes + 1);
+      avisarCreditos();
       setMsgs(m => [...m, { papel: "fama", texto: r.resposta, fontes: r.fontes }]);
     } catch (e) {
       setMsgs(m => [...m, { papel: "fama", texto: (e as Error).message, erro: true }]);
@@ -271,7 +274,8 @@ function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => voi
         {liberada && (
           <span className={s.cabAcoes}>
             <button type="button" className={s.cabBotao} data-on={vista === "historico"} onClick={() => setVista(v => (v === "historico" ? "conversa" : "historico"))}>Histórico</button>
-            {(msgs.length > 0 || vista === "historico") && <button type="button" className={s.cabBotao} onClick={nova}>Nova conversa</button>}
+            <button type="button" className={s.cabBotao} data-on={vista === "creditos"} onClick={() => setVista(v => (v === "creditos" ? "conversa" : "creditos"))}>Créditos</button>
+            {(msgs.length > 0 || vista !== "conversa") && <button type="button" className={s.cabBotao} onClick={nova}>Nova conversa</button>}
           </span>
         )}
         <button type="button" className={s.ampliar} onClick={() => setAmpla(a => !a)} aria-label={ampla ? "Reduzir o painel" : "Ampliar o painel"} title={ampla ? "Reduzir" : "Ampliar"}>{ampla ? "⤡" : "⤢"}</button>
@@ -285,6 +289,8 @@ function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => voi
         </div>
       ) : vista === "historico" ? (
         <Historico abrir={abrir} atual={conversa} />
+      ) : vista === "creditos" ? (
+        <Creditos />
       ) : (
         <>
           <div className={s.ctx}>
@@ -322,11 +328,10 @@ function Painel({ aberto, fechar, pedido }: { aberto: boolean; fechar: () => voi
             <div ref={fim} />
           </div>
 
-          {restantes != null && restantes <= 20 && (
-            <div className={s.restam} data-zero={restantes === 0}>
-              {restantes === 0 ? `Você usou os ${limite} créditos deste mês.` : `Restam ${restantes} ${restantes === 1 ? "crédito" : "créditos"} este mês.`}
-            </div>
-          )}
+          <button type="button" className={s.restam} data-aviso={restantes != null && restantes <= 20} data-zero={restantes === 0} onClick={() => setVista("creditos")}>
+            {restantes === 0 ? `Você usou os ${limite} créditos deste mês.`
+              : `Cada pergunta usa 1 crédito${restantes != null ? ` · ${restantes === 1 ? "resta 1" : `restam ${restantes}`}` : ""}`}
+          </button>
           <form className={s.entrada} onSubmit={submeter}>
             <textarea ref={campo} value={texto} onChange={e => setTexto(e.target.value)} rows={1} maxLength={2000}
               placeholder={`Ex.: ${sugestao}`}
@@ -358,9 +363,10 @@ export function Fama() {
   const fecharPainel = useCallback(() => setAberto(false), []);
   useEffect(() => {
     const ouvir = (e: Event) => {
-      const d = (e as CustomEvent<{ pergunta: string; lives?: string[] } | null>).detail;
-      // sem pergunta: só abre o painel (atalho do Início)
-      if (d?.pergunta) setPedido(p => ({ pergunta: d.pergunta, lives: d.lives ?? [], n: (p?.n ?? 0) + 1 }));
+      const d = (e as CustomEvent<{ pergunta?: string; lives?: string[]; vista?: Vista } | null>).detail;
+      // sem pergunta: só abre o painel (atalho do Início); com vista: abre nela (créditos, do menu)
+      if (d?.pergunta) setPedido(p => ({ pergunta: d.pergunta!, lives: d.lives ?? [], n: (p?.n ?? 0) + 1 }));
+      else if (d?.vista) setPedido(p => ({ pergunta: "", lives: [], n: (p?.n ?? 0) + 1, vista: d.vista }));
       setMontado(true);
       setAberto(true);
     };

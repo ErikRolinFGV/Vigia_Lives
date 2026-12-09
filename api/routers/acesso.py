@@ -110,6 +110,8 @@ def google_volta(req: Request, code: str | None = None, state: str | None = None
         return _voltar("/login?erro=sem-acesso", req)
     if acessos.situacao(c) != "ativo":
         return _voltar("/login?erro=expirado", req)
+    # a conta comeca com o nome e a foto do Google (a pessoa pode trocar em Sua conta)
+    acessos.guardar_google(con, c["usuario"], *google.perfil(dados))
     r = _voltar("/plataformas", req)
     _sessao(r, req, c)
     return r
@@ -125,6 +127,24 @@ def eu(req: Request, con: sqlite3.Connection = Depends(conexao)):
     c = acessos.valida(con, req.cookies.get(acessos.COOKIE))
     if not c:
         raise HTTPException(401, "Entre com sua conta.")
+    return acessos.publica(c)
+
+
+class Perfil(BaseModel):
+    nome: str | None = None
+    foto: str | None = None
+
+
+@router.put("/auth/perfil")
+def mudar_perfil(corpo: Perfil, req: Request, con: sqlite3.Connection = Depends(conexao)):
+    """Nome e foto da conta. Só os campos enviados mudam; null volta ao que veio do Google."""
+    c = acessos.valida(con, req.cookies.get(acessos.COOKIE))
+    if not c:
+        raise HTTPException(401, "Entre com sua conta.")
+    try:
+        c = acessos.mudar_perfil(con, c["usuario"], {k: getattr(corpo, k) for k in corpo.model_fields_set})
+    except ValueError as e:
+        raise HTTPException(422, str(e))
     return acessos.publica(c)
 
 

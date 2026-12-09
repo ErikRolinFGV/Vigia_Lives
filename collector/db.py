@@ -227,6 +227,13 @@ def migrar(con):
     _add_coluna(con, "acesso", "plano", "TEXT")
     # quando a conta viu (ou fechou) o tutorial do app: nulo = abre sozinho na proxima entrada
     _add_coluna(con, "acesso", "tutorial_visto_em", "TEXT")
+    # perfil da conta (08/12/2026; antes vivia no navegador): nome e foto que a
+    # pessoa escolheu (foto em data URL pequena) e os que vieram do Google no
+    # ultimo login. O nome assina os links publicos.
+    _add_coluna(con, "acesso", "nome", "TEXT")
+    _add_coluna(con, "acesso", "foto", "TEXT")
+    _add_coluna(con, "acesso", "google_nome", "TEXT")
+    _add_coluna(con, "acesso", "google_foto", "TEXT")
     con.execute("UPDATE acesso SET plano = 'gratuito' WHERE papel = 'usuario' AND plano IS NULL")
     con.execute("CREATE UNIQUE INDEX IF NOT EXISTS acesso_email ON acesso(email) WHERE email IS NOT NULL")
     con.execute("CREATE UNIQUE INDEX IF NOT EXISTS acesso_google ON acesso(google_sub) WHERE google_sub IS NOT NULL")
@@ -284,6 +291,16 @@ def migrar(con):
     # creditos: pergunta 1, relatorio 5, comparacao 2 (api/fama.py CREDITOS)
     _add_coluna(con, "fama_uso", "creditos", "INTEGER")
     _add_coluna(con, "fama_uso", "tipo", "TEXT")
+    # a live do relatorio ou da comparacao, para o extrato de creditos (08/12/2026).
+    # Nos relatorios de antes, a live vem do relatorio gravado no mesmo instante.
+    novo_uso_video = "video_id" not in _colunas(con, "fama_uso")
+    _add_coluna(con, "fama_uso", "video_id", "TEXT")
+    if novo_uso_video:
+        con.execute("""UPDATE fama_uso SET video_id = (
+                           SELECT r.video_id FROM fama_relatorio r WHERE r.usuario = fama_uso.usuario
+                           AND julianday(r.criado_em) - julianday(fama_uso.em) BETWEEN 0 AND 10 / 86400.0
+                           ORDER BY r.criado_em LIMIT 1)
+                       WHERE tipo = 'relatorio' AND erro IS NULL""")
     # link publico que mostra um relatorio da Fama (nulo = so os numeros)
     _add_coluna(con, "publicacao", "relatorio_id", "INTEGER")
     # quem publicou o relatorio aparece no rodape do link publico

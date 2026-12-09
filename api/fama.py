@@ -98,7 +98,7 @@ Escopo:
 - Fora disso (assuntos que não são as lives nem a Lively), diga em uma frase que só ajuda com isso."""
 
 AJUDA_TELAS = """Onde fica cada coisa no app
-- Menu lateral, nesta ordem: Início (com um número em vermelho: quantas lives a Lively está acompanhando agora), Canais, Agenda, Acervo, Relatórios (só com a Fama), Guia e, para o admin, Sistema. No pé do menu, em todas as páginas, a capacidade de hoje em % com a barra (leva à Agenda; fica vermelha e avisa quando algum dia passa da capacidade) e o estado da Lively.
+- Menu lateral, nesta ordem: Início (com um número em vermelho: quantas lives a Lively está acompanhando agora), Canais, Agenda, Acervo, Relatórios (só com a Fama), Guia e, para o admin, Sistema. No pé do menu, em todas as páginas, a capacidade de hoje em % com a barra (leva à Agenda; fica vermelha e avisa quando algum dia passa da capacidade), com a Fama os créditos da Fama do mês (abre a aba "Créditos" do painel da Fama) e o estado da Lively.
 - Início: a página principal, com as lives da pessoa pela ordem do tempo. No topo, os atalhos "Acompanhar canal", "Acompanhar live pelo link", "Comparar lives" e "Perguntar à Fama" (só com a Fama). Depois, três listas: "No ar agora" (o que está sendo acompanhado, com o pico até agora e as mensagens, e o que está no ar sem ser acompanhado, com "Acompanhar agora"; atualiza sozinha), "Acabaram de acontecer" (as últimas lives acompanhadas, com "Abrir" e, com a Fama, "Gerar relatório" ou "Ver relatório") e "Próximas 24 h" (cada live com a chave "Acompanhar" e quanto deve usar da capacidade do dia). Numa conta que ainda não acompanhou nenhuma live, o Início mostra antes três primeiros passos: acompanhar um canal, marcar as lives e abrir a primeira live acompanhada. O antigo "Ao vivo" virou a lista "No ar agora".
 - Canais: os canais acompanhados e quantos o plano permite ("5 de 10 canais do plano"). Em "+ Acompanhar canal", a pessoa digita o nome do canal e escolhe entre as sugestões do YouTube (ou cola o @ ou o link). Antes de acompanhar, a Lively mostra o canal encontrado, com o link para conferir no YouTube. Na página de um canal ficam o modo ("Todas as lives" ou "Só as que eu marcar"), o pico de cada live e a lista das lives, com filtros por situação.
 - Agenda: as próximas lives de todos os canais, agrupadas pelo dia da capacidade (das 5h às 5h), cada uma com a chave "Acompanhar" e quanto deve usar da capacidade do dia. No topo, a barra da capacidade de hoje e dos próximos dias: o que já foi usado, as lives marcadas da pessoa, as de outras contas (somadas, sem nome) e a leitura da agenda. "Acompanhar live pelo link" fica no Início e na Agenda.
@@ -112,9 +112,16 @@ AJUDA_TELAS = """Onde fica cada coisa no app
 - Se a pessoa usar palavras antigas do app: "slot" é um lugar no plano (um canal), "cota" é a capacidade, "coletada" e "ouvida" são acompanhada, "parcial" e "ouvida em parte" são acompanhada em parte, "não escolhida" é não marcada e "trecho" é parte.
 
 Relatórios
-- O relatório é "o que significa", para entregar a quem não usa a Lively. Na página de uma live, "Gerar relatório" pede à Fama: resumo, como a live se saiu contra as lives parecidas do canal (medianas e posição; sem parecidas, todas do canal), momentos para assistir (cada um com o assunto do chat naquele minuto), audiência, chat, público e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos. "Ver na live" leva de cada seção do relatório para o mesmo lugar na página da live.
+- O relatório é "o que significa", para entregar a quem não usa a Lively. Na página de uma live, "Gerar relatório" pede à Fama o relatório. No topo, o veredito contra as lives parecidas do canal (sem parecidas, todas do canal): um selo calculado pela Lively ("Melhor do grupo", "Acima do grupo", "Resultado misto", "Na média do grupo", "Abaixo do grupo" ou "Pior do grupo", pela maioria dos números e pela posição no pico e na média), a frase da Fama com a conclusão, de 3 a 5 conclusões por tema (audiência, chat, clima, público, momento, apoio, mudança), cada uma marcada como boa, ruim ou neutra (contra o grupo, a da audiência e a do chat seguem a conta da Lively), e os números principais, cada um com a diferença para a mediana do grupo (verde acima, vermelho abaixo; até 5% para qualquer lado conta como na mediana) e a posição. Depois vêm os momentos para assistir (cada um com o assunto do chat naquele minuto), audiência, chat, público e as ressalvas dos dados. Os números e gráficos são calculados pela Lively; a Fama escreve os textos. "Ver na live" leva de cada seção do relatório para o mesmo lugar na página da live.
 - Os relatórios ficam na página "Relatórios", com as versões anteriores. Na comparação, "Comparar com outro grupo" refaz com todas as lives do canal ou com até 4 escolhidas.
-- "Baixar PDF" salva o relatório; "Publicar link" cria um link público com ele.
+- "Baixar PDF" salva o relatório; "Publicar link" cria um link público com ele, assinado com o nome da conta.
+
+Créditos da Fama
+- Cada pergunta à Fama gasta 1 crédito, cada relatório 5 e cada "Comparar com outro grupo" 2. O botão mostra quanto gasta antes de clicar. Os créditos do mês renovam no dia 1.
+- O saldo fica no pé do menu lateral e embaixo do campo de perguntar. A aba "Créditos" do painel da Fama mostra o saldo, quanto custa cada coisa e no que os créditos do mês foram gastos.
+
+Sua conta
+- Na foto, no topo: o nome e a foto (vêm da conta Google no primeiro login e dá para trocar), o plano, os créditos da Fama e as preferências (aparência e fuso horário). O nome da conta assina os links públicos.
 
 Planos
 - O app não tem página de planos nem de preços: para mudar de plano, a pessoa fala com a equipe da Lively."""
@@ -504,14 +511,14 @@ def checar(con, e: Escopo, tipo):
         raise FamaErro(429, "A Fama chegou ao limite de gasto de hoje. Volta amanhã.")
 
 
-def registrar(con, usuario, tipo, modelo, chamadas, entrada, saida, lido, escrito, erro=None, conversa_id=None):
-    """Uma linha em fama_uso: tokens, custo em dolar e creditos (zero se deu erro)."""
+def registrar(con, usuario, tipo, modelo, chamadas, entrada, saida, lido, escrito, erro=None, conversa_id=None, video_id=None):
+    """Uma linha em fama_uso: tokens, custo em dolar e creditos (zero se deu erro); video_id e a live do relatorio."""
     custo = custo_usd(modelo, entrada, saida, lido, escrito)
     con.execute("""INSERT INTO fama_uso (usuario, conversa_id, em, modelo, chamadas, entrada, saida, cache_lido, cache_escrito,
-                                         custo_usd, erro, creditos, tipo)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                         custo_usd, erro, creditos, tipo, video_id)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (usuario, conversa_id, db.agora(), modelo, chamadas, entrada, saida, lido, escrito, custo, erro,
-                 0 if erro else CREDITOS[tipo], tipo))
+                 0 if erro else CREDITOS[tipo], tipo, video_id))
     con.commit()
     return custo
 
@@ -560,6 +567,36 @@ def uso(con, e: Escopo):
         out["gasto_mes_usd"] = round(con.execute(
             "SELECT COALESCE(SUM(custo_usd), 0) FROM fama_uso WHERE em >= ?", (agora.strftime("%Y-%m-01"),)).fetchone()[0], 2)
     return out
+
+
+def extrato(con, usuario):
+    """
+    No que os creditos do mes foram gastos, do mais recente: cada relatorio e
+    cada comparacao com a sua live; as perguntas juntas por conversa.
+    """
+    mes = datetime.now(timezone.utc).strftime("%Y-%m-01")
+    rows = con.execute(
+        """SELECT u.em, COALESCE(u.tipo, 'pergunta') tipo, COALESCE(u.creditos, 1) creditos, u.conversa_id, u.video_id,
+                  -- o titulo que o relatorio gravou (o de uma parte, "V~2", nao esta em live)
+                  COALESCE((SELECT json_extract(r.conteudo, '$.cab.titulo') FROM fama_relatorio r
+                            WHERE r.usuario = u.usuario AND r.video_id = u.video_id ORDER BY r.id DESC LIMIT 1), l.titulo) titulo,
+                  (SELECT texto FROM fama_mensagem WHERE conversa_id = u.conversa_id AND papel = 'pessoa' ORDER BY id LIMIT 1) conversa
+           FROM fama_uso u LEFT JOIN live l ON l.video_id = u.video_id
+           WHERE u.usuario = ? AND u.em >= ? AND u.erro IS NULL ORDER BY u.em DESC""", (usuario, mes)).fetchall()
+    itens, por_conversa = [], {}
+    for r in rows:
+        if r["tipo"] == "pergunta":
+            k = r["conversa_id"]
+            if k in por_conversa:
+                it = por_conversa[k]
+                it["creditos"] += r["creditos"]
+                it["n"] += 1
+                continue
+            it = por_conversa[k] = {"em": r["em"], "tipo": "pergunta", "creditos": r["creditos"], "n": 1, "titulo": r["conversa"]}
+        else:
+            it = {"em": r["em"], "tipo": r["tipo"], "creditos": r["creditos"], "n": 1, "titulo": r["titulo"]}
+        itens.append(it)
+    return itens
 
 
 def conversas(con, usuario, limite=50):

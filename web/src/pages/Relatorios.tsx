@@ -7,6 +7,7 @@ import { api, useApi } from "../api/client";
 import type { ListaFichas, Plano, Publicacao, Relatorio, RelatorioItem } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { Carregando } from "../components/Carregando";
+import { avisarCreditos } from "../components/Creditos";
 import { RelatorioVista } from "../components/RelatorioVista";
 import { dataCurta, dataHora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
@@ -70,6 +71,7 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
     setEnviando(true); setErro("");
     try {
       await api(`/relatorios/${rel.id}/comparacao`, { method: "POST", body: JSON.stringify({ modo, ids }) });
+      avisarCreditos();
       setAberto(false);
       mudou();
     } catch (e) { setErro((e as Error).message); } finally { setEnviando(false); }
@@ -129,7 +131,7 @@ export function RelatorioPagina() {
   useCrumbs([]);
   const { id = "" } = useParams();
   const nav = useNavigate();
-  const { conta, nomeConta } = useSessao();
+  const { conta } = useSessao();
   const rel = useApi<Relatorio>(`/relatorios/${id}`);
   const [gerando, setGerando] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -142,15 +144,14 @@ export function RelatorioPagina() {
     setGerando(true); setAviso("");
     try {
       const novo = await api<Relatorio>(`/lives/${encodeURIComponent(x.video_id)}/relatorios`, { method: "POST" });
+      avisarCreditos();
       nav(`/yt/relatorios/${novo.id}`);
     } catch (e) { setAviso((e as Error).message); } finally { setGerando(false); }
   };
   const publicar = async () => {
     setAviso("");
     try {
-      const p = await api<Publicacao>(`/relatorios/${x.id}/publicar`, {
-        method: "POST", body: JSON.stringify({ autor_nome: nomeConta, instituicao: conta.inst || null, orcid: conta.orcid || null }),
-      });
+      const p = await api<Publicacao>(`/relatorios/${x.id}/publicar`, { method: "POST" });
       const url = location.origin + p.caminho;
       try { await navigator.clipboard.writeText(url); setAviso(`Link publicado e copiado: ${url}`); } catch { setAviso(`Link publicado: ${url}`); }
     } catch (e) { setAviso((e as Error).message); }
@@ -165,7 +166,7 @@ export function RelatorioPagina() {
       )}
       <button type="button" className="botao-claro" onClick={() => window.print()}>Baixar PDF</button>
       <button type="button" className="botao-claro" onClick={publicar}>Publicar link</button>
-      <button type="button" className="botao-escuro" disabled={gerando} onClick={gerarNovo}>{gerando ? "Gerando…" : "Gerar um novo"}</button>
+      <button type="button" className="botao-escuro" disabled={gerando} onClick={gerarNovo}>{gerando ? "Gerando…" : "Gerar um novo · 5 créditos"}</button>
     </div>
   );
 

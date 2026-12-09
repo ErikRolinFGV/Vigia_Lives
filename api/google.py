@@ -140,3 +140,10 @@ def conferir(dados, nonce, agora=None):
     if not email or not sub:
         raise ValueError("token sem e-mail")
     return email, sub
+
+
+def perfil(dados):
+    """(nome, foto) da conta Google, se o token trouxer (escopo profile); senao None em cada um."""
+    nome = str(dados.get("name") or "").strip()[:80] or None
+    foto = str(dados.get("picture") or "").strip()
+    return nome, foto if foto.startswith("https://") else None

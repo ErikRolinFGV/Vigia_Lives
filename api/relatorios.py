@@ -13,6 +13,12 @@ parecidas, todas do canal; sem nenhuma, fica de fora). A pessoa ainda pode
 refazer com outro grupo ("todas do canal" ou as que escolher); o detalhe lado
 a lado continua na pagina Comparar.
 
+Desde 08/12/2026 o topo e executivo: o veredito contra o grupo (calculado
+aqui, nunca pela Fama), a manchete e de 3 a 5 conclusoes por tema da Fama,
+cada uma boa, ruim ou neutra (o tom da audiencia e do chat contra o grupo
+tambem sai daqui). As conclusoes dizem o que os numeros significam, sem
+repetir os dos cartoes. Refazer a comparacao reescreve esse topo.
+
 Custa creditos da Fama: relatorio 5 (com a comparacao), refazer a comparacao 2 (api/fama.py).
 """
 import json
@@ -103,7 +109,7 @@ def dados(e: Escopo, video_id):
                 "inicio": _hora(ini, 0), "fim": _hora(ini, dur) if dur else None, "duracao_s": dur,
                 "trecho": f["trecho"], "parcial": f["parcial"], "url": _link(video_id, 0, ini_trecho)},
         "kpis": {"pico": v.get("pico"), "media": v.get("media"), "mensagens": v.get("mensagens"), "pessoas": v.get("pessoas"),
-                 "mpm": v.get("mpm"), "acompanhada": v.get("acompanhada"),
+                 "mpm": v.get("mpm"), "acompanhada": v.get("acompanhada"), "views_24h": v.get("views_24h"),
                  "uma_vez_pct": (pes.get("uma_vez") or {}).get("pct") if pes.get("disponivel") else None,
                  "sem_leitura_min": sem_leitura if s else None},
         "serie": {"t": s["t"], "esp": s["esp"], "mpm": s["mpm"]} if s else None,
@@ -155,38 +161,78 @@ def _mudou(video_id, fs):
 
 # ---------------------------------------------------------------- textos (Fama)
 
+REGRAS_GERAIS = """Regras:
+- Português do Brasil, linguagem simples, frases curtas.
+- Use só números que estão no JSON. Pode arredondar (720.135 vira "720 mil"), mas nunca invente nem estime, e não faça contas: a diferença de cada número para a mediana do grupo já vem pronta em "diferenca_da_mediana" (use para medir o tamanho dela: "bem menor", "um pouco acima").
+- Chame os números como a Lively mostra na tela: "pico de espectadores", "média de espectadores", "pessoas que escreveram no chat", "mensagens por minuto", "visualizações em 24 h". Não use a palavra "participação" nem calcule quantos dos espectadores escreveram (a Lively não mostra essa conta no relatório).
+- Horários no relógio de Brasília, como no campo "hora" (ex.: 21h32).
+- Diga "acompanhada", nunca "coletada" nem "ouvida"."""
+
+# o topo do relatorio (08/12/2026): conclusoes para levar a uma diretoria, sem repetir os numeros dos cartoes
+REGRAS_TOPO = """- "manchete" e "conclusoes" são o topo do relatório, levado a uma reunião de diretoria para decidir rápido. Escreva como um analista que entrega o veredito: o julgamento primeiro, o porquê em poucas palavras, sem rodeio e sem adjetivo vazio.
+- Logo abaixo do topo a tela mostra, em cartões, o pico de espectadores, a média de espectadores, as mensagens por minuto, as pessoas que escreveram no chat e as visualizações em 24 h, cada um com a diferença para a mediana e a posição no grupo. Não repita esses números nem essas diferenças no topo: diga o que eles significam.
+- "manchete": uma frase de até 20 palavras com a conclusão principal, sem números. Se o JSON tiver "comparacao", comece com as palavras de "veredito_da_lively" (ex.: "Abaixo do grupo:") e diga em palavras o principal motivo (ex.: "Abaixo do grupo: audiência bem menor que a dos jogos parecidos, mas chat animado nos gols."). Sem "comparacao", diga o fato mais importante da live.
+- "conclusoes": de 3 a 5, a mais importante primeiro, no máximo uma por "tema". Cada uma com até 14 palavras, um julgamento e não uma medida, começando pelo julgamento em uma ou duas palavras e dois-pontos (ex.: "Engajado: o chat explodiu no gol do início e no apito final."; "De passagem: a maioria escreveu uma vez só."). Cada conclusão traz algo novo: um momento citado numa não volta em outra. Pode citar um horário, palavras do chat ou um número que não está nos cartões quando ele é a própria conclusão (ex.: "a maioria escreveu uma vez só").
+- Os temas: "Audiência" (o tamanho e como ela se comportou ao longo da live), "Chat" (quanto o chat se mexeu), "Clima" (o tom das mensagens, de "chat.tom"), "Público" (quem escreveu: uma vez só, os mais ativos, quem voltou na live seguinte), "Momento" (o momento mais marcante e o assunto do chat nele), "Apoio" (membros novos e Super Chats, só se houver), "Mudança" (só se o JSON tiver "mudanca"). Com "comparacao", "Audiência" e "Chat" entram sempre e concordam com "leitura_por_tema". "Público", "Apoio" e "Mudança" têm sempre "tom" "neutro": a Lively não tem com o que comparar.
+- "tom" de cada conclusão: "bom" ou "ruim" só com base clara. Contra o grupo, a de "leitura_por_tema". Na própria live, o normal dela (ex.: o chat reagiu muito acima do normal num momento; a audiência caiu forte no fim) ou o "tom" do chat (muito mais mensagens positivas que negativas é bom; muitas negativas é ruim). Sem base clara, "neutro". Não chame nada de alto, baixo, pouco ou muito sem uma dessas bases.
+- Não invente causas: só diga o motivo de uma reação quando a amostra do chat ou o "contexto" de um momento mostrar. Não dê recomendações nem fale da próxima live.
+- Só cite ressalvas no topo se a live foi acompanhada em parte ("parcial" verdadeiro) ou menos de 90% dela foi acompanhada."""
+
 SISTEMA = """Você é a Fama, a assistente da Lively. Escreva os textos do relatório de UMA live a partir dos números em JSON que a Lively calculou.
 
-Regras:
-- Português do Brasil, linguagem simples, frases curtas.
-- Use só números que estão no JSON. Pode arredondar (720.135 vira "720 mil"), mas nunca invente nem estime.
-- Chame os números como a Lively mostra na tela: "pico de espectadores", "média de espectadores", "pessoas que escreveram no chat", "mensagens por minuto". Não use a palavra "participação" nem calcule quantos dos espectadores escreveram (a Lively não mostra essa conta no relatório).
-- Em "resumo", "audiencia", "chat" e "publico", fale só desta live: não compare com outras lives nem com a média do canal.
-- "comparacao": um parágrafo de até 70 palavras comparando esta live com o grupo em "comparacao" do JSON. Diga primeiro se ela foi melhor, pior ou parecida, e em quê. Use só as medianas e posições do JSON e diga qual é o grupo e quantas lives ele tem. Se o JSON não tiver "comparacao", devolva "".
-- Horários no relógio de Brasília, como no campo "hora" (ex.: 21h32).
+""" + REGRAS_GERAIS + "\n" + REGRAS_TOPO + """
+- Em "audiencia", "chat" e "publico", fale só desta live: não compare com outras lives nem com a média do canal.
 - Cada item de "momentos" traz "amostra_do_chat": o que foi escrito naquela janela, sem quem escreveu (a mesma mensagem repetida vem uma vez, com "vezes"). Em "contextos", escreva para cada momento, com o mesmo "t", uma frase de até 15 palavras com o assunto do chat ali (ex.: "Torcida reagindo à eliminação nos pênaltis."). Resuma com as suas palavras: não copie mensagens, não repita ofensas e não fale de quem escreveu. Se a amostra não deixar o assunto claro, escreva "O chat não deixa claro o motivo."
 - Fora dos contextos, não invente o motivo de uma reação.
-- Só cite ressalvas no resumo se a live foi acompanhada em parte ("parcial" verdadeiro) ou menos de 90% dela foi acompanhada. Diga "acompanhada", nunca "coletada" nem "ouvida".
-- "resumo": exatamente 3 itens, cada um com até 25 palavras, o mais importante primeiro.
 - "audiencia", "chat", "publico": um parágrafo de até 60 palavras cada, sobre o que os números daquela seção mostram.
 - "mudanca": se o JSON tiver "mudanca", esta live é uma parte de um link em que o canal mudou o que transmitia (ex.: o jogo virou pós-jogo, com quem já estava assistindo). Escreva um parágrafo de até 70 palavras, do ponto de vista desta parte ("parte" diz qual é ela): quando e para o quê a transmissão mudou, quanto da audiência seguiu depois da troca ("depois_pct" é a média dos 5 min depois sobre a dos 5 min antes) e como os números desta parte ficam ao lado dos da outra. Chame cada parte pelo "nome". Não diga que as pessoas saíram ou ficaram: a Lively mede quantas assistiam, não quem. Sem "mudanca" no JSON, devolva ""."""
+
+TEMAS = ["Audiência", "Chat", "Clima", "Público", "Momento", "Apoio", "Mudança"]
+TONS = ["bom", "ruim", "neutro"]
+# sem base para dizer bom ou ruim (nenhum grupo para comparar): sempre neutros
+TEMAS_NEUTROS = ("Público", "Apoio", "Mudança")
+
+_TOPO = {
+    "manchete": {"type": "string"},
+    "conclusoes": {"type": "array", "items": {
+        "type": "object", "properties": {"tema": {"type": "string", "enum": TEMAS}, "tom": {"type": "string", "enum": TONS},
+                                         "texto": {"type": "string"}},
+        "required": ["tema", "tom", "texto"], "additionalProperties": False}},
+}
 
 SCHEMA = {
     "type": "object",
     "properties": {
-        "resumo": {"type": "array", "items": {"type": "string"}},
+        **_TOPO,
         "audiencia": {"type": "string"},
         "chat": {"type": "string"},
         "publico": {"type": "string"},
         "contextos": {"type": "array", "items": {
             "type": "object", "properties": {"t": {"type": "integer"}, "contexto": {"type": "string"}},
             "required": ["t", "contexto"], "additionalProperties": False}},
-        "comparacao": {"type": "string"},
         "mudanca": {"type": "string"},
     },
-    "required": ["resumo", "audiencia", "chat", "publico", "contextos", "comparacao", "mudanca"],
+    "required": ["manchete", "conclusoes", "audiencia", "chat", "publico", "contextos", "mudanca"],
     "additionalProperties": False,
 }
+
+
+def _topo(textos, comp=None):
+    """
+    A manchete e as conclusoes da Fama: no maximo 5, uma por tema. Contra o
+    grupo, o tom da audiencia e do chat sai da conta, nao da Fama.
+    """
+    tons = {tema: v[0] for tema, v in _leitura_por_tema(comp).items()} | dict.fromkeys(TEMAS_NEUTROS, "neutro")
+    vistos, conclusoes = set(), []
+    for c in textos.get("conclusoes") or []:
+        tema, texto = c.get("tema"), (c.get("texto") or "").strip()
+        # menos de 3 palavras nao e conclusao (a Fama ja devolveu um "x")
+        if tema not in TEMAS or tema in vistos or len(texto.split()) < 3:
+            continue
+        vistos.add(tema)
+        conclusoes.append({"tema": tema, "tom": tons.get(tema) or (c.get("tom") if c.get("tom") in TONS else "neutro"),
+                           "texto": texto})
+    return {"manchete": (textos.get("manchete") or "").strip(), "conclusoes": conclusoes[:5]}
 
 
 def _amostras(video_id, ts):
@@ -226,10 +272,10 @@ def gerar(con, e: Escopo, video_id):
     amostras = _amostras(video_id, [m["t"] for m in d["momentos"]])
     textos, msg = fama.chamar_json(SISTEMA, _entrada(d, amostras, leitura), SCHEMA)
     erro = None if textos else "a Fama recusou ou devolveu um formato inválido"
-    fama.registrar(con, e.usuario, "relatorio", *fama.uso_da_mensagem(msg), erro=erro)
+    fama.registrar(con, e.usuario, "relatorio", *fama.uso_da_mensagem(msg), erro=erro, video_id=video_id)
     if not textos:
         raise FamaErro(422, "A Fama não conseguiu escrever este relatório. Tente de novo; nenhum crédito foi gasto.")
-    textos["resumo"] = [t for t in textos.get("resumo", []) if t][:3]
+    textos.update(_topo(textos, comp))
     # o assunto de cada momento vai para o proprio momento; a amostra lida fica de fora
     contextos = {c["t"]: c["contexto"].strip() for c in textos.pop("contextos", []) if (c.get("contexto") or "").strip()}
     for m in d["momentos"]:
@@ -238,9 +284,6 @@ def gerar(con, e: Escopo, video_id):
     if any(m.get("contexto") for m in d["momentos"]):
         d["ressalvas"].append("Assunto dos momentos resumido pela Fama de uma amostra do chat, sem autores")
     textos["mudanca"] = (textos.get("mudanca") or "").strip() if d.get("mudou") else ""
-    texto_comp = (textos.pop("comparacao", "") or "").strip()
-    if comp:
-        comp["texto"] = texto_comp
     versao = (con.execute("SELECT COALESCE(MAX(versao), 0) FROM fama_relatorio WHERE usuario = ? AND video_id = ?",
                           (e.usuario, video_id)).fetchone()[0]) + 1
     conteudo = d | {"textos": textos}
@@ -255,8 +298,10 @@ def gerar(con, e: Escopo, video_id):
 # ---------------------------------------------------------------- leitura
 
 def _linha(r):
+    comp = json.loads(r["comparacao"]) if r["comparacao"] else None
+    # o veredito sai da conta na leitura: vale tambem para os relatorios de antes dele
     return {"id": r["id"], "video_id": r["video_id"], "versao": r["versao"], "criado_em": r["criado_em"], "modelo": r["modelo"],
-            **json.loads(r["conteudo"]), "comparacao": json.loads(r["comparacao"]) if r["comparacao"] else None}
+            **json.loads(r["conteudo"]), "comparacao": comp, "veredito": veredito(comp)}
 
 
 def ler(con, usuario, rid):
@@ -308,16 +353,100 @@ def _tipo(f):
 
 # os nomes da pagina da live (07/12/2026): a Fama escreve com as mesmas palavras que a pessoa le na tela.
 # "Espectadores que escreveram" (a antiga participacao) saiu: dificil de entender, fica so para a Fama responder
+# a faixa de numeros do topo do relatorio mostra cada uma contra a mediana do grupo (08/12/2026)
 METRICAS = [("pico", "Pico de espectadores"), ("media", "Média de espectadores"), ("mpm", "Mensagens por minuto"),
-            ("views_24h", "Visualizações em 24 h")]
+            ("pessoas", "Pessoas que escreveram no chat"), ("views_24h", "Visualizações em 24 h")]
 
-SISTEMA_COMP = """Você é a Fama, a assistente da Lively. Escreva um parágrafo de até 70 palavras comparando a live do relatório com o grupo de lives em JSON.
-- Português do Brasil, simples. Diga primeiro se ela foi melhor, pior ou parecida, e em quê.
-- Use só os números do JSON (medianas, posições e valores). Arredonde números grandes ("159 mil"). Não invente nem estime.
-- Chame cada número pelo nome do JSON ("pico de espectadores", "média de espectadores"...). Não use a palavra "participação" nem calcule quantos espectadores escreveram.
-- Diga qual foi o grupo comparado e quantas lives ele tem."""
+# refazer a comparacao reescreve o topo do relatorio contra o grupo novo
+SISTEMA_COMP = """Você é a Fama, a assistente da Lively. A pessoa trocou o grupo de comparação do relatório de UMA live: reescreva o topo do relatório ("manchete" e "conclusoes") com o grupo novo, que está em "comparacao" do JSON.
 
-SCHEMA_COMP = {"type": "object", "properties": {"texto": {"type": "string"}}, "required": ["texto"], "additionalProperties": False}
+""" + REGRAS_GERAIS + "\n" + REGRAS_TOPO
+
+SCHEMA_COMP = {"type": "object", "properties": _TOPO, "required": list(_TOPO), "additionalProperties": False}
+
+# ate 5% para qualquer lado da mediana conta como "na mediana" (a mesma faixa da tela)
+FAIXA_MEDIANA = 0.05
+
+
+def _diferencas(comp):
+    """Quanto cada numero da live ficou da mediana do grupo, em fracao (0.2 = 20% acima)."""
+    eu = next((l for l in comp["linhas"] if l["eu"]), {})
+    out = {}
+    # relatorios antigos guardaram metricas que sairam (a participacao): ficam de fora
+    for m in comp["metricas"]:
+        if m["chave"] not in dict(METRICAS):
+            continue
+        v, med = eu.get(m["chave"]), comp["medianas"].get(m["chave"])
+        if isinstance(v, (int, float)) and med:
+            out[m["chave"]] = v / med - 1
+    return out
+
+
+def _diferenca_escrita(x):
+    """A diferenca para a mediana como a tela mostra: "61% abaixo", "na mediana" ou "10 vezes a mediana" (de 2 vezes para cima)."""
+    if 1 + x >= 2:
+        vezes = round(1 + x) if 1 + x >= 10 else round(1 + x, 1)
+        return f"{vezes:g}".replace(".", ",") + " vezes a mediana"
+    if abs(x) < FAIXA_MEDIANA:
+        return "na mediana"
+    return f"{round(abs(x) * 100)}% {'acima' if x > 0 else 'abaixo'}"
+
+
+# os numeros de cada tema das conclusoes que tem tom contra o grupo
+TEMAS_DO_GRUPO = {"Audiência": ("pico", "media", "views_24h"), "Chat": ("mpm", "pessoas")}
+
+
+def _leitura_por_tema(comp):
+    """Audiencia e chat contra o grupo, pela maioria dos numeros de cada um: {tema: (tom, como a Fama le)}."""
+    if not comp:
+        return {}
+    dif = _diferencas(comp)
+    out = {}
+    for tema, ks in TEMAS_DO_GRUPO.items():
+        xs = [dif[k] for k in ks if k in dif]
+        if not xs:
+            continue
+        acima = sum(1 for x in xs if x >= FAIXA_MEDIANA)
+        abaixo = sum(1 for x in xs if x <= -FAIXA_MEDIANA)
+        if acima > abaixo and acima >= len(xs) / 2:
+            out[tema] = ("bom", "acima do grupo")
+        elif abaixo > acima and abaixo >= len(xs) / 2:
+            out[tema] = ("ruim", "abaixo do grupo")
+        elif acima and abaixo:
+            out[tema] = ("neutro", "misto")
+        else:
+            out[tema] = ("neutro", "na média do grupo")
+    return out
+
+
+def veredito(comp):
+    """
+    O selo do topo do relatorio, pela conta (a Fama so o repete): melhor ou
+    pior do grupo quando fica em 1o ou em ultimo no pico e na media (grupo de
+    3 ou mais); senao acima, abaixo, misto ou na media, pela maioria dos numeros.
+    """
+    if not comp:
+        return None
+    dif = _diferencas(comp)
+    if not dif:
+        return None
+    tons = ["acima" if x >= FAIXA_MEDIANA else "abaixo" if x <= -FAIXA_MEDIANA else "na" for x in dif.values()]
+    acima, abaixo = tons.count("acima"), tons.count("abaixo")
+    pos = comp.get("posicoes") or {}
+    aud = [pos[k] for k in ("pico", "media") if k in pos]
+    if aud and comp["n"] >= 2 and all(p[0] == 1 for p in aud):
+        tom, rotulo = "acima", "Melhor do grupo"
+    elif aud and comp["n"] >= 2 and all(p[0] == p[1] for p in aud):
+        tom, rotulo = "abaixo", "Pior do grupo"
+    elif acima > len(tons) / 2:
+        tom, rotulo = "acima", "Acima do grupo"
+    elif abaixo > len(tons) / 2:
+        tom, rotulo = "abaixo", "Abaixo do grupo"
+    elif acima and abaixo:
+        tom, rotulo = "misto", "Resultado misto"
+    else:
+        tom, rotulo = "na", "Na média do grupo"
+    return {"tom": tom, "rotulo": rotulo, "acima": acima, "abaixo": abaixo, "na": tons.count("na")}
 
 
 def _grupo(fs, f, modo, ids=None):
@@ -366,6 +495,11 @@ def _comparacao(f, grupo, rotulo, modo):
     comp = {"modo": modo, "grupo": rotulo, "n": len(grupo), "linhas": linhas, "medianas": medianas,
             "posicoes": {k: list(p) for k, p in posicoes.items() if p}, "metricas": [{"chave": k, "rotulo": r} for k, r in METRICAS],
             "texto": "", "ids_comparar": [f["id"], *[x["id"] for x in recentes[:3]]], "criado_em": db.agora()}
+    # a Fama repete o veredito e usa as diferencas prontas: nao faz conta
+    v = veredito(comp)
+    leitura["veredito_da_lively"] = v["rotulo"] if v else None
+    leitura["diferenca_da_mediana"] = {rot[k]: _diferenca_escrita(x) for k, x in _diferencas(comp).items()}
+    leitura["leitura_por_tema"] = {tema: v[1] for tema, v in _leitura_por_tema(comp).items()}
     return comp, leitura
 
 
@@ -390,13 +524,19 @@ def comparar(con, e: Escopo, rid, modo, ids=None):
         raise FamaErro(422, "Não há outras lives para comparar nesse grupo.")
     fama.checar(con, e, "comparacao")
     comp, leitura = _comparacao(f, grupo, rotulo, modo)
-    texto, msg = fama.chamar_json(SISTEMA_COMP, json.dumps(leitura, ensure_ascii=False, default=str), SCHEMA_COMP, max_tokens=1500)
+    # a Fama le o relatorio gravado (os momentos ja com o assunto) e o grupo novo
+    conteudo = json.loads(con.execute("SELECT conteudo FROM fama_relatorio WHERE id = ?", (rid,)).fetchone()[0])
+    texto, msg = fama.chamar_json(SISTEMA_COMP, _entrada(conteudo, None, leitura), SCHEMA_COMP, max_tokens=1500)
     erro = None if texto else "a Fama recusou ou devolveu um formato inválido"
-    fama.registrar(con, e.usuario, "comparacao", *fama.uso_da_mensagem(msg), erro=erro)
+    fama.registrar(con, e.usuario, "comparacao", *fama.uso_da_mensagem(msg), erro=erro, video_id=rel["video_id"])
     if not texto:
         raise FamaErro(422, "A Fama não conseguiu escrever a comparação. Tente de novo; nenhum crédito foi gasto.")
-    comp["texto"] = texto["texto"]
-    con.execute("UPDATE fama_relatorio SET comparacao = ? WHERE id = ? AND usuario = ?",
-                (json.dumps(comp, ensure_ascii=False, default=str), rid, e.usuario))
+    # o topo novo substitui o de antes, inclusive o "resumo" dos relatorios antigos
+    for k in ("resumo", "fortes", "fracos"):
+        conteudo["textos"].pop(k, None)
+    conteudo["textos"].update(_topo(texto, comp))
+    con.execute("UPDATE fama_relatorio SET comparacao = ?, conteudo = ? WHERE id = ? AND usuario = ?",
+                (json.dumps(comp, ensure_ascii=False, default=str), json.dumps(conteudo, ensure_ascii=False, default=str),
+                 rid, e.usuario))
     con.commit()
     return ler(con, e.usuario, rid)

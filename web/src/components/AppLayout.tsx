@@ -10,6 +10,7 @@ import { Tutorial, passosDoTutorial } from "./Tutorial";
 import { Fama } from "./Fama";
 import { ServicoModal } from "./ModaisCanal";
 import { CapacidadeMenu } from "./Capacidade";
+import { CreditosMenu } from "./Creditos";
 import s from "./layout.module.css";
 import { BarraCarregando } from "./Carregando";
 import { useApi } from "../api/client";
@@ -159,6 +160,7 @@ export function AppLayout() {
             {admin && <Item to="/yt/registro" icone="sistema" rotulo="Sistema" ativo={em("/yt/registro")} />}
             <div className={s.pe}>
               <CapacidadeMenu todas={admin} />
+              {temFama && <CreditosMenu />}
               {/* o estado do serviço: o admin liga e pausa; os outros só veem */}
               <button type="button" className={s.servico} disabled={!saude || transicao || !admin} onClick={() => setServico(true)}>
                 <span className={s.ponto} style={dePe && !v?.parando

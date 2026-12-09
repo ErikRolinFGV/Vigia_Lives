@@ -1,6 +1,7 @@
-// Sua conta: quem você é, o plano com o que já usou dele, a assinatura dos
-// relatórios públicos e as preferências. Só o que funciona de verdade: o
-// faturamento, os avisos por e-mail e a exclusão de conta do protótipo saíram.
+// Sua conta: quem você é (nome e foto da conta, que começam com os do Google e
+// assinam os links públicos), o plano com o que já usou dele e as preferências.
+// Só o que funciona de verdade: o faturamento, os avisos por e-mail e a exclusão
+// de conta do protótipo saíram.
 import { useEffect, useState } from "react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -8,6 +9,7 @@ import { useApi } from "../api/client";
 import type { Plano } from "../api/types";
 import { useSessao } from "../state/sessao";
 import { Avatar } from "./basicos";
+import { abrirCreditos } from "./Creditos";
 import u from "./ui.module.css";
 import s from "./Conta.module.css";
 
@@ -28,13 +30,25 @@ export function useEsc(fechar: () => void) {
   }, [fechar]);
 }
 
-function lerFoto(e: ChangeEvent<HTMLInputElement>, fim: (url: string) => void) {
+const LADO_FOTO = 256;
+
+/** A foto escolhida, cortada no centro em 256 × 256 e em JPEG: é o que vai para a conta. */
+function lerFoto(e: ChangeEvent<HTMLInputElement>, fim: (url: string) => void, falhou: () => void) {
   const f = e.target.files?.[0];
-  if (!f) return;
-  const r = new FileReader();
-  r.onload = () => fim(String(r.result));
-  r.readAsDataURL(f);
   e.target.value = "";
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    const lado = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement("canvas");
+    c.width = c.height = LADO_FOTO;
+    c.getContext("2d")?.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, LADO_FOTO, LADO_FOTO);
+    URL.revokeObjectURL(url);
+    fim(c.toDataURL("image/jpeg", 0.85));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); falhou(); };
+  img.src = url;
 }
 
 /** Uma linha do plano: o que é, quanto usou e a barra. Sem limite, só o número. */
@@ -60,21 +74,24 @@ function diaMes(iso: string | null | undefined, tz: string, comHora = false) {
 }
 
 export function ContaDrawer({ fechar }: { fechar: () => void }) {
-  const { conta, nomeConta, atualizar, tema, setTema, sair, acesso } = useSessao();
+  const { conta, nomeConta, atualizar, mudarPerfil, tema, setTema, sair, acesso } = useSessao();
   const plano = useApi<Plano>("/plano");
   const nav = useNavigate();
   useEsc(fechar);
 
   const [editNome, setEditNome] = useState(false);
   const [nomeDraft, setNomeDraft] = useState(nomeConta);
-  const salvarNome = () => { atualizar({ nome: nomeDraft.trim() || null }); setEditNome(false); };
+  const [erroPerfil, setErroPerfil] = useState("");
+  const perfil = (p: Parameters<typeof mudarPerfil>[0]) => {
+    setErroPerfil("");
+    return mudarPerfil(p).then(() => true, (e: Error) => { setErroPerfil(e.message); return false; });
+  };
+  const salvarNome = async () => { if (await perfil({ nome: nomeDraft.trim() || null })) setEditNome(false); };
   const onNomeKey = (e: KeyboardEvent) => {
     if (e.key === "Enter") salvarNome();
     if (e.key === "Escape") { e.stopPropagation(); setEditNome(false); }
   };
 
-  const orc = conta.orcid.trim();
-  const orcOk = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orc);
   const sairDaConta = () => { fechar(); sair(); nav("/login"); };
 
   const p = plano.dados;
@@ -93,7 +110,7 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
           <section className={s.quem}>
             <label className={s.foto} title="Trocar foto">
               <Avatar size={56} fs={20} />
-              <input type="file" accept="image/*" hidden onChange={e => lerFoto(e, foto => atualizar({ foto }))} />
+              <input type="file" accept="image/*" hidden onChange={e => lerFoto(e, foto => perfil({ foto }), () => setErroPerfil("Não consegui abrir esta imagem."))} />
             </label>
             <div className={s.quemTexto}>
               {!editNome ? (
@@ -108,7 +125,8 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
                 </div>
               )}
               <span className={s.sub}>{acesso?.email || acesso?.usuario}</span>
-              {conta.foto && <button type="button" className={s.link} onClick={() => atualizar({ foto: null })}>Remover foto</button>}
+              {acesso?.foto_propria && <button type="button" className={s.link} onClick={() => perfil({ foto: null })}>Remover foto</button>}
+              {erroPerfil && <span className={s.erro}>{erroPerfil}</span>}
             </div>
           </section>
 
@@ -121,30 +139,17 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
               <>
                 <Medidor rotulo={admin ? "Canais acompanhados na Lively" : "Canais do plano"} usado={p.em_uso} limite={p.limite_slots} />
                 {f && (f.incluida ? (
-                  <Medidor rotulo="Créditos da Fama este mês" usado={f.usadas} limite={f.limite}
-                    nota={[
-                      f.custos && `Pergunta ${f.custos.pergunta} · relatório ${f.custos.relatorio} · comparação ${f.custos.comparacao}.`,
-                      f.limite != null ? `Renovam em ${diaMes(f.renova_em, conta.tz)}.` : f.gasto_mes_usd != null ? `Gasto no mês: US$ ${f.gasto_mes_usd.toFixed(2).replace(".", ",")}.` : "",
-                    ].filter(Boolean).join(" ")} />
+                  <div className={s.medidor}>
+                    <Medidor rotulo="Créditos da Fama este mês" usado={f.usadas} limite={f.limite}
+                      nota={f.limite != null ? `Renovam em ${diaMes(f.renova_em, conta.tz)}.` : f.gasto_mes_usd != null ? `Gasto no mês: US$ ${f.gasto_mes_usd.toFixed(2).replace(".", ",")}.` : undefined} />
+                    <button type="button" className={s.link} onClick={() => { fechar(); abrirCreditos(); }}>Ver extrato</button>
+                  </div>
                 ) : (
                   <div className={s.medidorLinha}><span>Fama</span><span className={s.mudo}>no plano Empresarial</span></div>
                 ))}
                 {p.expira_em && <div className={s.medidorLinha}><span>Acesso até</span><b className="tnum">{diaMes(p.expira_em, conta.tz, true)}</b></div>}
-                {!admin && <div className={s.nota}>Para mudar de plano, fale com a equipe da Lively.</div>}
               </>
             )}
-          </section>
-
-          <section className={s.grupo} aria-label="Relatórios públicos">
-            <span className={s.rotulo}>Relatórios públicos</span>
-            <label className={s.campoRot}>Instituição
-              <input className={s.campo} value={conta.inst} placeholder="Universidade, empresa ou grupo" onChange={e => atualizar({ inst: e.target.value })} />
-            </label>
-            <label className={s.campoRot}>ORCID
-              <input className={`${s.campo} tnum`} value={conta.orcid} placeholder="0000-0000-0000-0000" onChange={e => atualizar({ orcid: e.target.value.toUpperCase() })} />
-              {orc && !orcOk && <span className={s.erro}>Formato: 0000-0000-0000-0000</span>}
-            </label>
-            <div className={s.nota}>Aparecem no rodapé dos links que você publicar.</div>
           </section>
 
           <section className={s.grupo} aria-label="Preferências">

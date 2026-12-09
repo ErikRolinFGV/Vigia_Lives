@@ -29,6 +29,14 @@ def estado(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
             "limite_mes": None if e.admin else fama.LIMITE_MES, "usadas_mes": fama.usadas_no_mes(con, e.usuario)}
 
 
+@router.get("/fama/creditos")
+def creditos(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """O saldo do mes, quanto custa cada coisa e no que foi gasto."""
+    if not fama.pode(e):
+        raise HTTPException(403, "A Fama faz parte do plano Empresarial.")
+    return fama.uso(con, e) | {"extrato": fama.extrato(con, e.usuario)}
+
+
 @router.post("/fama/perguntar")
 def perguntar(corpo: Pergunta, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     try:

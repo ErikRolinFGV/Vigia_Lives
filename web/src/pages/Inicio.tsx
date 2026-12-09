@@ -12,6 +12,7 @@ import { LinkModal } from "../components/ModaisCanal";
 import { AcompanharModal } from "../components/AcompanharCanal";
 import { pctDia, rotuloDia } from "../components/Capacidade";
 import { Carregando } from "../components/Carregando";
+import { avisarCreditos } from "../components/Creditos";
 import { CHIP, chipDa } from "../lib/estados";
 import type { Chip } from "../lib/estados";
 import { compacto, duracao, falta, ha, hora, n, nomeLive } from "../lib/format";
@@ -150,6 +151,7 @@ export function Inicio() {
     setGerando(id); setErroRel(null);
     try {
       const r = await api<{ id: number }>(`/lives/${encodeURIComponent(id)}/relatorios`, { method: "POST" });
+      avisarCreditos();
       nav(`/yt/relatorios/${r.id}`);
     } catch (e) { setErroRel({ id, msg: (e as Error).message }); setGerando(""); }
   };
@@ -239,8 +241,8 @@ export function Inicio() {
               {erroRel?.id === l.id && <span className={h.erro}>{erroRel.msg}</span>}
               {temFama && rels.dados && (rel
                 ? <Link to={`/yt/relatorios/${rel.id}`} className="botao-claro">Ver relatório</Link>
-                : <button type="button" className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando} title="5 créditos da Fama">
-                    {gerando === l.id ? "Gerando…" : "Gerar relatório"}
+                : <button type="button" className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando}>
+                    {gerando === l.id ? "Gerando…" : "Gerar relatório · 5 créditos"}
                   </button>)}
               <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
             </Linha>

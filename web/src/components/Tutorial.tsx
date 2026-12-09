@@ -31,6 +31,10 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
       alvo: "capacidade", lado: "direita", titulo: "Capacidade de hoje",
       texto: "Quanto do dia já está usado ou reservado, em todas as páginas. Clique para ver os próximos dias na Agenda.",
     },
+    ...(temFama ? [{
+      alvo: "creditos", lado: "direita" as Lado, titulo: "Créditos da Fama",
+      texto: "O que ainda dá para pedir à Fama este mês: uma pergunta gasta 1 crédito, um relatório 5 e uma comparação 2. Clique para ver no que os créditos foram gastos.",
+    }] : []),
     {
       alvo: "acervo", lado: "direita", titulo: "Acervo",
       texto: "Toda live acompanhada fica guardada aqui. Abra uma para ver o que aconteceu, ou escolha algumas para comparar lado a lado.",
@@ -52,7 +56,7 @@ export function passosDoTutorial(temFama: boolean): Passo[] {
     },
     {
       alvo: "conta", lado: "abaixo", titulo: "Sua conta",
-      texto: `Na sua foto ficam o plano${temFama ? ", os créditos" : ""} e as preferências.`,
+      texto: "Na sua foto ficam o nome da conta, que assina os links que você publicar, o plano e as preferências.",
     },
   ];
 }

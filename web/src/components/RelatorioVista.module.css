@@ -7,8 +7,44 @@
 
 .porFama { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--marcaInk); }
 .porFama img { height: 16px; width: auto; }
-.resumo { background: var(--marcaT); border: 1px solid var(--line); border-left: 3px solid var(--marca); border-radius: 6px; padding: 12px 16px; }
-.resumo ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; }
+/* o topo executivo (08/12/2026): selo do veredito, manchete, o que foi bem e o que ficou abaixo, e os números */
+.hero { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--ink4); border-radius: 6px; box-shadow: var(--cardShadow); overflow: hidden; break-inside: avoid; }
+.hero[data-tom="acima"] { border-left-color: var(--ok); }
+.hero[data-tom="abaixo"] { border-left-color: var(--red); }
+.heroTopo { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 18px 22px 0; }
+.selo { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--s3); color: var(--ink2); }
+.selo[data-tom="acima"] { background: var(--okT); color: var(--okInk); box-shadow: inset 0 0 0 1px var(--okLine); }
+.selo[data-tom="abaixo"] { background: var(--redT); color: var(--redInk); box-shadow: inset 0 0 0 1px var(--redLine); }
+.heroGrupo { font-size: 13px; color: var(--ink3); }
+.heroGrupo b { color: var(--ink); font-weight: 600; }
+.heroTopo .porFama { margin-left: auto; }
+.manchete { margin: 14px 22px 0; font-size: clamp(20px, 2.1vw, 26px); font-weight: 600; line-height: 1.3; color: var(--ink); text-wrap: balance; }
+.resumoAntigo { margin: 12px 22px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+/* as conclusões: marca do tom (▲ bom, ▼ ruim, ● neutro), tema e a frase */
+.conclusoes { list-style: none; margin: 0; padding: 10px 22px 16px; display: flex; flex-direction: column; }
+.conclusao { display: grid; grid-template-columns: 16px 96px minmax(0, 1fr); align-items: baseline; column-gap: 10px; padding: 9px 0; border-top: 1px solid var(--div); font-size: 15.5px; line-height: 1.45; }
+.conclusao:first-child { border-top: 0; }
+.conclusao::before { content: "●"; font-size: 10px; color: var(--ink4); text-align: center; }
+.conclusao[data-tom="bom"]::before { content: "▲"; font-size: 12px; color: var(--ok); }
+.conclusao[data-tom="ruim"]::before { content: "▼"; font-size: 12px; color: var(--red); }
+.conclusao > b { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink3); }
+.conclusao > span { color: var(--ink); }
+@media (max-width: 560px) { .conclusao { grid-template-columns: 16px minmax(0, 1fr); row-gap: 2px; } .conclusao > span { grid-column: 2; } }
+.hero .manchete + .kpis, .hero .resumoAntigo + .kpis { margin-top: 18px; }
+.hero .kpis { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.heroAcoes { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--div); background: var(--s2); }
+.heroAcoes > * { margin: 0; }
+
+/* cada número contra a mediana do grupo */
+.contra b { font-weight: 600; white-space: nowrap; }
+[data-tom="acima"] > b { color: var(--okInk); }
+[data-tom="abaixo"] > b { color: var(--redInk); }
+[data-tom="na"] > b { color: var(--ink2); }
+.contra { font-size: 12.5px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.kpi .contra { margin-top: 2px; }
+.kpi_acima { box-shadow: inset 0 3px 0 var(--ok); }
+.kpi_abaixo { box-shadow: inset 0 3px 0 var(--red); }
+.kpi_na { box-shadow: inset 0 3px 0 var(--line2); }
 
 .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--div); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .kpi { background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -69,3 +105,5 @@
 .rodape { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--ink3); border-top: 1px solid var(--line); padding-top: 10px; }
 .naLive { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--marcaInk); text-decoration: none; white-space: nowrap; }
 .naLive:hover { text-decoration: underline; }
+.kpi > .contra { text-decoration: none; }
+.kpi .contra b { font-size: 12.5px; line-height: 1.4; }

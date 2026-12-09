@@ -12,15 +12,15 @@
 .painel {
   position: fixed; top: 48px; right: 0; bottom: 0; z-index: 45; width: min(var(--largura, 420px), 100vw);
   background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, .12);
-  display: flex; flex-direction: column; animation: entrar .2s ease-out both;
+  display: flex; flex-direction: column; animation: entrar .2s ease-out both; container-type: inline-size;
 }
 @keyframes entrar { from { transform: translateX(16px); opacity: 0 } to { transform: none; opacity: 1 } }
 
-.cab { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--div); }
-.cabLogo { height: 30px; width: auto; }
+.cab { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--div); }
+.cabLogo { height: 28px; width: auto; }
 .cabNome { font-size: 17px; font-weight: 600; }
 .cabAcoes { margin-left: auto; display: flex; gap: 6px; }
-.cabBotao { background: none; border: 1px solid var(--line2); border-radius: 4px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; color: var(--ink2); white-space: nowrap; }
+.cabBotao { background: none; border: 1px solid var(--line2); border-radius: 4px; padding: 4px 8px; font-size: 12.5px; cursor: pointer; color: var(--ink2); white-space: nowrap; }
 .cabBotao:hover { border-color: var(--lineH); }
 .cabBotao[data-on="true"] { background: var(--marcaT); border-color: var(--marcaT); color: var(--marcaInk); font-weight: 600; }
 .fechar { margin-left: auto; background: none; border: 0; font-size: 22px; line-height: 1; color: var(--ink3); cursor: pointer; padding: 2px 6px; border-radius: 4px; }
@@ -100,7 +100,9 @@
 .hNota { margin-top: auto; padding: 12px 10px 4px; font-size: 12px; color: var(--ink3); }
 @media (hover: none) { .hApagar { opacity: 1; } }
 
-.restam { margin: 0 14px 6px; font-size: 12.5px; color: var(--ambInk); }
+.restam { margin: 0 14px 6px; padding: 0; border: 0; background: none; align-self: flex-start; font: inherit; font-size: 12.5px; color: var(--ink3); cursor: pointer; text-align: left; }
+.restam:hover { color: var(--ink); text-decoration: underline; }
+.restam[data-aviso="true"] { color: var(--ambInk); }
 .restam[data-zero="true"] { color: var(--redInk); }
 
 /* borda que se arrasta para mudar a largura, e o botão de ampliar */
@@ -111,3 +113,10 @@
 .cabAcoes ~ .ampliar { margin-left: 0; }
 .ampliar ~ .fechar { margin-left: 0; }
 @media (max-width: 560px) { .alca, .ampliar { display: none; } }
+/* painel estreito: Histórico, Créditos e Nova conversa descem para uma linha própria */
+@container (max-width: 459px) {
+  .cab { flex-wrap: wrap; row-gap: 8px; }
+  .cabNome { margin-right: auto; }
+  .cabAcoes { order: 5; flex: 1 0 100%; margin-left: 0; }
+  .cab .ampliar, .cab .fechar { margin-left: 0; }
+}

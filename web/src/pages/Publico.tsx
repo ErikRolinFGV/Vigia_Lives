@@ -77,8 +77,6 @@ export function Publico() {
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 16, marginTop: 8, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 12.5, color: "var(--ink3)" }}>
         <span style={{ flex: 1, minWidth: 260, textWrap: "pretty" }}>
           {r.publicado.autor_nome ? `Publicado por ${r.publicado.autor_nome}` : "Publicado"}
-          {r.publicado.instituicao ? ` · ${r.publicado.instituicao}` : ""}
-          {r.publicado.orcid ? <> · ORCID <a href={`https://orcid.org/${r.publicado.orcid}`} target="_blank" rel="noopener noreferrer">{r.publicado.orcid}</a></> : ""}
           {` em ${dataCurta(r.publicado.em, tz)}. Nada neste relatório é estimado; nenhum autor é identificado.`}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 7 }}><Logo size={18} /> gerado com Lively</span>

@@ -1,5 +1,5 @@
-// Sessão. Quem entra e o papel vêm da API (cookie da sessão, api/acessos.py);
-// perfil, preferências e tema vivem no navegador (localStorage).
+// Sessão. Quem entra, o papel e o perfil (nome e foto) vêm da API (cookie da
+// sessão, api/acessos.py); preferências e tema vivem no navegador (localStorage).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { api, SEM_SESSAO } from "../api/client";
@@ -9,15 +9,17 @@ export type Notif = { noar: boolean; rel: boolean; perdida: boolean };
 
 export type Conta = {
   email: string;
-  nome: string | null;       // null = derivado do e-mail
-  foto: string | null;       // data URL
-  inst: string;
-  orcid: string;
   tz: string;
   notif: Notif;
 };
 
-export type Acesso = { usuario: string; papel: "admin" | "usuario" | "visitante"; plano?: "gratuito" | "pesquisador" | "empresarial" | null; expira_em: string | null; email?: string | null; tutorial_visto?: boolean };
+// nome: o escolhido na conta, senão o do Google, senão o usuário; foto: a enviada ou a do Google
+export type Acesso = {
+  usuario: string; papel: "admin" | "usuario" | "visitante"; plano?: "gratuito" | "pesquisador" | "empresarial" | null;
+  expira_em: string | null; email?: string | null; tutorial_visto?: boolean;
+  nome?: string; foto?: string | null; foto_propria?: boolean;
+};
+export type Perfil = { nome?: string | null; foto?: string | null };
 
 type Sessao = {
   logado: boolean;
@@ -29,11 +31,13 @@ type Sessao = {
   entrar: (usuario: string, senha: string) => Promise<void>;
   sair: () => void;
   atualizar: (p: Partial<Conta>) => void;
+  mudarPerfil: (p: Perfil) => Promise<void>;   // nome e foto ficam na conta (null volta ao do Google)
   setTema: (t: Tema) => void;
   marcarTutorial: () => void;   // a conta já viu o tutorial: não abre mais sozinho
   alternarTema: () => void;
   nomeConta: string;
   iniciais: string;
+  foto: string | null;
 };
 
 const CHAVE = "lively.sessao.v1";
@@ -50,10 +54,6 @@ try {
 
 const contaPadrao: Conta = {
   email: "",
-  nome: null,
-  foto: null,
-  inst: "",
-  orcid: "",
   tz: "America/Sao_Paulo",
   notif: { noar: false, rel: true, perdida: true },
 };
@@ -86,7 +86,11 @@ function lerTema(): Tema {
 const Ctx = createContext<Sessao | null>(null);
 
 export function SessaoProvider({ children }: { children: ReactNode }) {
-  const [estado, setEstado] = useState(() => ({ conta: ler(CHAVE, { conta: contaPadrao }).conta }));
+  // nome, foto, instituição e ORCID moravam aqui até 08/12/2026: saem do navegador
+  const [estado, setEstado] = useState(() => {
+    const { email, tz, notif } = { ...contaPadrao, ...ler(CHAVE, { conta: contaPadrao }).conta };
+    return { conta: { email, tz, notif } };
+  });
   const [acesso, setAcesso] = useState<Acesso | null>(null);
   const [verificando, setVerificando] = useState(true);
   const [tema, setTemaState] = useState<Tema>(lerTema);
@@ -113,6 +117,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   }, []);
   const atualizar = useCallback((p: Partial<Conta>) =>
     setEstado(s => ({ ...s, conta: { ...s.conta, ...p } })), []);
+  const mudarPerfil = useCallback(async (p: Perfil) => {
+    setAcesso(await api<Acesso>("/auth/perfil", { method: "PUT", body: JSON.stringify(p) }));
+  }, []);
   const alternarTema = useCallback(() => setTemaState(t => (t === "claro" ? "escuro" : "claro")), []);
   const marcarTutorial = useCallback(() => {
     setAcesso(a => (a ? { ...a, tutorial_visto: true } : a));
@@ -122,16 +129,16 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const valor = useMemo<Sessao>(() => {
     const email = acesso?.usuario || estado.conta.email || "pesquisa@lively.app";
     const padrao = email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-    const nomeConta = estado.conta.nome || padrao;
+    const nomeConta = acesso?.nome || padrao;
     const iniciais = nomeConta.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "L";
     return {
       logado: !!acesso, verificando, acesso, admin: acesso?.papel === "admin",
       conta: { ...estado.conta, email },
-      tema, entrar, sair, atualizar,
+      tema, entrar, sair, atualizar, mudarPerfil,
       setTema: setTemaState, alternarTema, marcarTutorial,
-      nomeConta, iniciais,
+      nomeConta, iniciais, foto: acesso?.foto ?? null,
     };
-  }, [estado, acesso, verificando, tema, entrar, sair, atualizar, alternarTema, marcarTutorial]);
+  }, [estado, acesso, verificando, tema, entrar, sair, atualizar, mudarPerfil, alternarTema, marcarTutorial]);
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

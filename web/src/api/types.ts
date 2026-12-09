@@ -352,7 +352,7 @@ export type RelatorioPublico = {
   acompanhada: number | null;
   pilares: Pilares;               // os mesmos da página da live, sem as palavras do chat
   serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
-  publicado: { em: string; autor_nome: string | null; instituicao: string | null; orcid: string | null };
+  publicado: { em: string; autor_nome: string | null };
   url_video: string;
   outro_link_sem_coleta: boolean;  // o mesmo conteúdo passou em outro link, sem coleta
   relatorio: Relatorio | null;     // publicado de dentro de um relatório da Fama
@@ -398,6 +398,12 @@ export type Comparacao = FichaBase & { fichas: Ficha[]; detalhes: Record<string,
 // ---- Fama, a assistente de IA (api/fama.py)
 
 export type FamaEstado = { liberada: boolean; motivo: "plano" | "desligada" | null; texto: string | null; max_lives?: number; limite_mes?: number | null; usadas_mes?: number };
+// o saldo do mês, quanto custa cada coisa e no que foi gasto (perguntas juntas por conversa)
+export type FamaCreditos = {
+  incluida: boolean; usadas: number; limite: number | null; renova_em: string; gasto_mes_usd?: number;
+  custos: Record<"pergunta" | "relatorio" | "comparacao", number>;
+  extrato: { em: string; tipo: "pergunta" | "relatorio" | "comparacao"; creditos: number; n: number; titulo: string | null }[];
+};
 export type FamaConversaResumo = { id: number; titulo: string; perguntas: number; criada_em: string; atualizada_em: string };
 export type FamaConversa = { id: number; mensagens: { papel: "pessoa" | "fama"; texto: string; em: string; lives: string[] | null; fontes: FamaFonte[] | null }[] };
 export type FamaFonte = { ferramenta: string; rotulo: string; live: string | null };
@@ -416,12 +422,16 @@ export type RelatorioComparacao = {
   medianas: Record<string, number | null>; posicoes: Record<string, [number, number]>;
   metricas: { chave: string; rotulo: string }[]; texto: string; ids_comparar: string[]; criado_em: string;
 };
+// uma conclusão do topo do relatório: o tom de "Audiência" e "Chat" contra o grupo vem da conta da Lively
+export type Conclusao = { tema: string; tom: "bom" | "ruim" | "neutro"; texto: string };
+
 export type Relatorio = {
   id: number; video_id: string; versao: number; criado_em: string; modelo: string | null;
   cab: { video_id: string; nome: string; titulo: string | null; canal: string; canal_id: string; categoria: string | null; data: string | null;
          inicio: string | null; fim: string | null; duracao_s: number | null; trecho: boolean; parcial: boolean; url: string };
   kpis: { pico: number | null; media: number | null; mensagens: number | null; pessoas: number | null;
-          mpm: number | null; acompanhada: number | null; uma_vez_pct: number | null; sem_leitura_min: number | null };
+          mpm: number | null; acompanhada: number | null; uma_vez_pct: number | null; sem_leitura_min: number | null;
+          views_24h?: number | null };   // relatórios desde 08/12/2026
   serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
   quedas_t: number[]; picos_t: number[];
   chat: { disponivel: boolean; tom: { positivo: number; neutro: number; negativo: number } | null; perguntas_pct: number | null;
@@ -430,7 +440,10 @@ export type Relatorio = {
              novos_membros: number | null; apoio_brl: number | null; superchats: number | null; voltaram_na_seguinte: { pessoas: number; pct: number } | null };
   momentos: RelatorioMomento[];
   ressalvas: string[];
-  textos: { resumo: string[]; audiencia: string; chat: string; publico: string; mudanca?: string };
+  // manchete e conclusões: o topo executivo (desde 08/12/2026); resumo: o dos relatórios de antes
+  textos: { manchete?: string; conclusoes?: Conclusao[]; resumo?: string[]; audiencia: string; chat: string; publico: string; mudanca?: string };
+  /** o selo do topo, calculado pela Lively contra o grupo da comparação (api/relatorios.py veredito) */
+  veredito?: { tom: "acima" | "abaixo" | "na" | "misto"; rotulo: string; acima: number; abaixo: number; na: number } | null;
   comparacao: RelatorioComparacao | null;
   /** quando a live mudou (relatórios desde 07/12/2026); null se o link teve uma transmissão só */
   mudou?: RelatorioMudou | null;

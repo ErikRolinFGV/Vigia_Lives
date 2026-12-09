@@ -55,38 +55,52 @@ function Grafico({ r, vals, tipo, cor, marcas, unidade }: {
 }
 
 /**
- * Nome e definição das métricas da comparação pela chave: relatórios antigos
- * guardaram os nomes de antes. Métrica fora daqui não aparece (a participação,
- * que relatórios antigos ainda trazem, saiu em 07/12/2026).
+ * Um número contra a mediana do grupo (08/12/2026): verde acima, vermelho
+ * abaixo, sempre com seta e palavra (a cor nunca fala sozinha). Até 5% de
+ * diferença para qualquer lado conta como "na mediana" (a mesma faixa do
+ * veredito, em api/relatorios.py).
  */
-const COMP: Record<string, [string, string]> = {
-  pico: ["Pico de espectadores", DEFINICAO.pico],
-  media: ["Média de espectadores", DEFINICAO.media],
-  mpm: ["Mensagens por minuto", DEFINICAO.mpm],
-  views_24h: ["Visualizações em 24 h", DEFINICAO.views24],
-};
+const FAIXA_MEDIANA = 0.05;
+type Tom = "acima" | "abaixo" | "na";
+const tomDe = (dif: number): Tom => (dif >= FAIXA_MEDIANA ? "acima" : dif <= -FAIXA_MEDIANA ? "abaixo" : "na");
+const SETA: Record<string, string> = { acima: "▲", abaixo: "▼", na: "=", misto: "◆" };
+
+// a mesma escrita que a Fama recebe: de 2 vezes a mediana para cima, "10× a mediana"
+function Seta({ dif }: { dif: number }) {
+  const tom = tomDe(dif);
+  const vezes = 1 + dif;
+  const texto = tom === "na" ? "na mediana"
+    : vezes >= 2 ? `${vezes >= 10 ? n(Math.round(vezes)) : n(Math.round(vezes * 10) / 10, 1).replace(/,0$/, "")}× a mediana`
+    : `${n(Math.round(Math.abs(dif) * 100))}% ${tom}`;
+  return (
+    <span className={s.contra} data-tom={tom}>
+      <b>{SETA[tom]} {texto}</b>
+    </span>
+  );
+}
 
 export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Relatorio; publico?: boolean; topo?: ReactNode; comparar?: ReactNode }) {
-  const k = r.kpis, c = r.chat, p = r.publico, comp = r.comparacao;
+  const k = r.kpis, c = r.chat, p = r.publico, comp = r.comparacao, t = r.textos, vd = r.veredito;
   const maxFaixa = Math.max(1, ...p.faixas.map(x => x.n));
-  // mesmas palavras da página da live; a definição aparece ao passar o mouse (no PDF ficam só os nomes)
-  const kpis: { k: string; v: ReactNode; nota?: string; def: string }[] = [
-    { k: "Pico de espectadores", v: curto(k.pico), def: DEFINICAO.pico },
-    { k: "Média de espectadores", v: curto(k.media), def: DEFINICAO.media },
-    { k: "Mensagens no chat", v: curto(k.mensagens), nota: k.mpm != null ? `${n(k.mpm, 1)} por minuto` : undefined, def: DEFINICAO.mensagens },
-    { k: "Escreveram no chat", v: curto(k.pessoas), nota: k.uma_vez_pct != null ? `${n(k.uma_vez_pct, 1)}% só uma vez` : undefined, def: DEFINICAO.pessoas },
-    { k: "Live acompanhada", v: pct(k.acompanhada, 0), nota: k.sem_leitura_min ? `${k.sem_leitura_min} min sem dado de audiência` : undefined,
-      def: `${DEFINICAO.ouvida}${k.sem_leitura_min ? " Nos minutos sem dado, o YouTube não informou quantas pessoas assistiam." : ""}` },
+  const eu = comp?.linhas.find(l => l.eu);
+  // relatórios de antes de 08/12/2026 só têm as visualizações na comparação
+  const views = k.views_24h ?? (typeof eu?.views_24h === "number" ? eu.views_24h : null);
+  // os números que provam o veredito, cada um contra a mediana do grupo; a
+  // definição aparece ao passar o mouse (no PDF ficam só os nomes)
+  const kpis: { k: string; chave?: string; v: number | null; fmt?: (x: number) => string; def: string }[] = [
+    { k: "Pico de espectadores", chave: "pico", v: k.pico, def: DEFINICAO.pico },
+    { k: "Média de espectadores", chave: "media", v: k.media, def: DEFINICAO.media },
+    { k: "Mensagens por minuto", chave: "mpm", v: k.mpm, fmt: x => n(x, 1), def: DEFINICAO.mpm },
+    { k: "Escreveram no chat", chave: "pessoas", v: k.pessoas, def: DEFINICAO.pessoas },
+    views != null
+      ? { k: "Visualizações em 24 h", chave: "views_24h", v: views, def: DEFINICAO.views24 }
+      : { k: "Live acompanhada", v: k.acompanhada, fmt: x => pct(x, 0), def: DEFINICAO.ouvida },
   ];
-  const valor = (ch: string, x: unknown) => {
-    if (typeof x !== "number") return "—";
-    return ch === "mpm" ? n(x, 1) : curto(x);
-  };
+  const posPico = comp?.posicoes.pico;
   // do relatório para o mesmo lugar da página da live; some no PDF e no link público
   const naLive = (secao: string) => publico ? null : (
     <Link to={`/yt/lives/${encodeURIComponent(r.video_id)}#${secao}`} className={s.naLive} data-imprimir="nao">Ver na live</Link>
   );
-  const eu = comp?.linhas.find(l => l.eu);
   const mu = r.mudou;
   // "Ver no relatório" da página da live chega com #mudou
   const { hash } = useLocation();
@@ -108,55 +122,55 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
         {topo}
       </header>
 
-      {r.textos.resumo.length > 0 && (
-        <section className={s.resumo} aria-label="Em resumo">
-          <span className={s.porFama}><img src="/logo.svg" alt="" />Em resumo</span>
-          <ul>{r.textos.resumo.map((t, i) => <li key={i}>{t}</li>)}</ul>
-        </section>
-      )}
+      {/* o topo executivo (08/12/2026): veredito da conta, manchete e pontos da Fama, e os números que provam */}
+      <section className={s.hero} data-tom={vd?.tom} aria-label="Como a live se saiu">
+        <div className={s.heroTopo}>
+          {vd && <span className={s.selo} data-tom={vd.tom}>{SETA[vd.tom]} {vd.rotulo}</span>}
+          {comp && (
+            <span className={s.heroGrupo}>
+              {posPico && <b>{posPico[0]}º de {posPico[1]} em pico</b>} contra {comp.grupo} · {comp.n} {comp.n === 1 ? "live" : "lives"}
+            </span>
+          )}
+          <span className={s.porFama}><img src="/logo.svg" alt="" />Análise da Fama</span>
+        </div>
 
-      <div className={s.kpis}>
-        {kpis.map(x => <Dica key={x.k} bloco texto={x.def} className={s.kpi}><span>{x.k}</span><b>{x.v}</b>{x.nota && <small>{x.nota}</small>}</Dica>)}
-      </div>
+        {t.manchete ? <p className={s.manchete}>{t.manchete}</p>
+          : !!t.resumo?.length && <ul className={s.resumoAntigo}>{t.resumo.map((x, i) => <li key={i}>{x}</li>)}</ul>}
 
-      {(comp || comparar) && (
-        <section className={s.sec}>
-          <div className={s.secCab}>
-            <h2 className={s.secTitulo}>Como ela se saiu</h2>
-            {comp && <span className={s.secSub}>contra {comp.grupo} · {comp.n} {comp.n === 1 ? "live" : "lives"}</span>}
+        {!!t.conclusoes?.length && (
+          <ul className={s.conclusoes}>
+            {t.conclusoes.map(c => (
+              <li key={c.tema} className={s.conclusao} data-tom={c.tom} aria-label={`${c.tema}, ${c.tom}: ${c.texto}`}>
+                <b>{c.tema}</b><span>{c.texto}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className={s.kpis}>
+          {kpis.map(x => {
+            const med = x.chave && comp ? comp.medianas[x.chave] : null;
+            const dif = typeof x.v === "number" && med ? x.v / med - 1 : null;
+            const pos = x.chave && comp ? comp.posicoes[x.chave] : null;
+            const fmt = x.fmt ?? curto;
+            return (
+              <Dica key={x.k} bloco texto={x.def} className={`${s.kpi} ${dif != null ? s[`kpi_${tomDe(dif)}`] : ""}`}>
+                <span>{x.k}</span>
+                <b>{x.v == null ? "—" : fmt(x.v)}</b>
+                {dif != null && <Seta dif={dif} />}
+                {med != null && <small>{pos ? `${pos[0]}º de ${pos[1]} · ` : ""}mediana {fmt(med)}</small>}
+              </Dica>
+            );
+          })}
+        </div>
+
+        {!publico && (comp || comparar) && (
+          <div className={s.heroAcoes} data-imprimir="nao">
+            {comp && <Link to={`/yt/comparar?ids=${encodeURIComponent(comp.ids_comparar.join(","))}`} className={s.ver}>Abrir no Comparar ↗</Link>}
+            {comparar}
           </div>
-          {comp && eu && (
-            <div className={s.rolar}>
-              <table className={s.tabela}>
-                <thead><tr><th>Métrica</th><th className={s.n}>Esta live</th><th className={s.n}>Mediana do grupo</th><th className={s.n}>× a mediana</th><th className={s.n}>Posição</th></tr></thead>
-                <tbody>
-                  {comp.metricas.filter(m => COMP[m.chave]).map(m => {
-                    const v = eu[m.chave], med = comp.medianas[m.chave], pos = comp.posicoes[m.chave];
-                    const x = typeof v === "number" && med ? v / med : null;
-                    return (
-                      <tr key={m.chave}>
-                        <td><Dica sublinhar texto={COMP[m.chave][1]}>{COMP[m.chave][0]}</Dica></td>
-                        <td className={s.n}><b>{valor(m.chave, v)}</b></td>
-                        <td className={s.n}>{valor(m.chave, med)}</td>
-                        <td className={s.n} style={{ color: x == null ? undefined : x >= 1 ? "var(--okInk)" : "var(--redInk)", fontWeight: 600 }}>{x == null ? "—" : `${n(x, 1)}×`}</td>
-                        <td className={s.n}>{pos ? `${pos[0]}º de ${pos[1]}` : "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {(comp?.texto || comparar) && (
-            <div className={s.compTexto}>
-              {comp?.texto && <Fama><p>{comp.texto}</p></Fama>}
-              {comp && !publico && <Link to={`/yt/comparar?ids=${encodeURIComponent(comp.ids_comparar.join(","))}`} className={s.ver} data-imprimir="nao">Abrir no Comparar ↗</Link>}
-              {comparar}
-            </div>
-          )}
-        </section>
-      )}
-
+        )}
+      </section>
       {mu && (
         <section id="mudou" className={s.sec}>
           <div className={s.secCab}>

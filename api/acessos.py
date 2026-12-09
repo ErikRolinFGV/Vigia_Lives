@@ -158,7 +158,52 @@ def situacao(c):
 def publica(c):
     """O que a interface pode saber da conta (nunca o hash)."""
     return {"usuario": c["usuario"], "papel": c["papel"], "plano": c.get("plano"), "expira_em": c["expira_em"],
-            "email": c.get("email"), "tutorial_visto": bool(c.get("tutorial_visto_em"))}
+            "email": c.get("email"), "tutorial_visto": bool(c.get("tutorial_visto_em")),
+            "nome": nome_da_conta(c), "foto": c.get("foto") or c.get("google_foto"), "foto_propria": bool(c.get("foto"))}
+
+
+# ---------------------------------------------------------------- perfil
+
+FOTO_OK = re.compile(r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$")
+FOTO_MAX = 300_000  # caracteres da data URL; a tela reduz a foto para 256 px antes de enviar
+NOME_MAX = 80
+
+
+def nome_da_conta(c):
+    """O nome que a pessoa escolheu, senão o do Google, senão o usuário ("ana_souza" vira "Ana Souza")."""
+    if c.get("nome"):
+        return c["nome"]
+    if c.get("google_nome"):
+        return c["google_nome"]
+    return re.sub(r"\b\w", lambda m: m.group().upper(), re.sub(r"[._-]+", " ", c["usuario"])).strip()
+
+
+def guardar_google(con, usuario, nome, foto):
+    """O nome e a foto da conta Google, a cada login (a pessoa pode ter trocado lá)."""
+    con.execute("UPDATE acesso SET google_nome = COALESCE(?, google_nome), google_foto = COALESCE(?, google_foto) WHERE usuario = ?",
+                (nome, foto, usuario))
+    con.commit()
+
+
+def mudar_perfil(con, usuario, campos):
+    """Muda nome e/ou foto da conta (None volta ao do Google). ValueError com o motivo se não der."""
+    sets, vals = [], []
+    if "nome" in campos:
+        nome = re.sub(r"\s+", " ", campos["nome"] or "").strip()
+        if len(nome) > NOME_MAX:
+            raise ValueError(f"O nome pode ter até {NOME_MAX} caracteres.")
+        sets.append("nome = ?")
+        vals.append(nome or None)
+    if "foto" in campos:
+        foto = campos["foto"]
+        if foto is not None and (len(foto) > FOTO_MAX or not FOTO_OK.match(foto)):
+            raise ValueError("Use uma foto JPG, PNG ou WebP.")
+        sets.append("foto = ?")
+        vals.append(foto)
+    if sets:
+        con.execute(f"UPDATE acesso SET {', '.join(sets)} WHERE usuario = ?", (*vals, usuario))
+        con.commit()
+    return conta(con, usuario)
 
 
 def _plano_de(papel, plano, atual=None):

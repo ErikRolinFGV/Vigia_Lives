@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useApi } from "../../api/client";
 import type { Plano } from "../../api/types";
+import { avisarCreditos } from "../../components/Creditos";
 
 /** "mudou": a versão já tem a seção "Quando a live mudou" (relatórios de antes de 07/12/2026 não têm). */
 export type VersaoRelatorio = { id: number; versao: number; criado_em: string; mudou: boolean };
@@ -26,6 +27,7 @@ export function useRelatorio(id: string | null) {
     setGerando(true); setErro("");
     try {
       const r = await api<{ id: number }>(`/lives/${encodeURIComponent(id)}/relatorios`, { method: "POST" });
+      avisarCreditos();
       nav(`/yt/relatorios/${r.id}${ancora}`);
     } catch (e) { setErro((e as Error).message); setGerando(false); }
   };

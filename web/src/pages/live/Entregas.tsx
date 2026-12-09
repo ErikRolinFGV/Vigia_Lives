@@ -112,7 +112,7 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
   };
   const publicar = async () => {
     try {
-      const p = await api<Publicacao>(`/lives/${live.id}/publicacao`, { method: "POST", body: JSON.stringify({ autor_nome: nomeConta, instituicao: conta.inst || null, orcid: conta.orcid || null }) });
+      const p = await api<Publicacao>(`/lives/${live.id}/publicacao`, { method: "POST" });
       setFeito(p);
       await copiar(location.origin + p.caminho, "Publicado. Link copiado.");
     } catch (e) { setMsg((e as Error).message); }
@@ -129,11 +129,11 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
     `${n(live.pessoas)} pessoas distintas no chat e ${n(live.mensagens_live)} mensagens`,
     live.momentos.length ? `Os ${live.momentos.length} momentos de reação, com link para o instante no vídeo` : "A constatação de que nenhum momento de reação passou do limiar",
     `Quanto da live foi acompanhado: ${pct(live.acompanhada ?? live.cobertura)}`,
-    "Seu nome, instituição e ORCID no rodapé, se estiverem no perfil",
+    `${nomeConta} no rodapé, o nome da sua conta`,
   ].filter(Boolean) as string[];
   const exclui = ["Capacidade usada e gasto da API por método", "Consulta de espectadores janela por janela", "Saúde da Lively e histórico de lives perdidas",
     "Comparação com outras transmissões do canal", "Texto do chat e qualquer identificador de autor"];
-  const texto = `${live.canal.nome} — ${apelido(live.titulo)}, ${dataCurta(live.inicio, conta.tz)}\n\n${live.pico != null ? `Pico de ${n(live.pico)} pessoas assistindo, ` : ""}${n(live.pessoas)} pessoas no chat e ${n(live.mensagens_live)} mensagens.\nOuvida: ${pct(live.acompanhada ?? live.cobertura)} da transmissão.\nRelatório completo: ${url}`;
+  const texto = `${live.canal.nome} — ${apelido(live.titulo)}, ${dataCurta(live.inicio, conta.tz)}\n\n${live.pico != null ? `Pico de ${n(live.pico)} pessoas assistindo, ` : ""}${n(live.pessoas)} pessoas no chat e ${n(live.mensagens_live)} mensagens.\nAcompanhada: ${pct(live.acompanhada ?? live.cobertura)} da transmissão.\nRelatório completo: ${url}`;
   const passos = [
     "Uma linha na tabela de publicações guarda a transmissão, o endereço e a data de emissão. O relatório não é duplicado: o link lê os mesmos dados da página da live.",
     "A leitura pública passa por uma projeção que só devolve agregados. Capacidade, gastos e autores não existem nessa resposta — não é filtro de interface, é o que a consulta devolve.",

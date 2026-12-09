@@ -6,13 +6,11 @@ import re
 import sqlite3
 import unicodedata
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import BaseModel
-
 from collector import db, yt
 
-from .. import dossie, pilares, relatorios, secoes
+from .. import acessos, dossie, pilares, relatorios, secoes
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from ..transmissoes import SEM_COLETA, acompanhada_pct, janela_coletada_s, medir, serie
@@ -111,12 +109,6 @@ def exportar(video_id: str, fmt: str, con: sqlite3.Connection = Depends(conexao)
 
 # ---------------------------------------------------------------- publicar
 
-class Publicar(BaseModel):
-    autor_nome: str | None = None
-    instituicao: str | None = None
-    orcid: str | None = None
-
-
 def _publicacao(con, video_id):
     return con.execute("SELECT * FROM publicacao WHERE video_id=? AND revogado_em IS NULL ORDER BY emitido_em DESC LIMIT 1",
                        (video_id,)).fetchone()
@@ -138,7 +130,12 @@ def ver_publicacao(video_id: str, con: sqlite3.Connection = Depends(conexao)):
 
 
 @router.post("/lives/{video_id}/publicacao", status_code=201)
-def publicar(video_id: str, corpo: Publicar, con: sqlite3.Connection = Depends(conexao)):
+def publicar_rota(video_id: str, req: Request, con: sqlite3.Connection = Depends(conexao)):
+    return publicar(con, video_id, req.state.conta)
+
+
+def publicar(con, video_id, conta):
+    """Cria o link publico da live, assinado com o nome da conta (Sua conta); se ja existe, devolve ele."""
     l = _live_ou_404(con, video_id)
     if not l["coleta_inicio"]:
         raise HTTPException(409, "transmissão sem coleta não tem relatório para publicar")
@@ -152,9 +149,9 @@ def publicar(video_id: str, corpo: Publicar, con: sqlite3.Connection = Depends(c
     while con.execute("SELECT 1 FROM publicacao WHERE canal_slug=? AND slug=?", (prop["canal_slug"], slug)).fetchone():
         slug = f"{prop['slug']}-{n}"
         n += 1
-    con.execute("""INSERT INTO publicacao (slug, canal_slug, video_id, emitido_em, autor_nome, instituicao, orcid)
-                   VALUES (?,?,?,?,?,?,?)""",
-                (slug, prop["canal_slug"], video_id, db.agora(), corpo.autor_nome, corpo.instituicao, corpo.orcid))
+    con.execute("""INSERT INTO publicacao (slug, canal_slug, video_id, emitido_em, autor_nome)
+                   VALUES (?,?,?,?,?)""",
+                (slug, prop["canal_slug"], video_id, db.agora(), acessos.nome_da_conta(conta)))
     con.commit()
     return _pub_dict(_publicacao(con, video_id))
 
@@ -190,7 +187,7 @@ def publico(canal_slug: str, slug: str, con: sqlite3.Connection = Depends(conexa
         # os mesmos pilares da pagina da live, sem as palavras do chat
         "pilares": pilares.calcular(con, vid, publica=True),
         "serie": {"t": s["t"], "esp": s["esp"], "mpm": s["mpm"]} if s else None,
-        "publicado": {"em": p["emitido_em"], "autor_nome": p["autor_nome"], "instituicao": p["instituicao"], "orcid": p["orcid"]},
+        "publicado": {"em": p["emitido_em"], "autor_nome": p["autor_nome"]},
         "url_video": trechos.url_video(vid, ini=(det.get("trecho") or {}).get("ini")),
         # o mesmo conteudo passou ao mesmo tempo em outro link sem coleta:
         # o publico de la nao esta nestes numeros (so o fato, sem o link)

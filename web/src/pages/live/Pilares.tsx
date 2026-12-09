@@ -673,7 +673,7 @@ function RelatorioDaMudanca({ id }: { id: string }) {
       {r.erro && <span className={s.erroAcao}>{r.erro}</span>}
       {r.ultima?.mudou
         ? <Link to={`/yt/relatorios/${r.ultima.id}#mudou`} className="botao-claro">Ver no relatório</Link>
-        : <button type="button" className="botao-claro" onClick={() => r.gerar("#mudou")} title="5 créditos da Fama">Gerar relatório</button>}
+        : <button type="button" className="botao-claro" onClick={() => r.gerar("#mudou")}>Gerar relatório · 5 créditos</button>}
     </>
   );
 }

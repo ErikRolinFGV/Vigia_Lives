@@ -1,14 +1,14 @@
 """Relatorios da Fama: gerar, listar, ler, comparar e publicar (api/relatorios.py)."""
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import relatorios as R
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from ..fama import FamaErro
-from .relatorio import Publicar, _pub_dict, _publicacao, publicar as publicar_live
+from .relatorio import _pub_dict, _publicacao, publicar as publicar_live
 
 router = APIRouter(tags=["relatorios"])
 
@@ -52,10 +52,10 @@ def comparar(rid: int, corpo: Comparar, con: sqlite3.Connection = Depends(conexa
 
 
 @router.post("/relatorios/{rid}/publicar")
-def publicar(rid: int, corpo: Publicar, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+def publicar(rid: int, req: Request, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     """O link publico da live passa a mostrar este relatorio (cria o link se ainda nao existe)."""
     rel = _ou_http(R.ler, con, e.usuario, rid)
-    publicar_live(rel["video_id"], corpo, con)
+    publicar_live(con, rel["video_id"], req.state.conta)
     con.execute("UPDATE publicacao SET relatorio_id = ? WHERE video_id = ? AND revogado_em IS NULL", (rid, rel["video_id"]))
     con.commit()
     return _pub_dict(_publicacao(con, rel["video_id"]))

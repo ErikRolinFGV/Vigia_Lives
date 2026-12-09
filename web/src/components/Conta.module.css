@@ -52,3 +52,4 @@
   color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .sair:hover { border-color: var(--redLine); color: var(--redInk); }
+.medidor > .link { align-self: flex-start; }

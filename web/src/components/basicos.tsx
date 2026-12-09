@@ -36,9 +36,10 @@ export function ThemeToggle() {
 }
 
 export function Avatar({ size, fs }: { size: number; fs: number }) {
-  const { conta, iniciais } = useSessao();
+  const { foto, iniciais } = useSessao();
   const base: CSSProperties = { width: size, height: size, borderRadius: "50%", display: "block" };
-  if (conta.foto) return <img src={conta.foto} alt="" style={{ ...base, objectFit: "cover" }} />;
+  // a foto do Google não carrega com o endereço do app como referência
+  if (foto) return <img src={foto} alt="" referrerPolicy="no-referrer" style={{ ...base, objectFit: "cover" }} />;
   return (
     <span style={{ ...base, display: "flex", alignItems: "center", justifyContent: "center", background: "#F0B54A", color: "#242424", fontFamily: "var(--fonte)", fontWeight: 600, fontSize: fs }}>
       {iniciais}
