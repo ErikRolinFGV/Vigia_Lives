@@ -423,12 +423,6 @@ export type RelatorioComparacao = {
   metricas: { chave: string; rotulo: string }[]; texto: string; ids_comparar: string[]; criado_em: string;
   // todas as lives do grupo, da mais recente (desde 08/12/2026; antes, só as de "linhas")
   nomes?: { nome: string; data: string }[];
-  // o que pode ter pesado: o pico da live contra os jogos do grupo iguais a ela num fator e os outros (desde 08/12/2026)
-  contexto?: ContextoFator[];
-};
-export type ContextoFator = {
-  fator: string; esta_live: string; iguais: string; outros: string; n_iguais: number; n_outros: number;
-  pico: number; pico_iguais: number; pico_outros: number; posicao: [number, number];
 };
 // uma conclusão do topo do relatório: o tom de "Audiência" e "Chat" contra o grupo vem da conta da Lively
 export type Conclusao = { tema: string; tom: "bom" | "ruim" | "neutro"; texto: string };
@@ -452,7 +446,7 @@ export type Relatorio = {
   momentos: RelatorioMomento[];
   ressalvas: string[];
   // manchete e conclusões: o topo executivo (desde 08/12/2026); resumo: o dos relatórios de antes
-  textos: { manchete?: string; conclusoes?: Conclusao[]; resumo?: string[]; audiencia: TextoSecao; chat: TextoSecao; publico: TextoSecao; contexto?: TextoSecao; mudanca?: string };
+  textos: { manchete?: string; conclusoes?: Conclusao[]; resumo?: string[]; audiencia: TextoSecao; chat: TextoSecao; publico: TextoSecao; mudanca?: string };
   /** o selo do topo, calculado pela Lively contra o grupo da comparação (api/relatorios.py veredito) */
   veredito?: { tom: "acima" | "abaixo" | "na" | "misto"; rotulo: string; acima: number; abaixo: number; na: number } | null;
   comparacao: RelatorioComparacao | null;
