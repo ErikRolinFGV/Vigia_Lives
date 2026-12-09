@@ -6,7 +6,7 @@
 // são os que ela escreveu.
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import type { Relatorio } from "../api/types";
+import type { Relatorio, TextoSecao } from "../api/types";
 import { SerieChart, type Marca } from "./charts";
 import { BarraH, useHoverSync } from "./blocos";
 import { passoTicks, px } from "../lib/chart";
@@ -23,6 +23,12 @@ function curto(v: number | null | undefined): string {
   if (Math.abs(v) >= 1e5) return n(Math.round(v / 1e3)) + " mil";
   if (Math.abs(v) >= 1e4) return n(v / 1e3, 1) + " mil";
   return n(v);
+}
+
+// a conclusão da seção em destaque e o que ela significa; os relatórios antigos têm só o parágrafo
+function TextoFama({ v }: { v: TextoSecao }) {
+  if (typeof v === "string") return <p>{v}</p>;
+  return <>{v.leitura && <p className={s.conclusaoSecao}>{v.leitura}</p>}<p>{v.texto}</p></>;
 }
 
 function Fama({ children }: { children: ReactNode }) {
@@ -241,7 +247,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
           <div className={s.secCorpo}>
             <Grafico r={r} vals={r.serie.esp} tipo="linha" cor="var(--aud)" unidade="assistindo"
               marcas={r.quedas_t.map(t => ({ t, cor: "var(--redSoft)" }))} />
-            <Fama><p>{r.textos.audiencia}</p></Fama>
+            <Fama><TextoFama v={r.textos.audiencia} /></Fama>
           </div>
         </section>
       )}
@@ -269,7 +275,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
               )}
             </div>
             <Fama>
-              <p>{r.textos.chat}</p>
+              <TextoFama v={r.textos.chat} />
               {c.palavras.length > 0 && <div className={s.chips}>{c.palavras.map(w => <span key={w} className={s.chip}>{w}</span>)}</div>}
             </Fama>
           </div>
@@ -288,7 +294,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
               <span className={s.rotuloPeq}>Pessoas por quantidade de mensagens</span>
               {p.faixas.map(x => <BarraH key={x.faixa} rotulo={x.faixa} w={`${(x.n / maxFaixa) * 100}%`} valor={n(x.n)} cor="var(--part)" colRotulo={92} colValor={64} />)}
             </div>
-            <Fama><p>{r.textos.publico}</p></Fama>
+            <Fama><TextoFama v={r.textos.publico} /></Fama>
           </div>
         </section>
       )}

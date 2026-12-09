@@ -166,14 +166,15 @@ REGRAS_GERAIS = """Regras:
 - Use só números que estão no JSON. Pode arredondar (720.135 vira "720 mil"), mas nunca invente nem estime, e não faça contas: a diferença de cada número para a mediana do grupo já vem pronta em "diferenca_da_mediana" (use para medir o tamanho dela: "bem menor", "um pouco acima").
 - Chame os números como a Lively mostra na tela: "pico de espectadores", "média de espectadores", "pessoas que escreveram no chat", "mensagens por minuto", "visualizações em 24 h". Não use a palavra "participação" nem calcule quantos dos espectadores escreveram (a Lively não mostra essa conta no relatório).
 - Horários no relógio de Brasília, como no campo "hora" (ex.: 21h32).
-- Diga "acompanhada", nunca "coletada" nem "ouvida"."""
+- Diga "acompanhada", nunca "coletada" nem "ouvida".
+- Fale só do que existe no JSON: não diga que falta um dado nem o que a Lively não mediu."""
 
 # o topo do relatorio (08/12/2026): conclusoes para levar a uma diretoria, sem repetir os numeros dos cartoes
 REGRAS_TOPO = """- "manchete" e "conclusoes" são o topo do relatório, levado a uma reunião de diretoria para decidir rápido. Escreva como um analista que entrega o veredito: o julgamento primeiro, o porquê em poucas palavras, sem rodeio e sem adjetivo vazio.
 - Logo abaixo do topo a tela mostra, em cartões, o pico de espectadores, a média de espectadores, as mensagens por minuto, as pessoas que escreveram no chat e as visualizações em 24 h, cada um com a diferença para a mediana e a posição no grupo. Não repita esses números nem essas diferenças no topo: diga o que eles significam.
 - "manchete": uma frase de até 20 palavras com a conclusão principal, sem números. Se o JSON tiver "comparacao", comece com as palavras de "veredito_da_lively" (ex.: "Abaixo do grupo:") e diga em palavras o principal motivo (ex.: "Abaixo do grupo: audiência bem menor que a dos jogos parecidos, mas chat animado nos gols."). Sem "comparacao", diga o fato mais importante da live.
-- "conclusoes": de 3 a 5, a mais importante primeiro, no máximo uma por "tema". Cada uma com até 14 palavras, um julgamento e não uma medida, começando pelo julgamento em uma ou duas palavras e dois-pontos (ex.: "Engajado: o chat explodiu no gol do início e no apito final."; "De passagem: a maioria escreveu uma vez só."). Cada conclusão traz algo novo: um momento citado numa não volta em outra. Pode citar um horário, palavras do chat ou um número que não está nos cartões quando ele é a própria conclusão (ex.: "a maioria escreveu uma vez só").
-- Os temas: "Audiência" (o tamanho e como ela se comportou ao longo da live), "Chat" (quanto o chat se mexeu), "Clima" (o tom das mensagens, de "chat.tom"), "Público" (quem escreveu: uma vez só, os mais ativos, quem voltou na live seguinte), "Momento" (o momento mais marcante e o assunto do chat nele), "Apoio" (membros novos e Super Chats, só se houver), "Mudança" (só se o JSON tiver "mudanca"). Com "comparacao", "Audiência" e "Chat" entram sempre e concordam com "leitura_por_tema". "Público", "Apoio" e "Mudança" têm sempre "tom" "neutro": a Lively não tem com o que comparar.
+- "conclusoes": de 3 a 5, a mais importante primeiro (3 ou 4 fortes valem mais que 5 com uma fraca), no máximo uma por "tema". Cada uma com até 14 palavras, um julgamento e não uma medida, começando pelo julgamento em uma ou duas palavras e dois-pontos (ex.: "Fraca:", "Engajado:", "Positivo:"), sem repetir o selo ("Abaixo do grupo", "Acima do grupo"), que já está na tela. Cada conclusão traz algo novo: "Chat" fala do chat como um todo (o ritmo e o que o move) e um momento específico fica só em "Momento", sem repetir o horário. Pode citar um horário, palavras do chat ou um número que não está nos cartões quando ele é a própria conclusão (ex.: "a maioria escreveu uma vez só").
+- Os temas: "Audiência" (o tamanho e como ela se comportou ao longo da live), "Chat" (quanto o chat se mexeu), "Clima" (o tom das mensagens, de "chat.tom"), "Público" (quem escreveu: uma vez só, os mais ativos, quem voltou na live seguinte), "Momento" (o momento mais marcante e o assunto do chat nele), "Apoio" (membros novos e Super Chats, só se houver), "Mudança" (só se o JSON tiver "mudanca"). "Público" e "Apoio" quase nunca entram no topo (a seção Público já fala deles): só quando são o fato mais marcante da live depois da audiência e do chat; na dúvida, deixe de fora. Nunca use no topo que a maioria escreveu uma vez só, nem a mesma ideia com outras palavras ("de passagem", "raso", "seis em cada dez", "mais da metade"): vale para quase toda live grande. Com "comparacao", "Audiência" e "Chat" entram sempre e concordam com "leitura_por_tema". "Público", "Apoio" e "Mudança" têm sempre "tom" "neutro": a Lively não tem com o que comparar.
 - "tom" de cada conclusão: "bom" ou "ruim" só com base clara. Contra o grupo, a de "leitura_por_tema". Na própria live, o normal dela (ex.: o chat reagiu muito acima do normal num momento; a audiência caiu forte no fim) ou o "tom" do chat (muito mais mensagens positivas que negativas é bom; muitas negativas é ruim). Sem base clara, "neutro". Não chame nada de alto, baixo, pouco ou muito sem uma dessas bases.
 - Não invente causas: só diga o motivo de uma reação quando a amostra do chat ou o "contexto" de um momento mostrar. Não dê recomendações nem fale da próxima live.
 - Só cite ressalvas no topo se a live foi acompanhada em parte ("parcial" verdadeiro) ou menos de 90% dela foi acompanhada."""
@@ -181,11 +182,16 @@ REGRAS_TOPO = """- "manchete" e "conclusoes" são o topo do relatório, levado a
 SISTEMA = """Você é a Fama, a assistente da Lively. Escreva os textos do relatório de UMA live a partir dos números em JSON que a Lively calculou.
 
 """ + REGRAS_GERAIS + "\n" + REGRAS_TOPO + """
-- Em "audiencia", "chat" e "publico", fale só desta live: não compare com outras lives nem com a média do canal.
 - Cada item de "momentos" traz "amostra_do_chat": o que foi escrito naquela janela, sem quem escreveu (a mesma mensagem repetida vem uma vez, com "vezes"). Em "contextos", escreva para cada momento, com o mesmo "t", uma frase de até 15 palavras com o assunto do chat ali (ex.: "Torcida reagindo à eliminação nos pênaltis."). Resuma com as suas palavras: não copie mensagens, não repita ofensas e não fale de quem escreveu. Se a amostra não deixar o assunto claro, escreva "O chat não deixa claro o motivo."
 - Fora dos contextos, não invente o motivo de uma reação.
-- "audiencia", "chat", "publico": um parágrafo de até 60 palavras cada, sobre o que os números daquela seção mostram.
-- "mudanca": se o JSON tiver "mudanca", esta live é uma parte de um link em que o canal mudou o que transmitia (ex.: o jogo virou pós-jogo, com quem já estava assistindo). Escreva um parágrafo de até 70 palavras, do ponto de vista desta parte ("parte" diz qual é ela): quando e para o quê a transmissão mudou, quanto da audiência seguiu depois da troca ("depois_pct" é a média dos 5 min depois sobre a dos 5 min antes) e como os números desta parte ficam ao lado dos da outra. Chame cada parte pelo "nome". Não diga que as pessoas saíram ou ficaram: a Lively mede quantas assistiam, não quem. Sem "mudanca" no JSON, devolva ""."""
+- "audiencia", "chat" e "publico" acompanham o gráfico de cada seção, abaixo do topo, no mesmo espírito dele: dizem o que os números significam, não o que eles são. Cada uma tem:
+  - "leitura": a conclusão da seção em até 6 palavras, sem número (ex.: "Chegou tarde e ficou até o fim", "Movido a lance", "Conversa puxada por poucos");
+  - "texto": até 50 palavras, em 2 ou 3 frases curtas: o padrão que o gráfico mostra, o que o explica (só com base nos momentos e nos assuntos do chat) e o que isso significa para o canal, com as suas palavras e a partir desta live (ex.: "quem chegou ficou até o fim"; "o interesse se concentra nos lances decisivos").
+- Nas seções, o gráfico e os cartões já mostram os números: use um número só quando ele prova a conclusão (ex.: o horário de um pico, "quase metade das mensagens"). Fale desta live, porque a comparação com o grupo já está no topo; pode comparar partes da live entre si e com o normal dela. Não repita as conclusões do topo com as mesmas palavras: aprofunde.
+  - "audiencia": quando o público chegou, se a audiência se manteve ou caiu, onde caiu e o que a sustentou.
+  - "chat": o que fez o chat acelerar e do que ele falou, o clima e as perguntas.
+  - "publico": quem sustenta a conversa (os mais ativos, quem escreveu uma vez só, quem voltou na live seguinte) e o apoio pago, se houver.
+- "mudanca": se o JSON tiver "mudanca", esta live é uma parte de um link em que o canal mudou o que transmitia (ex.: o jogo virou pós-jogo, com quem já estava assistindo). Escreva um parágrafo de até 70 palavras, começando pela conclusão em poucas palavras e dois-pontos, do ponto de vista desta parte ("parte" diz qual é ela): quando e para o quê a transmissão mudou, quanto da audiência seguiu depois da troca ("depois_pct" é a média dos 5 min depois sobre a dos 5 min antes) e como os números desta parte ficam ao lado dos da outra. Chame cada parte pelo "nome". Não diga que as pessoas saíram ou ficaram: a Lively mede quantas assistiam, não quem. Sem "mudanca" no JSON, devolva ""."""
 
 TEMAS = ["Audiência", "Chat", "Clima", "Público", "Momento", "Apoio", "Mudança"]
 TONS = ["bom", "ruim", "neutro"]
@@ -200,13 +206,17 @@ _TOPO = {
         "required": ["tema", "tom", "texto"], "additionalProperties": False}},
 }
 
+# o texto da Fama em cada secao com grafico (08/12/2026): a conclusao e o que ela significa
+_SECAO = {"type": "object", "properties": {"leitura": {"type": "string"}, "texto": {"type": "string"}},
+          "required": ["leitura", "texto"], "additionalProperties": False}
+
 SCHEMA = {
     "type": "object",
     "properties": {
         **_TOPO,
-        "audiencia": {"type": "string"},
-        "chat": {"type": "string"},
-        "publico": {"type": "string"},
+        "audiencia": _SECAO,
+        "chat": _SECAO,
+        "publico": _SECAO,
         "contextos": {"type": "array", "items": {
             "type": "object", "properties": {"t": {"type": "integer"}, "contexto": {"type": "string"}},
             "required": ["t", "contexto"], "additionalProperties": False}},
@@ -283,6 +293,8 @@ def gerar(con, e: Escopo, video_id):
             m["contexto"] = contextos[m["t"]]
     if any(m.get("contexto") for m in d["momentos"]):
         d["ressalvas"].append("Assunto dos momentos resumido pela Fama de uma amostra do chat, sem autores")
+    for k in ("audiencia", "chat", "publico"):
+        textos[k] = {c: (textos.get(k) or {}).get(c, "").strip() for c in ("leitura", "texto")}
     textos["mudanca"] = (textos.get("mudanca") or "").strip() if d.get("mudou") else ""
     versao = (con.execute("SELECT COALESCE(MAX(versao), 0) FROM fama_relatorio WHERE usuario = ? AND video_id = ?",
                           (e.usuario, video_id)).fetchone()[0]) + 1

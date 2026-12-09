@@ -425,6 +425,9 @@ export type RelatorioComparacao = {
 // uma conclusão do topo do relatório: o tom de "Audiência" e "Chat" contra o grupo vem da conta da Lively
 export type Conclusao = { tema: string; tom: "bom" | "ruim" | "neutro"; texto: string };
 
+// o texto da Fama em cada seção com gráfico: desde 08/12/2026 a conclusão e o que ela significa; antes, um parágrafo
+export type TextoSecao = string | { leitura: string; texto: string };
+
 export type Relatorio = {
   id: number; video_id: string; versao: number; criado_em: string; modelo: string | null;
   cab: { video_id: string; nome: string; titulo: string | null; canal: string; canal_id: string; categoria: string | null; data: string | null;
@@ -441,7 +444,7 @@ export type Relatorio = {
   momentos: RelatorioMomento[];
   ressalvas: string[];
   // manchete e conclusões: o topo executivo (desde 08/12/2026); resumo: o dos relatórios de antes
-  textos: { manchete?: string; conclusoes?: Conclusao[]; resumo?: string[]; audiencia: string; chat: string; publico: string; mudanca?: string };
+  textos: { manchete?: string; conclusoes?: Conclusao[]; resumo?: string[]; audiencia: TextoSecao; chat: TextoSecao; publico: TextoSecao; mudanca?: string };
   /** o selo do topo, calculado pela Lively contra o grupo da comparação (api/relatorios.py veredito) */
   veredito?: { tom: "acima" | "abaixo" | "na" | "misto"; rotulo: string; acima: number; abaixo: number; na: number } | null;
   comparacao: RelatorioComparacao | null;
