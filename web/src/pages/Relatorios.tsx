@@ -1,14 +1,16 @@
-// Relatórios da Fama: a lista (uma linha por live, com quantas versões tem) e
-// a página de cada relatório, com versões, PDF, link público, gerar um novo e
-// a comparação pedida no fim.
+// Relatórios da Fama: as listas (os do mês, que chegam sozinhos no dia 1º, e
+// os de uma live, com quantas versões cada um tem) e as páginas: a de uma live,
+// com versões, PDF, link público, gerar um novo e a comparação pedida no fim;
+// a do mês, com o PDF.
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, useApi } from "../api/client";
-import type { ListaFichas, Plano, Publicacao, Relatorio, RelatorioItem } from "../api/types";
+import type { ListaFichas, MesItem, Plano, Publicacao, Relatorio, RelatorioItem, RelatorioMes } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { Carregando } from "../components/Carregando";
 import { avisarCreditos } from "../components/Creditos";
 import { RelatorioVista } from "../components/RelatorioVista";
+import { RelatorioMesVista } from "../components/RelatorioMesVista";
 import { dataCurta, dataHora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
@@ -21,11 +23,34 @@ export function Relatorios() {
   const plano = useApi<Plano>("/plano");
   const lista = useApi<{ relatorios: RelatorioItem[] }>("/relatorios");
   const semPlano = plano.dados && !plano.dados.fama?.incluida;
+  const meses = useApi<{ relatorios: MesItem[] }>(plano.dados?.fama?.incluida ? "/relatorios-mes" : null);
 
   return (
     <div className={s.pagina}>
       <div className={s.titulo}><h1>Relatórios</h1></div>
+      {meses.dados && (
+        <section className={s.cartao}>
+          <div className={r.cab}><h2>Do mês</h2></div>
+          {meses.dados.relatorios.length === 0 ? <div className={s.vazio}>O primeiro chega no dia 1º do mês que vem, com as lives deste mês.</div> : (
+            <div className={s.rolar}>
+              <table className={s.tabela}>
+                <thead><tr><th>Mês</th><th>Canais</th><th className={s.n}>Lives</th><th>Chegou em</th></tr></thead>
+                <tbody>
+                  {meses.dados.relatorios.map(x => (
+                    <tr key={x.mes} className={s.linha} onClick={() => nav(`/yt/relatorios/mes/${x.mes}`)}>
+                      <td className={s.nome}>{x.rotulo.charAt(0).toUpperCase() + x.rotulo.slice(1)}{!x.visto && <span className={r.novo}>novo</span>}</td>
+                      <td>{x.canais.join(", ")}</td><td className={s.n}>{x.lives}</td>
+                      <td className="tnum">{dataHora(x.criado_em, conta.tz)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       <section className={s.cartao}>
+        {meses.dados && <div className={r.cab}><h2>De uma live</h2></div>}
         {semPlano ? <div className={s.vazio}>Os relatórios da Fama fazem parte do plano Empresarial.</div>
           : !lista.dados ? (lista.erro ? <div className={s.vazio}>{lista.erro.message}</div> : <Carregando texto="Carregando os relatórios…" />)
           : lista.dados.relatorios.length === 0 ? <div className={s.vazio}>Nenhum relatório ainda. Gere um na página de uma live.</div> : (
@@ -125,6 +150,20 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
       )}
     </section>
   );
+}
+
+export function RelatorioMesPagina() {
+  useCrumbs([]);
+  const { mes = "" } = useParams();
+  const rel = useApi<RelatorioMes>(`/relatorios-mes/${mes}`);
+  if (rel.erro) return <div className={s.pagina}><section className={s.cartao}><div className={s.vazio}>{rel.erro.message}</div></section></div>;
+  if (!rel.dados) return <div className={s.pagina}><Carregando texto="Carregando o relatório…" /></div>;
+  const acoes = (
+    <div className={r.topoAcoes} data-imprimir="nao">
+      <button type="button" className="botao-claro" onClick={() => window.print()}>Baixar PDF</button>
+    </div>
+  );
+  return <div className={s.pagina}><RelatorioMesVista r={rel.dados} topo={acoes} /></div>;
 }
 
 export function RelatorioPagina() {

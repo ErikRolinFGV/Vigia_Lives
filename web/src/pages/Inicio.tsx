@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useApi } from "../api/client";
-import type { Agenda, ItemAgenda, ListaCanais, Plano, RelatorioItem } from "../api/types";
+import type { Agenda, ItemAgenda, ListaCanais, MesItem, Plano, RelatorioItem } from "../api/types";
 import { useCrumbs, useShell } from "../components/AppLayout";
 import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
@@ -108,6 +108,9 @@ export function Inicio() {
   const plano = useApi<Plano>("/plano");
   const temFama = !!plano.dados?.fama?.incluida;
   const rels = useApi<{ relatorios: RelatorioItem[] }>(temFama ? "/relatorios" : null);
+  // o relatório do mês chega sozinho no dia 1º: avisa até a conta abrir
+  const meses = useApi<{ relatorios: MesItem[] }>(temFama ? "/relatorios-mes" : null);
+  const mesNovo = meses.dados?.relatorios.find(x => !x.visto);
   const [add, setAdd] = useState(false);
   const [porLink, setPorLink] = useState(false);
   const [gerando, setGerando] = useState("");
@@ -177,6 +180,13 @@ export function Inicio() {
           <i className={h.pontoAmb} />
           <span><b>A Lively está em pausa.</b> Nenhuma live é acompanhada até ela voltar.</span>
           {admin && <button type="button" className="botao-escuro" onClick={abrirServico}>Ligar</button>}
+        </section>
+      )}
+
+      {mesNovo && (
+        <section className={`${s.cartao} ${h.pausa}`} aria-label="Relatório do mês">
+          <span><b>O relatório de {mesNovo.rotulo} chegou.</b> {mesNovo.lives} {mesNovo.lives === 1 ? "live" : "lives"} de {mesNovo.canais.join(", ")}.</span>
+          <Link to={`/yt/relatorios/mes/${mesNovo.mes}`} className="botao-escuro">Abrir</Link>
         </section>
       )}
 

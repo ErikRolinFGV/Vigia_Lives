@@ -112,6 +112,7 @@
       "planos": ["empresarial"],
       "blocos": [
         { "tipo": "texto", "texto": "A página da live mostra o que aconteceu, em números e gráficos. O relatório diz o que isso significa: a Fama escreve e compara a live com as parecidas do mesmo canal. Ele fica em Relatórios, sai em PDF ou vira um link para compartilhar." },
+        { "tipo": "texto", "texto": "No dia 1º de cada mês chega o relatório do mês que fechou, com todos os seus canais: a live típica de cada canal, as lives do mês da maior para a menor audiência, as competições, os maiores momentos e do que o chat mais falou. Quando o mês anterior também tem lives suficientes, cada número vem comparado com ele. O aviso aparece no Início, e os meses anteriores ficam em Relatórios." },
         { "tipo": "texto", "texto": "Seu plano tem {creditos} créditos da Fama por mês, que renovam no dia 1: uma pergunta gasta 1 e comparar com outro grupo 2; gerar relatório não gasta. O saldo fica no pé do menu e embaixo do campo de perguntar à Fama; clicando nele, a aba Créditos mostra no que os créditos do mês foram gastos." }
       ]
     },

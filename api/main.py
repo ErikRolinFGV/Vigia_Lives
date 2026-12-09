@@ -107,6 +107,22 @@ def _aquecer():
         log.erro("nao consegui aquecer as fichas ao subir")
 
 
+def _relatorios_do_mes():
+    """
+    O relatorio do mes chega sozinho (api/relatorio_mes.py): de hora em hora,
+    gera o do mes que fechou para as contas Empresarial que ainda nao tem. Se
+    a API estava parada no dia 1o, sai quando ela volta.
+    """
+    import time
+    from . import relatorio_mes
+    while True:
+        try:
+            relatorio_mes.pendentes()
+        except Exception:  # noqa: BLE001 - tenta de novo na proxima hora; o erro fica no Registro
+            log.erro("o relatorio do mes falhou, tento de novo na proxima hora")
+        time.sleep(3600)
+
+
 def main():
     import threading
     import uvicorn
@@ -116,6 +132,7 @@ def main():
     p.add_argument("--reload", action="store_true", help="recarrega ao editar o codigo")
     a = p.parse_args()
     threading.Thread(target=_aquecer, name="aquecer-fichas", daemon=True).start()
+    threading.Thread(target=_relatorios_do_mes, name="relatorio-do-mes", daemon=True).start()
     uvicorn.run("api.main:app", host=a.host, port=a.porta, reload=a.reload)
 
 

@@ -12,7 +12,7 @@ import { Comparar } from "./pages/Comparar";
 import { Registro } from "./pages/Registro";
 import { Agenda } from "./pages/Agenda";
 import { Guia } from "./pages/Guia";
-import { RelatorioPagina, Relatorios } from "./pages/Relatorios";
+import { RelatorioMesPagina, RelatorioPagina, Relatorios } from "./pages/Relatorios";
 
 export function App() {
   return (
@@ -27,6 +27,7 @@ export function App() {
         <Route path="acervo" element={<Acervo />} />
         <Route path="relatorios" element={<Relatorios />} />
         <Route path="relatorios/:id" element={<RelatorioPagina />} />
+        <Route path="relatorios/mes/:mes" element={<RelatorioMesPagina />} />
         <Route path="agenda" element={<Agenda />} />
         {/* o "Ao vivo" virou a primeira lista do Início (07/12/2026) */}
         <Route path="aovivo" element={<Navigate to="/yt/inicio" replace />} />

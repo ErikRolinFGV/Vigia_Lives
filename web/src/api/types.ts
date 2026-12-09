@@ -462,3 +462,32 @@ export type RelatorioMudou = {
             lado: "comecou" | "terminou" }[];
 };
 export type RelatorioItem = { id: number; video_id: string; nome: string; canal: string; data: string | null; criado_em: string; versoes: number };
+
+// ---- Relatório do mês (api/relatorio_mes.py, 09/12/2026): chega sozinho no dia 1º, um por conta
+export type MesItem = { mes: string; rotulo: string; criado_em: string; visto: boolean; canais: string[]; lives: number };
+type Medianas = Record<"pico" | "media" | "mpm" | "pessoas" | "views_24h", number | null>;
+export type MesLive = { id: string; nome: string; data: string; relatorio_id: number | null } & Medianas;
+export type MesMomento = {
+  video_id: string; live: string; data: string; t: number; hora: string; msgs: number; vezes: number | null;
+  palavras: string[]; link: string; assunto?: string;
+};
+export type MesCanal = {
+  canal_id: string; canal: string;
+  /** dd/mm, só quando a conta passou a acompanhar o canal dentro do mês */
+  desde: string | null;
+  n: number; n_inteiras: number; horas: number; medianas: Medianas;
+  /** com MIN_LIVES lives inteiras a Lively conclui; com elas também no mês anterior, compara */
+  conclusivo: boolean; comparavel: boolean;
+  anterior: { n: number; medianas: Medianas } | null;
+  dif: Partial<Record<keyof Medianas, number>>;
+  selo: { tom: "acima" | "abaixo" | "na" | "misto"; rotulo: string } | null;
+  lives: MesLive[]; parciais: { id: string; nome: string; data: string }[];
+  competicoes: { nome: string; n: number; pico: number | null; mpm: number | null; pessoas: number | null; lives: string[] }[];
+  momentos: MesMomento[]; palavras: { p: string; n: number }[];
+};
+export type RelatorioMes = {
+  id: number; mes: string; rotulo: string; anterior: string; anterior_rotulo: string; criado_em: string; modelo: string | null;
+  visto: boolean; n_lives: number; canais: MesCanal[];
+  textos: { manchete: string; conclusoes: (Conclusao & { canal?: string })[] };
+  ressalvas: string[];
+};

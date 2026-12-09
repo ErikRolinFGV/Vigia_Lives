@@ -17,7 +17,7 @@ import s from "./RelatorioVista.module.css";
 
 const GEO = 26;
 
-function curto(v: number | null | undefined): string {
+export function curto(v: number | null | undefined): string {
   if (v == null) return "—";
   if (Math.abs(v) >= 1e6) return n(v / 1e6, 1) + " mi";
   if (Math.abs(v) >= 1e5) return n(Math.round(v / 1e3)) + " mil";
@@ -31,7 +31,7 @@ function TextoFama({ v }: { v: TextoSecao }) {
   return <>{v.leitura && <p className={s.conclusaoSecao}>{v.leitura}</p>}<p>{v.texto}</p></>;
 }
 
-function Fama({ children }: { children: ReactNode }) {
+export function Fama({ children }: { children: ReactNode }) {
   return (
     <div className={s.texto}>
       <span className={s.porFama}><img src="/logo.svg" alt="" />Fama</span>
@@ -68,8 +68,8 @@ function Grafico({ r, vals, tipo, cor, marcas, unidade }: {
  */
 const FAIXA_MEDIANA = 0.05;
 type Tom = "acima" | "abaixo" | "na";
-const tomDe = (dif: number): Tom => (dif >= FAIXA_MEDIANA ? "acima" : dif <= -FAIXA_MEDIANA ? "abaixo" : "na");
-const SETA: Record<string, string> = { acima: "▲", abaixo: "▼", na: "=", misto: "◆" };
+export const tomDe = (dif: number): Tom => (dif >= FAIXA_MEDIANA ? "acima" : dif <= -FAIXA_MEDIANA ? "abaixo" : "na");
+export const SETA: Record<string, string> = { acima: "▲", abaixo: "▼", na: "=", misto: "◆" };
 
 // a mesma escrita que a Fama recebe: de 2 vezes a mediana para cima, "10× a mediana"
 function Seta({ dif }: { dif: number }) {
