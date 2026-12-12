@@ -32,7 +32,8 @@ export function MarcarMudanca({ live, fechar }: { live: LiveDetalhe; fechar: () 
   return (
     <Modal fechar={fechar} largura={760}>
       {d.erro ? <Erro texto={d.erro.message} />
-        : !d.dados ? <Carregando texto="Carregando a live…" />
+        // o editor começa do que está gravado agora, não do que ficou guardado da última vez
+        : !d.dados || d.carregando ? <Carregando texto="Carregando a live…" />
         : !d.dados.inicio ? <Erro texto="Esta live ainda não começou." />
         : <Editor d={d.dados} live={live} fechar={fechar} />}
     </Modal>

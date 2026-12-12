@@ -50,23 +50,67 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   return r.status === 204 ? (undefined as T) : r.json();
 }
 
-type Estado<T> = { dados: T | null; erro: ErroApi | Error | null; carregando: boolean };
+// A última resposta de cada GET: a página que volta aparece na hora, com o
+// que já tinha, e relê por trás (11/12/2026; antes toda troca de página
+// esperava a API de novo).
+const MAX_GUARDADAS = 80;
+const guardadas = new Map<string, unknown>();
+const emVoo = new Map<string, Promise<unknown>>();
+// muda a cada troca de conta: resposta que chega depois não entra no guardado da conta nova
+let geracao = 0;
+
+function guardar(caminho: string, d: unknown) {
+  guardadas.delete(caminho);
+  guardadas.set(caminho, d);
+  if (guardadas.size > MAX_GUARDADAS) guardadas.delete(guardadas.keys().next().value as string);
+}
+
+/** Esquece o que foi lido: na troca de conta, o que uma vê a outra não vê. */
+export function esquecerLeituras() {
+  geracao++;
+  guardadas.clear();
+  emVoo.clear();
+}
+
+/** Um GET por vez para o mesmo caminho: quem pede junto recebe a mesma resposta. `nova`: não aproveita a que já está a caminho. */
+function ler<T>(caminho: string, nova: boolean): Promise<T> {
+  const ja = !nova && emVoo.get(caminho);
+  if (ja) return ja as Promise<T>;
+  const g = geracao;
+  const p: Promise<T> = api<T>(caminho)
+    .then(d => { if (g === geracao) guardar(caminho, d); return d; })
+    .finally(() => { if (emVoo.get(caminho) === p) emVoo.delete(caminho); });
+  emVoo.set(caminho, p);
+  return p;
+}
+
+type Estado<T> = { dados: T | null; erro: ErroApi | Error | null; carregando: boolean; de: string | null };
 
 /** GET com estado de carregamento. `caminho` nulo não dispara a chamada. */
 export function useApi<T>(caminho: string | null) {
-  const [st, setSt] = useState<Estado<T>>({ dados: null, erro: null, carregando: !!caminho });
+  const [st, setSt] = useState<Estado<T>>(() => ({
+    dados: caminho ? (guardadas.get(caminho) as T | undefined) ?? null : null,
+    erro: null, carregando: !!caminho, de: caminho,
+  }));
   const [versao, setVersao] = useState(0);
 
   useEffect(() => {
     if (!caminho) return;
     let vivo = true;
-    setSt(s => ({ ...s, carregando: true, erro: null }));
-    api<T>(caminho)
-      .then(d => vivo && setSt({ dados: d, erro: null, carregando: false }))
-      .catch(e => vivo && setSt({ dados: null, erro: e, carregando: false }));
+    // outro caminho (outra live): o que já foi lido dele, nunca os dados do anterior
+    setSt(s => ({
+      dados: s.de === caminho ? s.dados : (guardadas.get(caminho) as T | undefined) ?? null,
+      erro: null, carregando: true, de: caminho,
+    }));
+    ler<T>(caminho, versao > 0)
+      .then(d => vivo && setSt({ dados: d, erro: null, carregando: false, de: caminho }))
+      .catch(e => vivo && setSt({ dados: null, erro: e, carregando: false, de: caminho }));
     return () => { vivo = false; };
   }, [caminho, versao]);
 
   const recarregar = useCallback(() => setVersao(v => v + 1), []);
-  return { ...st, recarregar };
+  // no render em que o caminho acabou de mudar, o efeito ainda não rodou
+  const atual = st.de === caminho ? st
+    : { dados: caminho ? (guardadas.get(caminho) as T | undefined) ?? null : null, erro: null, carregando: !!caminho };
+  return { dados: atual.dados, erro: atual.erro, carregando: atual.carregando, recarregar };
 }

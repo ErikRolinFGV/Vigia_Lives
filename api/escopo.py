@@ -112,9 +112,9 @@ class Escopo:
                 "compartilhado": not self.admin and canal_id in self.compartilhados}
 
 
-def autorizar(con, conta, metodo, caminho, query):
+def autorizar(con, conta, metodo, caminho, query, e=None):
     """None se pode; (status, mensagem) se nao. 404 quando a conta nem deve saber que existe."""
-    e = Escopo(con, conta)
+    e = e or Escopo(con, conta)
     if e.admin:
         return None
     if any(metodo == m and r.match(caminho) for m, r in SO_ADMIN):

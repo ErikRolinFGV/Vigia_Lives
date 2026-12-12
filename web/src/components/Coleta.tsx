@@ -1,7 +1,7 @@
 // O que ouvir: botão por live, modo do canal e a capacidade prevista (em
 // unidades, só no Sistema). A escolha existe por causa da capacidade: um canal
 // como a CazéTV transmite mais lives num dia do que as 10.000 unidades aguentam.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { api } from "../api/client";
 import type { CotaDia, LiveResumo, ModoColeta } from "../api/types";
@@ -12,18 +12,26 @@ import { avisarCapacidade } from "./Capacidade";
 export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo["estado"] | null; ao_vivo: boolean; coletar: boolean }; mudou: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
+  // a chave vira no clique; a lista relida confirma (ou o erro desfaz)
+  const [pedido, setPedido] = useState<boolean | null>(null);
+  useEffect(() => { if (pedido !== null && l.coletar === pedido) setPedido(null); }, [l.coletar, pedido]);
+  const ligado = pedido ?? l.coletar;
   const agora = l.estado === "nao_escolhida" && l.ao_vivo;
   if (l.estado !== "agendada" && !agora) return null;
 
   const trocar = async (e: MouseEvent) => {
     e.stopPropagation();
+    if (enviando) return;
+    const quer = agora ? true : !ligado;
     setEnviando(true);
     setErro("");
+    if (!agora) setPedido(quer);
     try {
-      await api(`/lives/${l.id}/coletar`, { method: "PUT", body: JSON.stringify({ coletar: agora ? true : !l.coletar }) });
+      await api(`/lives/${l.id}/coletar`, { method: "PUT", body: JSON.stringify({ coletar: quer }) });
       avisarCapacidade();
       mudou();
     } catch (err) {
+      setPedido(null);
       setErro((err as Error).message);
     } finally {
       setEnviando(false);
@@ -31,7 +39,7 @@ export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo
   };
 
   const dica = agora ? "Começa a acompanhar em até 1 minuto."
-    : l.coletar ? "Não acompanhar esta live" : "Acompanhar esta live";
+    : ligado ? "Não acompanhar esta live" : "Acompanhar esta live";
 
   return (
     <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", gap: 3, flex: "0 0 auto" }}>
@@ -40,11 +48,11 @@ export function BotaoColetar({ l, mudou }: { l: { id: string; estado: LiveResumo
           {enviando ? "…" : "Acompanhar agora"}
         </button>
       ) : (
-        <button type="button" role="switch" aria-checked={l.coletar} onClick={trocar} disabled={enviando} title={dica}
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: 32, padding: "0 4px", border: 0, background: "transparent", cursor: enviando ? "default" : "pointer", opacity: enviando ? 0.6 : 1, fontSize: 13, color: "var(--ink2)" }}>
+        <button type="button" role="switch" aria-checked={ligado} aria-busy={enviando} onClick={trocar} title={dica}
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: 32, padding: "0 4px", border: 0, background: "transparent", cursor: enviando ? "progress" : "pointer", fontSize: 13, color: "var(--ink2)" }}>
           <span style={{ position: "relative", width: 40, height: 20, borderRadius: 10, boxSizing: "border-box", flex: "0 0 40px",
-            border: `1px solid ${l.coletar ? "#3347C9" : "var(--ink3)"}`, background: l.coletar ? "#3347C9" : "var(--surface)", transition: "background .12s" }}>
-            <i style={{ position: "absolute", top: 3, left: l.coletar ? 23 : 3, width: 12, height: 12, borderRadius: "50%", background: l.coletar ? "#FFFFFF" : "var(--ink3)", transition: "left .12s" }} />
+            border: `1px solid ${ligado ? "#3347C9" : "var(--ink3)"}`, background: ligado ? "#3347C9" : "var(--surface)", transition: "background .12s" }}>
+            <i style={{ position: "absolute", top: 3, left: ligado ? 23 : 3, width: 12, height: 12, borderRadius: "50%", background: ligado ? "#FFFFFF" : "var(--ink3)", transition: "left .12s" }} />
           </span>
           Acompanhar
         </button>

@@ -22,5 +22,5 @@ def conexao():
 
 
 def escopo(req: Request, con: sqlite3.Connection = Depends(conexao)) -> Escopo:
-    """O que a conta da requisicao enxerga (o middleware de login ja a pos em req.state)."""
-    return Escopo(con, req.state.conta)
+    """O que a conta da requisicao enxerga (o middleware de login ja o montou, em req.state)."""
+    return getattr(req.state, "escopo", None) or Escopo(con, req.state.conta)

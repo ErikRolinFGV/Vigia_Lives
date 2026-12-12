@@ -221,6 +221,7 @@ def capacidade(req: Request, con: sqlite3.Connection = Depends(conexao)):
     _so_admin(req)
     agora = datetime.now(timezone.utc)
     hoje = lives._dia_cota(agora.isoformat())
+    ini, fim = lives.limites_do_dia(hoje)
     rows = con.execute(
         """SELECT g.metodo, g.chamado_em, g.custo_unidades u, g.video_id,
                   COALESCE(CASE WHEN l.avulsa = 1 THEN (SELECT a.usuario FROM live_acesso a
@@ -228,12 +229,11 @@ def capacidade(req: Request, con: sqlite3.Connection = Depends(conexao)):
                            c.dono, 'admin') conta
            FROM coleta_log g LEFT JOIN live l ON l.video_id = g.video_id
            LEFT JOIN canal c ON c.canal_id = l.canal_id
-           WHERE g.chamado_em >= ?""",
-        ((agora - timedelta(days=2)).isoformat(timespec="seconds"),)).fetchall()
+           WHERE g.chamado_em >= ? AND g.chamado_em < ?""", (ini, fim)).fetchall()
     metodo, conta = {}, {}
     total = 0
     for r in rows:
-        if lives._dia_cota(r["chamado_em"]) != hoje or not r["u"]:
+        if not r["u"]:
             continue
         total += r["u"]
         m = metodo.setdefault(r["metodo"], {"leitura": LEITURA.get(r["metodo"], r["metodo"]), "metodo": r["metodo"], "unidades": 0, "chamadas": 0})

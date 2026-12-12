@@ -139,6 +139,28 @@ def detectar_momentos(con, video_id, bucket):
            ORDER BY bucket_inicio""",
         (video_id, bucket),
     ).fetchall()
+    momentos = momentos_da_serie(linhas)
+
+    for tipo, off, mag in momentos:
+        con.execute(
+            """INSERT INTO momento
+                 (video_id, offset_segundos, duracao_segundos, tipo,
+                  magnitude, url_timestamp, detectado_em)
+               VALUES (?,?,?,?,?,?,?)""",
+            (video_id, off, bucket, tipo, round(mag, 2),
+             f"https://youtube.com/watch?v={video_id}&t={off}s", db.agora()),
+        )
+    con.commit()
+    return momentos
+
+
+def momentos_da_serie(linhas):
+    """
+    A deteccao sem gravar nada: recebe as janelas em ordem (bucket_inicio,
+    msgs_por_minuto, espectadores_medio, doacoes_micros) e devolve
+    [(tipo, bucket_inicio, magnitude)]. A pagina da live no ar usa a mesma
+    conta sobre a serie minuto a minuto (api/transmissoes.py, momentos_no_ar).
+    """
     if len(linhas) < JANELA_MOVEL:
         return []
 
@@ -181,17 +203,6 @@ def detectar_momentos(con, video_id, bucket):
         ea, eb = a["espectadores_medio"], b["espectadores_medio"]
         if ea and eb and eb < ea * 0.85:
             momentos.append(("queda_audiencia", b["bucket_inicio"], (ea - eb) / ea))
-
-    for tipo, off, mag in momentos:
-        con.execute(
-            """INSERT INTO momento
-                 (video_id, offset_segundos, duracao_segundos, tipo,
-                  magnitude, url_timestamp, detectado_em)
-               VALUES (?,?,?,?,?,?,?)""",
-            (video_id, off, bucket, tipo, round(mag, 2),
-             f"https://youtube.com/watch?v={video_id}&t={off}s", db.agora()),
-        )
-    con.commit()
     return momentos
 
 

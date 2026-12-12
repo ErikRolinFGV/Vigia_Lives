@@ -20,8 +20,10 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from collector import config, db, registro
 
@@ -30,6 +32,9 @@ from .routers import acesso, canais, comparar, fama, lives, operacao, relatorio,
 
 app = FastAPI(title="Lively", docs_url="/api/docs", openapi_url="/api/openapi.json")
 log = registro.Registro("api")
+# respostas grandes (a agenda, a lista de lives do canal) vao comprimidas: na
+# VM, pela internet, sao 10 vezes menos bytes
+app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=6)
 
 
 @app.exception_handler(Exception)
@@ -43,22 +48,32 @@ async def erro_inesperado(req: Request, exc: Exception):
 ABERTAS = ("/api/auth/", "/api/r/")
 
 
+def _autenticar(token, metodo, caminho, query):
+    """(conta, escopo, negado). Roda numa thread: o SQLite bloqueia, e no laço do servidor seguraria todas as requisicoes."""
+    con = db.conectar(multithread=True)
+    try:
+        c = acessos.valida(con, token)
+        if not c:
+            return None, None, None
+        e = escopo.Escopo(con, c)
+        return c, e, escopo.autorizar(con, c, metodo, caminho, query, e)
+    finally:
+        con.close()
+
+
 @app.middleware("http")
 async def exige_login(req: Request, seguir):
     p = req.url.path
     if not p.startswith("/api/") or p.startswith(ABERTAS):
         return await seguir(req)
-    con = db.conectar(multithread=True)
-    try:
-        c = acessos.valida(con, req.cookies.get(acessos.COOKIE))
-        negado = c and escopo.autorizar(con, c, req.method, p, req.query_params)
-    finally:
-        con.close()
+    c, e, negado = await run_in_threadpool(_autenticar, req.cookies.get(acessos.COOKIE), req.method, p, req.query_params)
     if not c:
         return JSONResponse({"detail": "Entre com sua conta."}, status_code=401)
     if negado:
         return JSONResponse({"detail": negado[1]}, status_code=negado[0])
     req.state.conta = c
+    # o que a conta ve, ja montado: as rotas usam o mesmo (api/deps.py)
+    req.state.escopo = e
     return await seguir(req)
 
 
@@ -72,8 +87,20 @@ app.include_router(fama.router, prefix="/api")
 app.include_router(relatorios.router, prefix="/api")
 
 DIST = Path(config.RAIZ) / "web" / "dist"
+
+
+class _Assets(StaticFiles):
+    """Os arquivos do build tem o hash no nome: o navegador guarda e nao pergunta de novo."""
+
+    async def get_response(self, path, scope):
+        r = await super().get_response(path, scope)
+        if r.status_code == 200:
+            r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return r
+
+
 if DIST.exists():
-    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+    app.mount("/assets", _Assets(directory=DIST / "assets"), name="assets")
 
     @app.get("/{caminho:path}", include_in_schema=False)
     def spa(caminho: str):
@@ -83,7 +110,8 @@ if DIST.exists():
         # so arquivos de dentro do web/dist: "/../../.env" nao sai da pasta
         if caminho and alvo.is_file() and alvo.is_relative_to(DIST.resolve()):
             return FileResponse(alvo)
-        return FileResponse(DIST / "index.html")
+        # o index.html aponta para os arquivos do build da vez: sempre o atual
+        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 def _aquecer():

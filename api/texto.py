@@ -11,6 +11,7 @@ analise_mensagem com outro `modelo` ao lado desta.
 import re
 import unicodedata
 from collections import Counter
+from functools import lru_cache
 
 from collector.report import RE_SHORTCODE, STOPWORDS
 
@@ -26,9 +27,16 @@ RE_EMOJI = re.compile(
 )
 RE_PALAVRA = re.compile(r"[^\W\d_]{3,}", re.UNICODE)
 RE_RISO = re.compile(r"^(k{3,}|(ha){2,}h?|(ja){2,}j?|(rs){2,}|(he){2,}h?|lol+)$")
+RE_CURTA = re.compile(r"\b\w{1,2}\b")
 
 
+@lru_cache(maxsize=65536)
 def sem_acento(t):
+    # texto so ASCII nao tem acento: e quase todo o chat, e a pagina de uma live
+    # de 65 mil mensagens chamava isto 861 mil vezes (11/12/2026). As palavras
+    # se repetem ("gol", "vamos"): o cache responde o resto.
+    if t.isascii():
+        return t
     return "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn")
 
 
@@ -69,8 +77,8 @@ def idioma(texto):
     'pt', 'es', 'en', 'outros' ou None (curta demais para dizer). Conta
     palavras funcionais de cada lingua; empate ou nenhuma = indeterminado.
     """
-    ps = [p.lower() for p in RE_PALAVRA.findall(limpar(texto))] + \
-         [p.lower() for p in re.findall(r"\b\w{1,2}\b", limpar(texto))]
+    t = limpar(texto)
+    ps = [p.lower() for p in RE_PALAVRA.findall(t)] + [p.lower() for p in RE_CURTA.findall(t)]
     if len(ps) < 2:
         return None
     pontos = {k: sum(1 for p in ps if p in v) for k, v in FUNCIONAIS.items()}
@@ -110,8 +118,11 @@ def tom(texto):
     """'positivo', 'negativo' ou 'neutro', por contagem de lexico."""
     t = texto or ""
     ps = [sem_acento(p.lower()) for p in RE_PALAVRA.findall(limpar(t))]
-    pos = sum(1 for p in ps if p in POSITIVAS) + sum(1 for c in t if c in EMOJI_POS)
-    neg = sum(1 for p in ps if p in NEGATIVAS) + sum(1 for c in t if c in EMOJI_NEG)
+    pos = sum(1 for p in ps if p in POSITIVAS)
+    neg = sum(1 for p in ps if p in NEGATIVAS)
+    if not t.isascii():  # emoji nunca e ASCII
+        pos += sum(1 for c in t if c in EMOJI_POS)
+        neg += sum(1 for c in t if c in EMOJI_NEG)
     if pos > neg:
         return "positivo"
     if neg > pos:
@@ -147,10 +158,14 @@ MARCAS = [
     "Netflix", "Globo", "SporTV", "Sportv", "Shopee", "Magalu", "Casas Bahia", "Volkswagen",
 ]
 _RE_MARCAS = [(m, re.compile(r"(?<!\w)" + re.escape(sem_acento(m.lower())) + r"(?!\w)")) for m in MARCAS]
+# todas juntas: a mensagem sem marca nenhuma (quase todas) sai com uma busca so
+_RE_ALGUMA = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(sem_acento(m.lower())) for m in MARCAS) + r")(?!\w)")
 
 
 def marcas(texto):
     t = sem_acento((texto or "").lower())
+    if not _RE_ALGUMA.search(t):
+        return []
     vistas = []
     for nome, rx in _RE_MARCAS:
         canonico = "SporTV" if nome.lower() == "sportv" else nome

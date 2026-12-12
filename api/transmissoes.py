@@ -7,7 +7,7 @@ que caiu sem atualizar `live.status` nao aparece como "no ar" para sempre.
 """
 from datetime import datetime, timedelta, timezone
 
-from collector import yt
+from collector import report, yt
 
 from . import trechos
 
@@ -206,41 +206,81 @@ def _ordem(l):
     return l["inicio_real"] or l["agendada_para"] or l["criado_em"] or ""
 
 
+def _partes(con, l):
+    """
+    A live como a lista a ve, uma linha por trecho (video que carregou mais
+    de uma transmissao), com pico, mensagens e cobertura medida. Sem estado
+    nem descarte, que lives_do_canal poe a cada chamada.
+    """
+    # main.*: numa requisicao de trecho as visoes temp mudam essas tabelas
+    ts = trechos.trechos(con, l)
+    if not ts:
+        d = medir(con, l)
+        d["pico"], d["n_msgs"] = con.execute(
+            """SELECT (SELECT MAX(espectadores) FROM main.snapshot_audiencia WHERE video_id = ?),
+                      (SELECT COUNT(*) FROM main.mensagem WHERE video_id = ?)""",
+            (l["video_id"], l["video_id"])).fetchone()
+        return [d]
+    out = []
+    for t in ts:
+        d = medir(con, trechos.linha_trecho(l, t, len(ts)))
+        lo = f"offset_segundos >= {d['_ini']}" if d["_trecho"] > 1 else "1"
+        hi = f"offset_segundos < {d['_fim']}" if d["_fim"] is not None else "1"
+        d["pico"] = con.execute(f"SELECT MAX(espectadores) FROM main.snapshot_audiencia WHERE video_id=? AND {lo} AND {hi}",
+                                (l["video_id"],)).fetchone()[0]
+        d["n_msgs"] = con.execute(f"SELECT COUNT(*) FROM main.mensagem WHERE video_id=? AND {lo} AND {hi}",
+                                  (l["video_id"],)).fetchone()[0]
+        out.append(d)
+    return out
+
+
+# As partes das lives que nao mudam mais: fora do ar e com a coleta fechada
+# (ou sem coleta). A chave e a linha inteira da live mais a divisao gravada:
+# qualquer mudanca nelas refaz a conta. So as lives no ar e as que estao
+# sendo coletadas sao medidas de novo a cada chamada. Antes, cada abertura
+# da agenda, da lista de canais ou de uma live da CazeTV media as 536 lives
+# do canal (11/12/2026).
+_partes_prontas: dict[str, tuple[tuple, list[dict]]] = {}
+
+
+def _estavel(l):
+    return l["status"] != "ao_vivo" and (not l["coleta_inicio"] or l["coleta_fim"])
+
+
 def lives_do_canal(con, canal_id):
     """
     Transmissoes listaveis do canal, com estado e numero sequencial
     (#1 = mais antiga). Agendadas entram no fim da sequencia.
     """
-    # main.*: numa requisicao de trecho as visoes temp mudam essas tabelas
     linhas = con.execute(
-        """SELECT l.*, c.modo_coleta,
-                  (SELECT MAX(su.visto_em) FROM main.sumida su
-                    WHERE su.video_id = l.video_id AND su.motivo = 'privada') AS privada_visto,
-                  (SELECT su.motivo FROM main.sumida su
-                    WHERE su.video_id = l.video_id AND su.voltou_em IS NULL) AS sumida_motivo,
-                  (SELECT MAX(espectadores) FROM main.snapshot_audiencia s
-                   WHERE s.video_id = l.video_id) AS pico,
-                  (SELECT COUNT(*) FROM main.mensagem m
-                   WHERE m.video_id = l.video_id) AS n_msgs
-           FROM main.live l JOIN canal c ON c.canal_id = l.canal_id
-           WHERE l.canal_id = ?""",
-        (canal_id,)).fetchall()
+        """SELECT l.*, c.modo_coleta FROM main.live l JOIN canal c ON c.canal_id = l.canal_id
+           WHERE l.canal_id = ?""", (canal_id,)).fetchall()
+    # o que o servico viu na pagina do video (link privado, indisponivel): muda sem mudar a live
+    privada, sumida = {}, {}
+    for r in con.execute("SELECT video_id, motivo, visto_em, voltou_em FROM main.sumida"):
+        if r["motivo"] == "privada":
+            privada[r["video_id"]] = max(filter(None, [privada.get(r["video_id"]), r["visto_em"]]), default=None)
+        if r["voltou_em"] is None:
+            sumida[r["video_id"]] = r["motivo"]
+    divisoes = {r[0]: (r[1], r[2]) for r in con.execute("SELECT video_id, cortes, nomes FROM divisao")}
     desc = descartes(con)
     lista = []
     for l in linhas:
-        # video que carregou mais de uma transmissao: entra cada trecho
-        ts = trechos.trechos(con, l)
-        partes = [trechos.linha_trecho(l, t, len(ts)) for t in ts] if ts else [dict(l)]
-        for d in partes:
-            d = medir(con, d)
+        v = l["video_id"]
+        chave = (tuple(l), divisoes.get(v))
+        pronto = _partes_prontas.get(v)
+        if pronto and pronto[0] == chave:
+            partes = pronto[1]
+        else:
+            partes = _partes(con, l)
+            if _estavel(l):
+                _partes_prontas[v] = (chave, partes)
+            else:
+                _partes_prontas.pop(v, None)
+        for x in partes:
+            d = dict(x)
+            d["privada_visto"], d["sumida_motivo"] = privada.get(v), sumida.get(v)
             d["_descarte"] = descarte_de(desc, d)
-            if ts:
-                lo = f"offset_segundos >= {d['_ini']}" if d["_trecho"] > 1 else "1"
-                hi = f"offset_segundos < {d['_fim']}" if d["_fim"] is not None else "1"
-                d["pico"] = con.execute(f"SELECT MAX(espectadores) FROM main.snapshot_audiencia WHERE video_id=? AND {lo} AND {hi}",
-                                        (l["video_id"],)).fetchone()[0]
-                d["n_msgs"] = con.execute(f"SELECT COUNT(*) FROM main.mensagem WHERE video_id=? AND {lo} AND {hi}",
-                                          (l["video_id"],)).fetchone()[0]
             e = estado(d)
             if e is None:
                 continue
@@ -385,6 +425,27 @@ def resumo_live(d):
     }
 
 
+def lembrar(con, video_id, chave, fazer):
+    """
+    A mesma leitura da mesma live, uma vez por requisicao: a pagina da live
+    le o chat e a serie em quase toda secao (eram 3 leituras do chat inteiro
+    por ficha). Guarda duas lives (a secao Publico le tambem a seguinte), e
+    trechos.preparar esquece tudo quando troca as visoes. Quem recebe nao
+    altera o que recebeu.
+    """
+    m = getattr(con, "memo", None)
+    if m is None:
+        return fazer()
+    por = m.get(video_id)
+    if por is None:
+        if len(m) >= 2:
+            m.pop(next(iter(m)))
+        por = m[video_id] = {}
+    if chave not in por:
+        por[chave] = fazer()
+    return por[chave]
+
+
 def serie(con, video_id):
     """
     Janelas de 60 s desde o inicio da live: espectadores (media das
@@ -392,6 +453,10 @@ def serie(con, video_id):
     distintos na janela / espectadores). Janela sem leitura de audiencia
     devolve null: nunca interpolar.
     """
+    return lembrar(con, video_id, "serie", lambda: _serie(con, video_id))
+
+
+def _serie(con, video_id):
     snaps = con.execute(
         """SELECT offset_segundos o, espectadores e FROM snapshot_audiencia
            WHERE video_id=? AND offset_segundos >= 0 AND espectadores IS NOT NULL""",
@@ -440,6 +505,29 @@ def serie(con, video_id):
             b = int((tc - t0).total_seconds()) // JANELA - b0
             cota[min(max(b, 0), n - 1)] += c["custo_unidades"]
     return {"t": [(b0 + i) * JANELA for i in range(n)], "esp": esp, "mpm": mpm, "part": part, "cota": cota}
+
+
+def coleta_aberta(con, video_id):
+    l = con.execute("SELECT coleta_inicio, coleta_fim FROM main.live WHERE video_id=?",
+                    (trechos.separar(video_id)[0],)).fetchone()
+    return bool(l and l["coleta_inicio"] and not l["coleta_fim"])
+
+
+def momentos_no_ar(con, video_id):
+    """
+    Os momentos da live com a coleta aberta, contados agora e sem gravar: a
+    tabela momento so e preenchida quando a coleta fecha (report.pos_coleta).
+    A mesma deteccao, sobre a serie minuto a minuto. Pedido do Erik em
+    09/12/2026, para ver os picos com a live no ar.
+    """
+    s = serie(con, video_id)
+    if not s:
+        return []
+    linhas = [{"bucket_inicio": t, "msgs_por_minuto": m, "espectadores_medio": e, "doacoes_micros": None}
+              for t, m, e in zip(s["t"], s["mpm"], s["esp"])]
+    achados = report.momentos_da_serie(linhas)
+    return sorted(({"t": off, "tipo": tipo, "magnitude": round(mag, 2)} for tipo, off, mag in achados),
+                  key=lambda x: x["t"])
 
 
 def agora_iso():

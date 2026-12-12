@@ -13,13 +13,14 @@ Os numeros que tambem aparecem no Acervo e no Comparar saem da ficha
 (api/ficha.py), para a mesma live dizer o mesmo numero em toda tela. A
 escolha dos momentos e a mesma do relatorio da Fama.
 """
+import time
 from contextlib import closing
 from datetime import timedelta
 
 from collector import db, yt
 
 from . import ficha, secoes, trechos
-from .transmissoes import LIMIAR_PARCIAL, serie as serie_live
+from .transmissoes import LIMIAR_PARCIAL, coleta_aberta, serie as serie_live
 
 # pico de reacao conta a partir de 1,5 vez o normal da live
 MIN_VEZES = 1.5
@@ -61,9 +62,9 @@ def selecionar_momentos(lista, recordes, n_picos=3, n_quedas=2):
     return sel
 
 
-def _ficha(con, video_id):
+def _ficha(con, video_id, todas):
     """A ficha da live; a descartada nao tem (saiu do ranking), entao e calculada na hora."""
-    f = next((x for x in ficha.todas(con) if x["id"] == video_id), None)
+    f = next((x for x in todas if x["id"] == video_id), None)
     return f or ficha.da_live(con, video_id)
 
 
@@ -196,7 +197,10 @@ def _publico(pes, apo):
 
 # pagina pronta por live, com a assinatura da ficha (fim da coleta, leituras de
 # depois, corte): o tom e as palavras percorrem o chat inteiro, ~2,5 s em 64 mil mensagens
-_cache: dict[tuple[str, bool], tuple[str, dict]] = {}
+_cache: dict[tuple[str, bool], tuple[str, dict, float]] = {}
+# com a coleta aberta a assinatura muda a cada chamada ao YouTube: a pagina
+# (o link inteiro, ~30 s com 70 mil mensagens) vale por este tempo. 09/12/2026.
+VALE_NO_AR = 120
 
 
 def calcular(con, video_id, publica=False):
@@ -206,17 +210,20 @@ def calcular(con, video_id, publica=False):
     """
     ass = ficha._assinatura(con, video_id)
     hit = _cache.get((video_id, publica))
-    if hit and hit[0] == ass:
+    if hit and (hit[0] == ass or (time.monotonic() - hit[2] < VALE_NO_AR and coleta_aberta(con, video_id))):
         return hit[1]
     out = _calcular(con, video_id, publica)
     if len(_cache) > 300:
         _cache.clear()
-    _cache[(video_id, publica)] = (ass, out)
+    _cache[(video_id, publica)] = (ass, out, time.monotonic())
     return out
 
 
 def _calcular(con, video_id, publica):
-    f = _ficha(con, video_id)
+    # as fichas de todas as lives, uma vez so: a pagina le a desta, o botao de
+    # comparar e as partes do mesmo link
+    todas = ficha.todas(con)
+    f = _ficha(con, video_id, todas)
     # a ficha calcula outras lives na mesma conexao: as visoes do trecho
     # precisam ser refeitas para esta
     trechos.preparar(con, video_id)
@@ -295,8 +302,8 @@ def _calcular(con, video_id, publica):
         "publico": _publico(pes, apo) if tem_chat else None,
         "visualizacoes": _visualizacoes(con, video_id, vid["mudancas"]),
         # so a live que esta no Comparar (coleta encerrada, nao descartada, nao o link inteiro dividido) ganha o botao
-        "comparavel": any(x["id"] == video_id for x in ficha.todas(con)),
-        "mudou": _mudou(video_id, ficha.todas(con)),
+        "comparavel": any(x["id"] == video_id for x in todas),
+        "mudou": _mudou(video_id, todas),
         "coleta": {
             "acompanhada": acomp,
             "parcial": bool(f["parcial"]) if f else (acomp is not None and acomp < LIMIAR_PARCIAL),

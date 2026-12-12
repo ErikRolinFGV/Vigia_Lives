@@ -2,7 +2,7 @@
 // sessão, api/acessos.py); preferências e tema vivem no navegador (localStorage).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { api, SEM_SESSAO } from "../api/client";
+import { api, esquecerLeituras, SEM_SESSAO } from "../api/client";
 import { aplicarTema, type Tema } from "../theme/tokens";
 
 export type Notif = { noar: boolean; rel: boolean; perdida: boolean };
@@ -101,18 +101,20 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   // a sessão é o cookie: pergunta à API quem está entrando
   useEffect(() => {
     api<Acesso>("/auth/eu").then(setAcesso).catch(() => setAcesso(null)).finally(() => setVerificando(false));
-    const caiu = () => setAcesso(null);
+    const caiu = () => { esquecerLeituras(); setAcesso(null); };
     window.addEventListener(SEM_SESSAO, caiu);
     return () => window.removeEventListener(SEM_SESSAO, caiu);
   }, []);
 
   const entrar = useCallback(async (usuario: string, senha: string) => {
     const a = await api<Acesso>("/auth/entrar", { method: "POST", body: JSON.stringify({ usuario, senha }) });
+    esquecerLeituras();
     setAcesso(a);
     setEstado(s => ({ conta: { ...s.conta, email: a.usuario } }));
   }, []);
   const sair = useCallback(() => {
     api("/auth/sair", { method: "POST" }).catch(() => { /* sem rede: o cookie expira sozinho */ });
+    esquecerLeituras();
     setAcesso(null);
   }, []);
   const atualizar = useCallback((p: Partial<Conta>) =>

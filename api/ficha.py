@@ -63,7 +63,7 @@ def definicoes():
 
 def _assinatura(con, video_id):
     """Muda quando algo que a ficha le muda: fim da coleta, leituras de depois, corte."""
-    v = trechos.separar(video_id)[0]
+    v, n = trechos.separar(video_id)
     r = con.execute(
         """SELECT l.coleta_fim, l.status, l.duracao_segundos,
                   (SELECT COUNT(*) || MAX(coletado_em) FROM main.video_snapshot s WHERE s.video_id = l.video_id AND s.fase != 'durante'),
@@ -73,7 +73,19 @@ def _assinatura(con, video_id):
                   (SELECT COUNT(*) FROM janela_agregada j WHERE j.video_id = l.video_id),
                   (SELECT COUNT(*) FROM main.coleta_log g WHERE g.video_id = l.video_id)
            FROM main.live l WHERE l.video_id = ?""", (v,)).fetchone()
-    return VERSAO + "|" + "|".join(str(x) for x in (r or []))
+    vals = list(r or [])
+    # parte que ja acabou num link ainda no ar (o jogo, com o pos-jogo no ar):
+    # status, duracao e chamadas da coleta mudam a cada minuto, mas sao da
+    # parte seguinte. Sem isso a pagina do jogo era refeita a cada abertura
+    # (~30 s com 70 mil mensagens). 09/12/2026.
+    if n is not None and vals and vals[0] is None and _parte_fechada(con, v, n):
+        vals[1] = vals[2] = vals[8] = None
+    return VERSAO + "|" + "|".join(str(x) for x in vals)
+
+
+def _parte_fechada(con, v, n):
+    l = con.execute("SELECT * FROM main.live WHERE video_id = ?", (v,)).fetchone()
+    return bool(l) and any(t["n"] == n and t["fim"] is not None for t in trechos.trechos(con, l))
 
 
 def _categoria(con, video_id):

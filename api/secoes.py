@@ -18,7 +18,7 @@ from collector import yt
 
 from . import texto as T
 from .cambio import para_brl
-from .transmissoes import serie as serie_live
+from .transmissoes import coleta_aberta, lembrar, momentos_no_ar, serie as serie_live
 
 JANELA5 = 300
 
@@ -45,6 +45,10 @@ def _live(con, video_id):
 
 def _chat(con, video_id, tipos=None):
     """Mensagens durante a transmissao (offset >= 0), sem eventos de moderacao e sistema."""
+    return lembrar(con, video_id, ("chat", tuple(tipos) if tipos else None), lambda: _ler_chat(con, video_id, tipos))
+
+
+def _ler_chat(con, video_id, tipos):
     fora = TIPOS_MODERACAO + TIPOS_SISTEMA
     sql = f"""SELECT msg_id, offset_segundos o, autor_pid, tipo, texto, moeda, valor_micros, bruto, publicado_em
               FROM mensagem WHERE video_id=? AND offset_segundos >= 0
@@ -168,6 +172,10 @@ def momentos(con, video_id, versao):
     linhas = con.execute(
         "SELECT offset_segundos t, tipo, magnitude FROM momento WHERE video_id=? AND offset_segundos >= 0 ORDER BY offset_segundos",
         (video_id,)).fetchall()
+    # coleta aberta (o jogo ja virou a parte 1 e o link segue no ar): a tabela
+    # so enche quando a coleta fecha; a conta e feita agora
+    if not linhas and coleta_aberta(con, video_id):
+        linhas = momentos_no_ar(con, video_id)
     apoio = _chat(con, video_id, TIPOS_APOIO)
 
     recordes = {"audiencia": None, "chat": None, "apoio": None}

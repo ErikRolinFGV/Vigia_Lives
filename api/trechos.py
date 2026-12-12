@@ -197,6 +197,9 @@ def preparar(con, tid):
     trecho, e ficava sem serie). Devolve None se o trecho nao existe.
     """
     v, n = separar(tid)
+    # as leituras guardadas nesta conexao eram das visoes de antes
+    if getattr(con, "memo", None) is not None:
+        con.memo.clear()
     if n is None:
         for tab in VISOES:
             con.execute(f"DROP VIEW IF EXISTS temp.{tab}")

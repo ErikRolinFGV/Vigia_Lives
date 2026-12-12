@@ -12,7 +12,7 @@ from .. import pilares, secoes
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from .. import trechos
-from ..transmissoes import lives_do_canal, mapa_links, mesmo_conteudo, resumo_live, serie
+from ..transmissoes import coleta_aberta, lives_do_canal, mapa_links, mesmo_conteudo, momentos_no_ar, resumo_live, serie
 
 router = APIRouter(tags=["lives"])
 
@@ -36,9 +36,9 @@ def _live_ou_404(con, video_id):
     return l
 
 
-def _resumo(con, l):
+def _resumo(con, l, todas=None):
     """A linha da transmissao como a lista do canal a ve (estado, numero)."""
-    for d in lives_do_canal(con, l["canal_id"]):
+    for d in todas if todas is not None else lives_do_canal(con, l["canal_id"]):
         if d["video_id"] == l["video_id"]:
             return resumo_live(d)
     # live que nao entra na lista (nao acompanhada): sem numero
@@ -115,15 +115,20 @@ def _momentos(con, video_id):
         """SELECT offset_segundos t, tipo, magnitude, url_timestamp url FROM momento
            WHERE video_id = ? AND offset_segundos >= 0 ORDER BY offset_segundos""",
         (video_id,)).fetchall()
-    return [dict(r) for r in rows]
+    if rows or not coleta_aberta(con, video_id):
+        return [dict(r) for r in rows]
+    # coleta aberta: a tabela so enche quando ela fecha; a conta e feita agora
+    ini = trechos.inicio_no_video(con, video_id)
+    return [m | {"url": trechos.link_youtube(video_id, m["t"], ini)} for m in momentos_no_ar(con, video_id)]
 
 
 @router.get("/lives/{video_id}")
 def detalhe(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     l = _live_ou_404(con, video_id)
-    r = _resumo(con, l)
+    todas = lives_do_canal(con, l["canal_id"])
+    r = _resumo(con, l, todas)
     # links, trechos e "mesmo jogo" so entre as lives que a conta ve
-    lista = [resumo_live(d) for d in lives_do_canal(con, l["canal_id"]) if e.live(d["video_id"], l["canal_id"])]
+    lista = [resumo_live(d) for d in todas if e.live(d["video_id"], l["canal_id"])]
     # o mesmo conteudo em outra transmissao do canal (link de reserva, trecho
     # de outro video): a tela liga as duas para nao parecerem duplicadas, e
     # avisa quando uma delas ficou sem coleta
@@ -260,6 +265,20 @@ def _domingo(ano, mes, n):
     return 1 + (6 - primeiro) % 7 + 7 * (n - 1)
 
 
+def _zona_pacifico():
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo("America/Los_Angeles")
+    except Exception:
+        return None
+
+
+# Resolvido uma vez: sem o pacote tzdata (Windows), o ZoneInfo tenta carregar
+# o fuso de novo a cada chamada e falha; eram 2,6 s por abertura da agenda,
+# uma tentativa por chamada do dia (11/12/2026).
+_ZONA = _zona_pacifico()
+
+
 def _pacifico(t):
     """
     `t` no horario do Pacifico, onde a cota do YouTube zera. Windows sem o
@@ -267,14 +286,12 @@ def _pacifico(t):
     UTC-7, do 2o domingo de marco ao 1o de novembro, as 2h locais; fora dele
     UTC-8). Antes caia para UTC-8 fixo, uma hora errado de marco a novembro.
     """
-    try:
-        from zoneinfo import ZoneInfo
-        return t.astimezone(ZoneInfo("America/Los_Angeles"))
-    except Exception:
-        u = t.astimezone(timezone.utc).replace(tzinfo=None)
-        ini = datetime(u.year, 3, _domingo(u.year, 3, 2), 10)   # 2h PST = 10h UTC
-        fim = datetime(u.year, 11, _domingo(u.year, 11, 1), 9)  # 2h PDT = 9h UTC
-        return t.astimezone(timezone(timedelta(hours=-7 if ini <= u < fim else -8)))
+    if _ZONA is not None:
+        return t.astimezone(_ZONA)
+    u = t.astimezone(timezone.utc).replace(tzinfo=None)
+    ini = datetime(u.year, 3, _domingo(u.year, 3, 2), 10)   # 2h PST = 10h UTC
+    fim = datetime(u.year, 11, _domingo(u.year, 11, 1), 9)  # 2h PDT = 9h UTC
+    return t.astimezone(timezone(timedelta(hours=-7 if ini <= u < fim else -8)))
 
 
 def _dia_cota(iso):
@@ -283,6 +300,24 @@ def _dia_cota(iso):
     if not t:
         return None
     return _pacifico(t).date().isoformat()
+
+
+def _meia_noite_utc(dia):
+    """O instante (UTC) em que o dia de cota `dia` comeca: meia-noite do Pacifico, 7 ou 8 h UTC."""
+    d = datetime.fromisoformat(dia)
+    for h in (7, 8):
+        t = datetime(d.year, d.month, d.day, h, tzinfo=timezone.utc)
+        p = _pacifico(t)
+        if p.hour == 0 and p.date().isoformat() == dia:
+            return t
+    return datetime(d.year, d.month, d.day, 8, tzinfo=timezone.utc)
+
+
+def limites_do_dia(dia):
+    """[ini, fim) do dia de cota em UTC, no formato de coleta_log.chamado_em (ISO com +00:00)."""
+    ini = _meia_noite_utc(dia)
+    fim = _meia_noite_utc((datetime.fromisoformat(dia) + timedelta(days=1)).date().isoformat())
+    return ini.isoformat(timespec="seconds"), fim.isoformat(timespec="seconds")
 
 
 def buscas_concorrencia(dur):
@@ -327,10 +362,9 @@ def _escolhidas_agendadas(con):
 
 def gasto_no_dia(con, dia):
     """Unidades ja gastas no dia de cota (meia-noite a meia-noite do Pacifico)."""
-    rows = con.execute(
-        "SELECT chamado_em, custo_unidades FROM coleta_log WHERE chamado_em >= ?",
-        ((datetime.now(timezone.utc) - timedelta(days=2)).isoformat(timespec="seconds"),)).fetchall()
-    return sum(r["custo_unidades"] or 0 for r in rows if _dia_cota(r["chamado_em"]) == dia)
+    ini, fim = limites_do_dia(dia)
+    return con.execute("SELECT COALESCE(SUM(custo_unidades), 0) FROM coleta_log WHERE chamado_em >= ? AND chamado_em < ?",
+                       (ini, fim)).fetchone()[0]
 
 
 def cota_por_dia(con, e: Escopo | None = None):

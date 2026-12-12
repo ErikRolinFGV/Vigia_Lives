@@ -5,6 +5,7 @@ nao duplica mensagem nenhuma, porque msg_id vem da API.
 """
 import hashlib
 import sqlite3
+import threading
 from datetime import datetime, timedelta, timezone
 
 try:  # instalado como pacote
@@ -17,10 +18,31 @@ def agora():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class Conexao(sqlite3.Connection):
+    """
+    A conexao de sempre, com `memo`: leituras repetidas da mesma live dentro
+    de uma requisicao da API (a pagina da live le o chat e a serie em cada
+    secao). Guarda uma live por vez; morre com a conexao. Ver
+    api/transmissoes.py, lembrar.
+    """
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.memo = {}
+
+
+# bancos ja migrados neste processo. A migracao rodava em toda conexao: a API
+# abre duas por requisicao, e o UPDATE de `acesso` pedia a trava de escrita,
+# disputada com os coletores gravando o chat (11/12/2026).
+_migrados: set[str] = set()
+_trava_migrar = threading.Lock()
+
+
 def conectar(multithread=False):
     """
     multithread=True e para a API: o FastAPI pode abrir a conexao numa
     thread e usar em outra. Cada request continua com a sua conexao.
+    A migracao roda na primeira conexao de cada processo.
     """
     # arquivo de tamanho zero conta como inexistente: e o que sobra
     # quando uma execucao anterior morreu antes de aplicar o schema
@@ -29,7 +51,7 @@ def conectar(multithread=False):
     config.CAMINHO_DB.parent.mkdir(parents=True, exist_ok=True)
     # 60 s: um coletor no meio da live espera o banco em vez de cair
     con = sqlite3.connect(config.CAMINHO_DB, check_same_thread=not multithread,
-                          timeout=60)
+                          timeout=60, factory=Conexao)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL")
@@ -37,7 +59,11 @@ def conectar(multithread=False):
         con.executescript(config.CAMINHO_SCHEMA.read_text(encoding="utf-8"))
         con.commit()
         print(f"[db] banco criado em {config.CAMINHO_DB}")
-    migrar(con)
+    chave = str(config.CAMINHO_DB)
+    if primeira_vez or chave not in _migrados:
+        with _trava_migrar:
+            migrar(con)
+            _migrados.add(chave)
     return con
 
 
@@ -318,6 +344,10 @@ def migrar(con):
     if "detectada_em" not in _colunas(con, "live"):
         _add_coluna(con, "live", "detectada_em", "TEXT")
         con.execute("UPDATE live SET detectada_em = COALESCE(coleta_inicio, criado_em)")
+    # as chamadas de uma live: cobertura, custo e assinatura da ficha leem por
+    # video_id, e sem o indice cada leitura varria o log inteiro (42 mil linhas
+    # em 11/12/2026; a lista da CazeTV fazia isso 140 vezes por abertura)
+    con.execute("CREATE INDEX IF NOT EXISTS idx_coleta_video ON coleta_log(video_id, chamado_em)")
     con.commit()
 
 
