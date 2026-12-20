@@ -1,5 +1,6 @@
 /* Barra da capacidade do dia: cores validadas para daltonismo (claro e escuro);
-   "já usado" e "leitura da agenda" em cinza de propósito: não são escolhas de ninguém. */
+   "já usado" e "leitura da agenda" em cinza de propósito: não são escolhas de ninguém.
+   "Acompanhando agora" é o mesmo cinza, riscado: é o que ainda vai gastar, previsto. */
 .capacidade {
   --c-usado: #4A4A4A; --c-suas: #3347C9; --c-outras: #D4930F; --c-agenda: #B8B8B8;
   display: flex; flex-direction: column; gap: 10px;
@@ -8,17 +9,35 @@
 
 .barra { position: relative; display: flex; gap: 2px; height: 12px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .barra i { display: block; height: 100%; flex: 0 0 auto; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
-.limite { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--surface); }
 
 .usado { background: var(--c-usado); }
+.agora { background: repeating-linear-gradient(135deg, var(--c-usado) 0 3px, color-mix(in srgb, var(--c-usado) 30%, transparent) 3px 6px); }
 .suas { background: var(--c-suas); }
 .outras { background: var(--c-outras); }
 .agenda { background: var(--c-agenda); }
+
+/* depois do fim da capacidade: riscado de vermelho por cima do que não cabe */
+.fora {
+  position: absolute; top: 0; bottom: 0; right: 0; border-left: 3px solid var(--red);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--red) 75%, transparent) 0 3px, color-mix(in srgb, var(--surface) 35%, transparent) 3px 6px);
+}
 
 .legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink2); }
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .legenda i { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
 .legenda b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.foraLegenda { color: var(--redInk) !important; font-weight: 600; }
+.foraLegenda i { background: repeating-linear-gradient(135deg, var(--red) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--red); }
+.foraLegenda b { color: var(--redInk) !important; }
+
+/* o painel do dia (Agenda e live marcada) */
+.topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 14px; }
+.grande { font-size: 30px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.sub { font-size: 13px; color: var(--ink3); }
+.status { font-size: 14px; font-weight: 600; color: var(--ink2); margin-left: 6px; }
+.vermelho { color: var(--redInk) !important; }
+.aviso { margin-top: 14px; font-size: 13px; color: var(--redInk); background: var(--redT); border: 1px solid var(--redLine); border-radius: 4px; padding: 8px 12px; text-wrap: pretty; }
+.unidades { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 
 /* no pé do menu lateral */
 .menu {

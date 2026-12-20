@@ -1,10 +1,15 @@
 // A capacidade do dia, em % para todas as contas (07/12/2026). O limite do
 // YouTube é um só para todas as contas e renova à meia-noite do Pacífico; as
 // lives de outras contas entram somadas, sem nome.
+// 20/12/2026: a barra marca o limite do dia, e o que passa dele fica riscado
+// de vermelho; o painel diz quando a capacidade acabou ou deve acabar e quais
+// lives ficam de fora. Antes, com 123%, a barra cheia parecia caber tudo.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import type { CotaDia } from "../api/types";
+import type { Cabe, CotaDia } from "../api/types";
+import { hora, n } from "../lib/format";
+import { useSessao } from "../state/sessao";
 import s from "./Capacidade.module.css";
 
 const PACIFICO = "America/Los_Angeles";
@@ -46,48 +51,122 @@ export function pctDia(unidades: number, limite: number): string {
   return p < 1 ? "<1%" : `${Math.round(p)}%`;
 }
 
-type Chave = "usado" | "suas" | "outras" | "agenda";
+/** A hora prevista, arredondada a 5 min: é estimativa, não relógio. */
+export function horaAprox(iso: string, tz: string): string {
+  const t = Math.round(new Date(iso).getTime() / 300_000) * 300_000;
+  return hora(new Date(t).toISOString(), tz);
+}
+
+type Chave = "usado" | "agora" | "suas" | "outras" | "agenda";
 export type Partes = Record<Chave, number> & { total: number; limite: number };
 
 export function partes(d: CotaDia): Partes {
   // as lives de outras contas chegam sem id
   const suas = d.lives.filter(l => l.id).reduce((t, l) => t + l.custo, 0);
-  return { usado: d.gasto + d.em_curso, suas, outras: d.estimado - suas, agenda: d.agenda, total: d.total, limite: d.limite };
+  return { usado: d.gasto, agora: d.em_curso, suas, outras: d.estimado - suas, agenda: d.agenda, total: d.total, limite: d.limite };
 }
 
-export function situacaoDia(p: Partes): { texto: string; passa: boolean } {
-  if (p.total > p.limite) return { texto: "Passa da capacidade", passa: true };
-  return { texto: p.total / p.limite >= 0.85 ? "Cabe, no limite" : "Cabe com folga", passa: false };
+/**
+ * acabou: a capacidade de hoje já acabou (quando: a hora); passa: as marcadas
+ * não cabem (quando: a hora prevista em que ela acaba, se dá para prever).
+ */
+export type Situacao = { tipo: "folga" | "limite" | "passa" | "acabou"; quando: string | null };
+
+export function situacaoDia(d: CotaDia): Situacao {
+  if (d.esgotou_em) return { tipo: "acabou", quando: d.esgotou_em };
+  if (d.total > d.limite) return { tipo: "passa", quando: d.acaba_em ?? null };
+  return { tipo: d.total / d.limite >= 0.85 ? "limite" : "folga", quando: null };
 }
 
-const ORDEM: Chave[] = ["usado", "suas", "outras", "agenda"];
+const ORDEM: Chave[] = ["usado", "agora", "suas", "outras", "agenda"];
 
-export function BarraCapacidade({ d, legenda = true, todas = false }: { d: CotaDia; legenda?: boolean; todas?: boolean }) {
-  const p = partes(d);
-  const nome: Record<Chave, string> = {
-    usado: "Já usado e acompanhando agora",
+function nomes(todas: boolean): Record<Chave, string> {
+  return {
+    usado: "Já usado",
+    agora: "Acompanhando agora, até o fim",
     suas: todas ? "Lives marcadas" : "Suas lives marcadas",
     outras: "Outras contas",
     agenda: "Leitura da agenda",
   };
+}
+
+/**
+ * A barra vai até o maior entre o total e o limite. O traço vermelho é o fim
+ * da capacidade do dia; o que vem depois dele (riscado) não cabe.
+ */
+export function BarraCapacidade({ d, legenda = true, todas = false }: { d: CotaDia; legenda?: boolean; todas?: boolean }) {
+  const p = partes(d);
+  const nome = nomes(todas);
   const escala = Math.max(p.total, p.limite);
   const itens = ORDEM.filter(k => p[k] > 0);
-  const resumo = itens.map(k => `${nome[k]} ${pctDia(p[k], p.limite)}`).join(", ");
+  const sobra = p.total - p.limite;
+  const resumo = itens.map(k => `${nome[k]} ${pctDia(p[k], p.limite)}`).join(", ") + (sobra > 0 ? `. Não cabe: ${pctDia(sobra, p.limite)}` : "");
   return (
     <div className={s.capacidade}>
       <div className={s.barra} role="img" aria-label={`Capacidade do dia: ${pctDia(p.total, p.limite)}. ${resumo}`}>
         {itens.map(k => (
           <i key={k} className={s[k]} style={{ width: `${(p[k] / escala) * 100}%` }} title={`${nome[k]}: ${pctDia(p[k], p.limite)}`} />
         ))}
-        {p.total > p.limite && <b className={s.limite} style={{ left: `${(p.limite / escala) * 100}%` }} title="Fim da capacidade do dia" />}
+        {sobra > 0 && <b className={s.fora} style={{ left: `${(p.limite / escala) * 100}%` }} title={`Não cabe: ${pctDia(sobra, p.limite)}`} />}
       </div>
       {legenda && (
         <div className={s.legenda}>
           {itens.map(k => <span key={k}><i className={s[k]} />{nome[k]} <b>{pctDia(p[k], p.limite)}</b></span>)}
+          {sobra > 0 && <span className={s.foraLegenda}><i />Não cabe <b>{pctDia(sobra, p.limite)}</b></span>}
         </div>
       )}
     </div>
   );
+}
+
+/** O que a situação pede de quem marca as lives; nada quando cabe. */
+function aviso(d: CotaDia, st: Situacao, tz: string): string | null {
+  const p = partes(d);
+  if (st.tipo === "acabou") return p.suas + p.outras > 0 ? `Até as ${renovaAs(tz)}, as lives marcadas ficam de fora.` : null;
+  if (st.tipo !== "passa") return null;
+  return st.quando
+    ? `Pelo previsto, as lives depois das ${horaAprox(st.quando, tz)} ficam de fora. Para caberem, desligue alguma antes de ela começar.`
+    : "As lives marcadas passam da capacidade do dia. Desligue alguma antes de ela começar.";
+}
+
+/** A capacidade de um dia: quanto, se cabe, a barra e o que fazer. Na Agenda e na live marcada. */
+export function PainelCapacidade({ d, tz, admin }: { d: CotaDia; tz: string; admin: boolean }) {
+  const p = partes(d);
+  const st = situacaoDia(d);
+  const vermelho = st.tipo === "acabou" || st.tipo === "passa";
+  const msg = aviso(d, st, tz);
+  return (
+    <div>
+      <div className={s.topo}>
+        {st.tipo === "acabou" ? <>
+          <b className={`${s.grande} ${s.vermelho}`}>Acabou às {hora(st.quando, tz)}</b>
+          <span className={s.sub}>volta às {renovaAs(tz)}</span>
+        </> : <>
+          <b className={`${s.grande} ${vermelho ? s.vermelho : ""}`}>{pctDia(p.total, p.limite)}</b>
+          <span className={s.sub}>da capacidade</span>
+          <span className={`${s.status} ${vermelho ? s.vermelho : ""}`}>
+            {st.tipo === "passa" ? (st.quando ? `Não cabe: acaba por volta das ${horaAprox(st.quando, tz)}` : "Não cabe") : st.tipo === "limite" ? "Cabe, no limite" : "Cabe com folga"}
+          </span>
+          <span className={s.sub} style={{ marginLeft: "auto" }}>{d.dia === diaCapacidade() ? "renova" : "começa"} às {renovaAs(tz)}</span>
+        </>}
+      </div>
+      <BarraCapacidade d={d} todas={admin} />
+      {msg && <div className={s.aviso}>{msg}</div>}
+      {admin && (
+        <div className={s.unidades}>
+          ~{n(p.total)} de {n(p.limite)} unidades · já usadas {n(d.gasto)} · acompanhando agora {n(d.em_curso)} · marcadas {n(d.estimado)} · agenda {n(d.agenda)}
+          {d.pico_simultaneas > 1 && d.pico_em ? ` · até ${d.pico_simultaneas} ao mesmo tempo às ${hora(d.pico_em, tz)}` : ""}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** O que a lista mostra ao lado de uma live marcada: quanto usa, ou que não cabe. */
+export function usoDaLive(custo: number | undefined, cabe: Cabe | undefined, limite: number): { texto: string; tom: "fora" | "parte" | null; dica: string } {
+  if (cabe === "nao") return { texto: "fica de fora", tom: "fora", dica: "Não cabe na capacidade do dia" };
+  if (cabe === "parte") return { texto: "só em parte", tom: "parte", dica: "A capacidade do dia deve acabar no meio desta live" };
+  return { texto: custo ? `~${pctDia(custo, limite)} do dia` : "", tom: null, dica: "Quanto da capacidade do dia esta live deve usar" };
 }
 
 const MUDOU = "lively:capacidade";
@@ -100,6 +179,7 @@ export function avisarCapacidade() {
 
 /** A capacidade de hoje no pé do menu, em todas as páginas; leva à Agenda. */
 export function CapacidadeMenu({ todas }: { todas: boolean }) {
+  const { conta } = useSessao();
   const [dias, setDias] = useState<CotaDia[] | null>(null);
   useEffect(() => {
     const ler = () => api<{ dias: CotaDia[] }>("/cota/previsao").then(r => setDias(r.dias), () => {});
@@ -110,15 +190,19 @@ export function CapacidadeMenu({ todas }: { todas: boolean }) {
   }, []);
   const hoje = dias?.find(d => d.dia === diaCapacidade());
   if (!dias || !hoje) return null;
+  const st = situacaoDia(hoje);
+  const vermelho = st.tipo === "acabou" || st.tipo === "passa";
   const outro = dias.find(d => d.dia !== hoje.dia && d.total > d.limite);
   return (
     <Link to="/yt/agenda" className={s.menu} data-tour="capacidade">
       <span className={s.menuTopo}>
         Capacidade de hoje
-        <b className={hoje.total > hoje.limite ? s.passa : undefined}>{pctDia(hoje.total, hoje.limite)}</b>
+        <b className={vermelho ? s.passa : undefined}>{st.tipo === "acabou" ? "Acabou" : pctDia(hoje.total, hoje.limite)}</b>
       </span>
       <span className={s.menuBarra}><BarraCapacidade d={hoje} legenda={false} todas={todas} /></span>
-      {outro && <span className={s.passa}>{rotuloDia(outro.dia)} passa da capacidade</span>}
+      {st.tipo === "acabou" ? <span className={s.passa}>Volta às {renovaAs(conta.tz)}</span>
+        : st.tipo === "passa" ? <span className={s.passa}>{st.quando ? `Acaba por volta das ${horaAprox(st.quando, conta.tz)}` : "Não cabe tudo"}</span>
+        : outro && <span className={s.passa}>{rotuloDia(outro.dia)} passa da capacidade</span>}
     </Link>
   );
 }

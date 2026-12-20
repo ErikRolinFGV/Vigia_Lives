@@ -72,7 +72,8 @@ export type LinkOrigem = { video_id: string; comecou_como: string | null; inicio
 export type Coletado = [string, string][] | null;
 
 export type LinkMapa = LinkOrigem & {
-  trechos: { id: string; n: number | null; titulo: string | null; nucleo: string; estado: EstadoLive; inicio: string | null; fim: string | null; coletado: Coletado }[];
+  // conteudo: o que diz que dois links passam a mesma coisa (o núcleo do título e, se ele é só o esporte, o confronto)
+  trechos: { id: string; n: number | null; titulo: string | null; nucleo: string; conteudo?: string; estado: EstadoLive; inicio: string | null; fim: string | null; coletado: Coletado }[];
 };
 
 export type ModoColeta = "todas" | "escolhidas";
@@ -119,12 +120,16 @@ export type CanalSugestao = {
 export type ListaCanais = { limite_slots: number; em_uso: number; canais: Canal[] };
 
 // custo: unidades que a live deve gastar se for ouvida (só nas próximas que ainda não estão sendo ouvidas)
-export type ItemAgenda = LiveResumo & { canal_id: string; canal: string; custo?: number };
+/** Se a live cabe na capacidade do dia: inteira, em parte (a capacidade acaba no meio dela) ou não. */
+export type Cabe = "sim" | "parte" | "nao";
+export type ItemAgenda = LiveResumo & { canal_id: string; canal: string; custo?: number; cabe?: Cabe };
 export type CotaDia = {
   dia: string;              // data do dia de cota (meia-noite do Pacífico)
-  lives: { id: string; titulo: string | null; canal: string; agendada_para: string; custo: number; fim_estimado: string }[];
-  // gasto: já usado hoje; em_curso: o que as lives ouvidas agora ainda devem usar
+  lives: { id: string; titulo: string | null; canal: string; agendada_para: string; custo: number; fim_estimado: string; cabe: Cabe }[];
+  // gasto: já usado hoje; em_curso: o que as lives acompanhadas agora ainda devem usar
   estimado: number; gasto: number; em_curso: number; agenda: number; total: number; limite: number;
+  // esgotou_em: quando a de hoje acabou; acaba_em: quando deve acabar, pelo previsto (null: cabe)
+  esgotou_em?: string | null; acaba_em?: string | null;
   pico_simultaneas: number; pico_em: string | null;
 };
 export type Agenda = {
@@ -158,6 +163,7 @@ export type LiveDetalhe = Omit<LiveResumo, "numero" | "estado"> & {
   mesmo_jogo: Ligada[];   // o mesmo conteúdo em outra transmissão do canal
   trechos: Ligada[];      // os trechos do mesmo vídeo, inclusive este
   links: LinkMapa[];      // este link e os outros do canal em volta (mesmo conteúdo ou coleta no mesmo horário)
+  sem_capacidade?: string[];  // quando a coleta do link parou porque a capacidade do dia acabou
   // marcada que o YouTube parou de devolver, e o que a página do vídeo disse dela
   sumida: { motivo: "privada" | "indisponivel" | "fora_do_ar" | "no_ar" | "sem_resposta"; desde: string; visto_em: string } | null;
   /** marcar ou ajustar quando a live mudou: só quem adicionou o canal (e o admin) */
@@ -242,6 +248,8 @@ export type Previsao = {
   reservado: number;
   escolhida: boolean;  // não escolhida: custo é quanto custaria, fora do reservado
   fora: boolean;       // o YouTube tirou do ar, ou o conteúdo foi para outro link: não reserva cota
+  dia?: CotaDia | null;  // o dia de capacidade dela, como a Agenda mostra
+  cabe?: Cabe | null;    // marcada: se cabe nesse dia
 };
 
 // ---- seções da aba Dados (api/secoes.py). Campo null = sem dado.

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BotaoYouTube, ContextoLinks } from "../../components/Ligacoes";
+import { BotaoYouTube, HistoriaLive } from "../../components/Ligacoes";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApi } from "../../api/client";
 import type { LiveDetalhe, Serie } from "../../api/types";
@@ -220,7 +220,7 @@ function LiveColetada({ live, serie, carregandoSerie, reler }: { live: LiveDetal
         </div>
 
         <AvisoDescartada live={live} mudou={reler} />
-        <ContextoLinks live={live} ajustar={marcar} />
+        <HistoriaLive live={live} ajustar={marcar} />
 
         {carregandoSerie && live.tem_serie && !serie ? <Carregando texto="Carregando os números da live…" /> : <PaginaPilares live={live} serie={serie} ajustar={marcar} />}
       </div>

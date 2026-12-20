@@ -35,7 +35,7 @@
           "tipo": "cartoes",
           "itens": [
             { "titulo": "Quando renova", "texto": "Todo dia às 5h, horário de Brasília (às 4h de março ao começo de novembro)." },
-            { "titulo": "Como cuidar dela", "texto": "Na Agenda, o dia fica vermelho quando as lives marcadas passam da capacidade: desligue alguma antes de ela começar. Em canais com muitas lives por dia, use \"Só as que eu marcar\"." }
+            { "titulo": "Como cuidar dela", "texto": "Na Agenda, o dia fica vermelho quando as lives marcadas não cabem: a barra risca o que passa do limite, e cada live que fica de fora aparece marcada. Desligue alguma antes de ela começar. Em canais com muitas lives por dia, use \"Só as que eu marcar\"." }
           ]
         }
       ]

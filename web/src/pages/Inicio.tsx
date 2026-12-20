@@ -10,7 +10,7 @@ import { useCrumbs, useShell } from "../components/AppLayout";
 import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
 import { AcompanharModal } from "../components/AcompanharCanal";
-import { pctDia, rotuloDia } from "../components/Capacidade";
+import { diaCapacidade, horaAprox, pctDia, renovaAs, rotuloDia, situacaoDia, usoDaLive } from "../components/Capacidade";
 import { Carregando } from "../components/Carregando";
 import { avisarCreditos } from "../components/Creditos";
 import { CHIP, chipDa } from "../lib/estados";
@@ -142,6 +142,10 @@ export function Inicio() {
   const ate = Date.now() + DIA_MS;
   const em24h = proximas.filter(l => !(l.estado === "no_ar" || l.ao_vivo) && l.agendada_para && new Date(l.agendada_para).getTime() <= ate);
   const passa = (dados?.cota ?? []).find(d => d.total > d.limite);
+  // a capacidade de hoje acabou: nada de hoje cabe mais, marcada ou não
+  const acabouHoje = !!passa && situacaoDia(passa).tipo === "acabou";
+  const cabeNoDia = (l: ItemAgenda) =>
+    acabouHoje && l.agendada_para && diaCapacidade(l.agendada_para) === passa!.dia ? "nao" as const : l.coletar ? l.cabe : undefined;
 
   const canais = lista.dados?.canais ?? [];
   const pausa = !!saude && !saude.servico.de_pe && !saude.servico.ligando;
@@ -218,7 +222,7 @@ export function Inicio() {
                 selo={<Selo ch={sim ? CHIP.no_ar : chipDa(l)} vivo={sim} />}
                 meta={sim
                   ? <>pico <b>{compacto(l.pico)}</b> até agora<br />{n(l.mensagens)} mensagens</>
-                  : l.custo ? `~${pctDia(l.custo, limite)} do dia` : null}>
+                  : usoDaLive(l.custo, acabouHoje ? "nao" : undefined, limite).texto || null}>
                 {sim
                   ? <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
                   : <BotaoColetar l={l} mudou={agenda.recarregar} />}
@@ -267,18 +271,23 @@ export function Inicio() {
             <Link to="/yt/agenda" className={h.mais}>Ver a agenda inteira →</Link>
           </div>
         </div>
-        {passa && (
-          <div className={h.aviso}>
-            {rotuloDia(passa.dia)}: {pctDia(passa.total, passa.limite)} da capacidade. Passa da capacidade do dia. Desligue alguma live antes de ela começar.
-          </div>
-        )}
+        {passa && (() => {
+          const st = situacaoDia(passa);
+          return (
+            <div className={h.aviso}>
+              {st.tipo === "acabou"
+                ? `A capacidade de hoje acabou às ${hora(st.quando, tz)}. Até as ${renovaAs(tz)}, as lives marcadas ficam de fora.`
+                : `${rotuloDia(passa.dia)}: ${pctDia(passa.total, passa.limite)} da capacidade, não cabe${st.quando ? `. Pelo previsto, as lives depois das ${horaAprox(st.quando, tz)} ficam de fora` : ""}. Desligue alguma antes de ela começar.`}
+            </div>
+          );
+        })()}
         {em24h.length === 0
           ? <div className={h.vazio}>{canais.length === 0 ? "Nenhum canal acompanhado ainda." : "Nenhuma live nas próximas 24 h."}</div>
           : em24h.slice(0, MAX_PROXIMAS).map(l => (
             <Linha key={l.id} id={l.id} quando={quandoComeca(l.agendada_para!, tz)} sub={falta(l.agendada_para)}
               titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
               selo={<Selo ch={chipDa(l)} />}
-              meta={l.custo ? `~${pctDia(l.custo, limite)} do dia` : null}>
+              meta={usoDaLive(l.custo, cabeNoDia(l), limite).texto || null}>
               <BotaoColetar l={l} mudou={agenda.recarregar} />
             </Linha>
           ))}

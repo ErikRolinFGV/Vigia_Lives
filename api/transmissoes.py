@@ -296,21 +296,39 @@ COM_COLETA = ("coletada", "parcial", "no_ar")
 SEM_COLETA = ("perdida", "nao_escolhida")
 
 
+def conteudo(titulo):
+    """
+    O que diz que duas transmissoes passam a mesma coisa: o nucleo do titulo e,
+    quando ele e so o esporte ("TENIS | FONTES D'AMORIM X DE LA FUENTE | ..."),
+    tambem o confronto. Sem isso, duas partidas de tenis do mesmo dia (18/12/2026)
+    apareciam como "o mesmo conteudo em outro link". O nucleo continua o mesmo
+    para a divisao em partes e para os relatorios.
+    """
+    nuc = trechos.nucleo(titulo)
+    if not nuc or " X " in f" {nuc} ":
+        return nuc
+    for parte in (titulo or "").split("|")[1:]:
+        p = trechos.nucleo(parte)
+        if " X " in f" {p} ":
+            return f"{nuc} {p}"
+    return nuc
+
+
 def mesmo_conteudo(resumos, video_id, titulo, inicio):
     """
     Outras transmissoes do canal com o mesmo conteudo (resumos de
-    resumo_live): mesmo nucleo de titulo, comecando a menos de 12 h, sem
+    resumo_live): mesmo conteudo de titulo, comecando a menos de 12 h, sem
     ser trecho do proprio video. E o link de reserva, ou o canal que marca
     um link para o pos-jogo e o transmite tambem no link do jogo.
     """
-    nuc = trechos.nucleo(titulo)
+    nuc = conteudo(titulo)
     if not nuc or not inicio:
         return []
     perto = lambda x: x["inicio"] and abs((_ts(x["inicio"]) - _ts(inicio)).total_seconds()) < 12 * 3600
     link = trechos.separar(video_id)[0]
     return [{"id": x["id"], "titulo": x["titulo"], "estado": x["estado"], "inicio": x["inicio"], "fim": x["fim"],
              "trecho": x["trecho"], "link": x["link"]}
-            for x in resumos if x["link"]["video_id"] != link and x["nucleo"] == nuc and perto(x)]
+            for x in resumos if x["link"]["video_id"] != link and x["conteudo"] == nuc and perto(x)]
 
 
 SOBREPOE_MIN = timedelta(minutes=15)
@@ -331,7 +349,7 @@ def mapa_links(resumos, video_id, max_links=6):
     meus = por_link.get(proprio, [])
     if not meus:
         return []
-    nucs = {x["nucleo"] for x in meus if x["nucleo"]}
+    nucs = {x["conteudo"] for x in meus if x["conteudo"]}
     agora = datetime.now(timezone.utc)
     fim_de = lambda x: _ts(x["fim"]) if x["fim"] else agora
     a, b = min(_ts(x["inicio"]) for x in meus), max(fim_de(x) for x in meus)
@@ -339,7 +357,7 @@ def mapa_links(resumos, video_id, max_links=6):
 
     def entra(segs):
         for x in segs:
-            if x["nucleo"] in nucs and a - perto < _ts(x["inicio"]) < b + perto:
+            if x["conteudo"] in nucs and a - perto < _ts(x["inicio"]) < b + perto:
                 return True  # o mesmo conteudo em outro link
             # outra coleta no mesmo horario; encostar na virada (um link
             # acaba quando o outro abre) nao conta
@@ -356,7 +374,7 @@ def mapa_links(resumos, video_id, max_links=6):
             "video_id": v, "comecou_como": segs[0]["link"]["comecou_como"],
             "inicio": segs[0]["link"]["inicio"], "fim": segs[0]["link"]["fim"],
             "trechos": [{"id": x["id"], "n": (x["trecho"] or {}).get("n"), "titulo": x["titulo"], "nucleo": x["nucleo"],
-                         "estado": x["estado"], "inicio": x["inicio"], "fim": x["fim"],
+                         "conteudo": x["conteudo"], "estado": x["estado"], "inicio": x["inicio"], "fim": x["fim"],
                          "coletado": x["coletado"]} for x in segs],
         })
     return out
@@ -414,6 +432,7 @@ def resumo_live(d):
         "trecho": {"n": d["_trecho"], "total": d["_total"], "video_id": d["_pai"], "ini": d["_ini"], "fim": d["_fim"]}
         if d.get("_trecho") else None,
         "nucleo": trechos.nucleo(d["titulo"]),
+        "conteudo": conteudo(d["titulo"]),
         # o link (video do YouTube) de onde a transmissao vem e como ele
         # comecou: e o que diz "quem e quem" quando o canal reaproveita links
         "link": {"video_id": d.get("_pai") or d["video_id"],

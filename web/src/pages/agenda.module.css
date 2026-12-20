@@ -9,12 +9,8 @@
 .aba[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(23, 20, 15, .12); cursor: default; }
 .pontoVermelho { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
 
-.topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 14px; }
-.grande { font-size: 30px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-.status { font-size: 14px; font-weight: 600; color: var(--ink2); margin-left: 6px; }
+/* o painel do dia mora em components/Capacidade (também na live marcada) */
 .passa { color: var(--redInk) !important; }
-.aviso { margin-top: 14px; font-size: 13px; color: var(--redInk); background: var(--redT); border: 1px solid var(--redLine); border-radius: 4px; padding: 8px 12px; text-wrap: pretty; }
-.unidades { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 
 .grupo { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px; background: var(--s2); border-bottom: 1px solid var(--line); }
 div + div > .grupo { border-top: 1px solid var(--line); }
@@ -34,6 +30,9 @@ div + div > .grupo { border-top: 1px solid var(--line); }
 .apagado .titulo, .apagado .quando b { font-weight: 400; color: var(--ink3); }
 .selo { justify-self: start; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 2px 7px; border: 1px solid; border-radius: 4px; white-space: nowrap; }
 .uso { font-size: 12.5px; color: var(--ink2); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* marcada que não cabe na capacidade do dia */
+.fora { color: var(--redInk); font-weight: 600; }
+.parte { color: var(--ambInk); font-weight: 600; }
 .acompanhar { display: flex; justify-content: flex-end; }
 
 @media (max-width: 760px) {

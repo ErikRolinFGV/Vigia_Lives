@@ -21,6 +21,10 @@ COTA_DIA = 10000
 UNIDADES_HORA_PADRAO = 609
 # Sem historico do canal, a duracao estimada de uma live agendada.
 DURACAO_PADRAO_S = 2 * 3600
+# Live no ar que ja passou de quase todas as do canal: o que ainda se espera dela.
+RESTO_PADRAO_S = 30 * 60
+# Quantas lives do canal, mais longas que a do ar, a conta do que falta pede.
+RESTO_MIN_LIVES = 5
 
 
 def _live_ou_404(con, video_id):
@@ -110,6 +114,22 @@ def _nao_vai_subir(con, l):
     return bool(s and s["motivo"] in ("privada", "indisponivel")) or bool(_gemeas_no_ar(con, l))
 
 
+def _sem_capacidade(con, video_id):
+    """
+    Quando a coleta do link parou porque a capacidade do dia acabou: o primeiro
+    "quotaExceeded" do video em cada dia de cota. A historia da live diz isso
+    no ponto em que o acompanhamento para (pedido do Erik em 20/12/2026).
+    """
+    vistos, out = set(), []
+    for (t,) in con.execute("""SELECT chamado_em FROM coleta_log WHERE video_id = ? AND http_status = 403
+                                 AND instr(erro, 'quotaExceeded') > 0 ORDER BY chamado_em""", (video_id,)):
+        d = _dia_cota(t)
+        if d not in vistos:
+            vistos.add(d)
+            out.append(t)
+    return out
+
+
 def _momentos(con, video_id):
     rows = con.execute(
         """SELECT offset_segundos t, tipo, magnitude, url_timestamp url FROM momento
@@ -192,6 +212,7 @@ def detalhe(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo
         "sumida": (_sumida(con, video_id) if l["status"] in ("agendada", "ao_vivo")
                    else _privada(con, video_id) if r and r["estado"] == "privada" else None),
         "links": mapa_links(lista, video_id),
+        "sem_capacidade": _sem_capacidade(con, pai),
         **({} if r else {"descartada": _descarte_video(con, video_id)}),
         "trechos": irmaos,
         # marcar ou ajustar quando a live mudou: so quem adicionou o canal (api/escopo.py)
@@ -257,6 +278,31 @@ def _duracao_estimada(con, canal_id):
     if not durs:
         return DURACAO_PADRAO_S, False
     return int(statistics.median(durs)), True
+
+
+def _duracoes(con, canal_id, cache):
+    """As duracoes (s) das lives encerradas do canal, de 10 min a 12 h, em ordem."""
+    k = ("duracoes", canal_id)
+    if k not in cache:
+        cache[k] = sorted(r[0] for r in con.execute(
+            """SELECT duracao_segundos FROM live WHERE canal_id = ? AND status = 'encerrada'
+               AND duracao_segundos BETWEEN 600 AND 12 * 3600""", (canal_id,)))
+    return cache[k]
+
+
+def _resto(con, canal_id, passou, cache):
+    """
+    Quanto ainda falta de uma live no ar ha `passou` segundos: a mediana do que
+    ainda faltava, nesse ponto, as lives do canal que duraram mais que isso.
+    Antes era "duracao mediana - passou", que dava zero a partir de 2h27 na
+    CazeTV, quando na mediana ainda faltavam ~2 h (pre e pos-jogo no mesmo
+    link). Testado nas 589 lives da CazeTV em 20/12/2026: ate 2 h no ar as duas
+    contas empatam; depois, o erro medio cai de ~2h10 para ~1h25.
+    """
+    mais = [d - passou for d in _duracoes(con, canal_id, cache) if d > passou]
+    if len(mais) < RESTO_MIN_LIVES:
+        return RESTO_PADRAO_S
+    return statistics.median(mais)
 
 
 def _domingo(ano, mes, n):
@@ -367,12 +413,69 @@ def gasto_no_dia(con, dia):
                        (ini, fim)).fetchone()[0]
 
 
+def esgotou_em(con, dia):
+    """
+    Quando a cota do dia `dia` acabou: o primeiro "quotaExceeded" que o YouTube
+    devolveu no dia ou, sem ele, a chamada que fez o gasto passar do limite.
+    None: nao acabou. Em 17, 19 e 20/12/2026 a cota da CazeTV acabou no meio
+    da tarde, e a barra mostrava "123%" como se ainda houvesse o que gastar.
+    """
+    ini, fim = limites_do_dia(dia)
+    r = con.execute(
+        """SELECT MIN(chamado_em) FROM coleta_log WHERE chamado_em >= ? AND chamado_em < ? AND http_status = 403
+             AND (instr(erro, 'quotaExceeded') > 0 OR instr(erro, 'dailyLimitExceeded') > 0)""", (ini, fim)).fetchone()[0]
+    if r or gasto_no_dia(con, dia) < COTA_DIA:
+        return r
+    soma = 0
+    for t, u in con.execute("SELECT chamado_em, custo_unidades FROM coleta_log WHERE chamado_em >= ? AND chamado_em < ? ORDER BY chamado_em",
+                            (ini, fim)):
+        soma += u or 0
+        if soma >= COTA_DIA:
+            return t
+    return None
+
+
+def _acaba_em(base, faixas, agenda, a, b, limite):
+    """
+    O instante (epoch) em que o gasto do dia chega ao limite, pelo previsto.
+    `base`: ja gasto em `a`; cada faixa (ini, fim, unidades) gasta por igual
+    entre ini e fim; a leitura da agenda, por igual de `a` ao fim do dia `b`.
+    None: cabe no dia.
+    """
+    if base >= limite:
+        return a
+
+    def gasto_ate(t):
+        g = base + agenda * min(1.0, max(0.0, (t - a) / (b - a)))
+        for i, f, u in faixas:
+            g += u * min(1.0, max(0.0, (t - i) / (f - i)))
+        return g
+
+    pontos = sorted({a, b, *(x for i, f, _ in faixas for x in (i, f))})
+    ta, ga = pontos[0], gasto_ate(pontos[0])
+    for t in pontos[1:]:
+        g = gasto_ate(t)
+        if g >= limite:
+            t_lim = ta + (t - ta) * ((limite - ga) / (g - ga) if g > ga else 0)
+            # passa so depois da virada do dia: o que sobra conta no dia seguinte
+            return t_lim if t_lim < b else None
+        ta, ga = t, g
+    return None
+
+
+def _iso(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds") if epoch is not None else None
+
+
 def cota_por_dia(con, e: Escopo | None = None):
     """
     O que as lives escolhidas devem gastar em cada dia de cota, contra o
     limite diario: soma estimada, quantas ao mesmo tempo no pior momento e,
     no dia de hoje, o que ja foi gasto. Estimativa = duracao mediana das
-    lives do canal x unidades/hora medidas nas coletas do canal.
+    lives do canal x unidades/hora medidas nas coletas do canal (testada
+    contra "lives parecidas" em 20/12/2026 e ainda a melhor; ver _resto).
+    Tambem diz quando a capacidade acabou (hoje) ou deve acabar e, para
+    cada live, se ela cabe: "sim", "parte" (acaba no meio dela) ou "nao".
     """
     cache, dias = {}, {}
     agora = datetime.now(timezone.utc)
@@ -380,14 +483,17 @@ def cota_por_dia(con, e: Escopo | None = None):
     hoje = _dia_cota(agora.isoformat())
     for k in range(DIAS_DE_CAPACIDADE):
         dias.setdefault((datetime.fromisoformat(hoje) + timedelta(days=k)).date().isoformat(), [])
-    # o que as lives ouvidas agora ainda devem gastar ate o fim (so hoje, sem nome)
-    em_curso = 0
+    # o que as lives acompanhadas agora ainda devem gastar ate o fim (so hoje, sem nome)
+    em_curso, faixas_curso = 0, []
     for o in con.execute("""SELECT canal_id, inicio_real, coleta_inicio FROM live
                             WHERE coleta_inicio IS NOT NULL AND coleta_fim IS NULL AND status = 'ao_vivo'"""):
-        dur, _, un_h, _, _ = _estimar(con, o["canal_id"], cache)
+        _, _, un_h, _, _ = _estimar(con, o["canal_id"], cache)
         desde = yt.parse_ts(o["inicio_real"] or o["coleta_inicio"])
         passou = (agora - desde).total_seconds() if desde else 0
-        em_curso += round(un_h * max(0, dur - passou) / 3600)
+        resto = _resto(con, o["canal_id"], passou, cache)
+        custo = round(un_h * resto / 3600)
+        em_curso += custo
+        faixas_curso.append((agora.timestamp(), agora.timestamp() + resto, custo))
     for o in _escolhidas_agendadas(con):
         ini = yt.parse_ts(o["agendada_para"])
         # agendada que ja passou da hora e nao subiu: nao reserva cota
@@ -398,9 +504,12 @@ def cota_por_dia(con, e: Escopo | None = None):
         # a cota e uma so para todas as contas: o total conta tudo, mas a
         # coleta de outra conta entra sem titulo nem canal
         ve = e is None or e.live(o["video_id"], o["canal_id"])
+        # atrasada: ainda vai comecar, a partir de agora
+        comeca = max(ini, agora)
         d.append({"id": o["video_id"] if ve else "", "titulo": o["titulo"] if ve else None, "canal": o["canal"] if ve else "",
                   "agendada_para": o["agendada_para"], "custo": custo,
-                  "fim_estimado": (ini + timedelta(seconds=dur)).isoformat(timespec="seconds")})
+                  "fim_estimado": (ini + timedelta(seconds=dur)).isoformat(timespec="seconds"),
+                  "_faixa": (comeca.timestamp(), comeca.timestamp() + dur, custo)})
     saida = []
     for dia in sorted(dias):
         lives = sorted(dias[dia], key=lambda x: x["agendada_para"])
@@ -422,8 +531,21 @@ def cota_por_dia(con, e: Escopo | None = None):
             pt = _pacifico(agora)
             resto = 1 - (pt.hour * 3600 + pt.minute * 60) / 86400
         agenda = round(n_canais * AGENDA_DIA_POR_CANAL * resto)
+        total = estimado + gasto + curso + agenda
+        # quando a capacidade acaba: a de hoje pode ja ter acabado; senao, a conta do previsto
+        a, b = (yt.parse_ts(x).timestamp() for x in limites_do_dia(dia))
+        acabou = esgotou_em(con, dia) if dia == hoje else None
+        acaba = None
+        if not acabou and total > COTA_DIA:
+            faixas = [x["_faixa"] for x in lives] + (faixas_curso if dia == hoje else [])
+            acaba = _acaba_em(gasto, faixas, agenda, agora.timestamp() if dia == hoje else a, b, COTA_DIA)
+        corte = yt.parse_ts(acabou).timestamp() if acabou else acaba
+        for x in lives:
+            i, f, _ = x.pop("_faixa")
+            x["cabe"] = "sim" if corte is None or f <= corte else "nao" if i >= corte else "parte"
         saida.append({"dia": dia, "lives": lives, "estimado": estimado, "gasto": gasto, "em_curso": curso, "agenda": agenda,
-                      "total": estimado + gasto + curso + agenda, "limite": COTA_DIA,
+                      "total": total, "limite": COTA_DIA,
+                      "esgotou_em": acabou, "acaba_em": _iso(acaba),
                       "pico_simultaneas": pico, "pico_em": pico_em})
     return saida
 
@@ -434,8 +556,12 @@ def previsao_cota(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depend
 
 
 @router.get("/lives/{video_id}/previsao")
-def previsao(video_id: str, con: sqlite3.Connection = Depends(conexao)):
-    """Custo estimado de uma live agendada e a cota ja reservada no mesmo dia."""
+def previsao(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
+    """
+    Custo estimado de uma live agendada e o dia de capacidade dela, como a
+    Agenda o mostra (com o que ja foi gasto, a hora em que acaba e se ela cabe).
+    `reservado` e `outras` ficam para quem ainda le a conta antiga.
+    """
     l = _live_ou_404(con, video_id)
     dur, dur_do_canal, un_h, medido, custo = _estimar(con, l["canal_id"], {})
     dia = _dia_cota(l["agendada_para"])
@@ -453,12 +579,15 @@ def previsao(video_id: str, con: sqlite3.Connection = Depends(conexao)):
     fora = l["status"] == "agendada" and _nao_vai_subir(con, l)
     # nao escolhida nao reserva cota: o custo mostra quanto custaria
     reservado = (custo if escolhida and not fora else 0) + sum(o["custo"] for o in outras)
+    o_dia = next((d for d in cota_por_dia(con, e) if d["dia"] == dia), None)
+    cabe = next((x["cabe"] for x in (o_dia or {}).get("lives", []) if x["id"] == video_id), None)
     return {
         "escolhida": escolhida, "fora": fora,
         "unidades_hora": un_h, "unidades_hora_medida": medido,
         "duracao_estimada_s": dur, "duracao_do_canal": dur_do_canal,
         "custo": custo, "cota_dia": COTA_DIA, "dia_cota": dia,
         "outras": outras, "reservado": reservado,
+        "dia": o_dia, "cabe": cabe,
     }
 
 

@@ -8,7 +8,7 @@ import type { LiveDetalhe, Previsao } from "../../api/types";
 import { dataCurta, dataHora, duracao, ha, hora, n, nomeLink, nomeLive } from "../../lib/format";
 import { useSaude } from "../../state/saude";
 import { useSessao } from "../../state/sessao";
-import { pctDia, renovaAs } from "../../components/Capacidade";
+import { PainelCapacidade, pctDia } from "../../components/Capacidade";
 import st from "./live.module.css";
 
 function Selo({ texto, bg, bd, ink, dot }: { texto: string; bg: string; bd: string; ink: string; dot?: string }) {
@@ -167,7 +167,6 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
   const { dados: p } = useApi<Previsao>(admin ? `/lives/${live.id}/previsao` : null);
   const dePe = !!useSaude()?.servico.de_pe;
   const custoPct = p ? (p.custo / p.cota_dia) * 100 : 0;
-  const resPct = p ? (p.reservado / p.cota_dia) * 100 : 0;
   const dia = p?.dia_cota ? dataCurta(p.dia_cota + "T12:00:00Z", "UTC").slice(0, 5) : "—";
   const fora = live.estado === "fora_do_link";
 
@@ -236,23 +235,16 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
             </div>
 
             <div className={st.cartao} style={{ marginBottom: 0, padding: "20px 22px", display: "flex", flexDirection: "column", gap: 13 }}>
-              <div className={st.rotulo}>Reservado para {dia}</div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 9 }} title={`${n(p.reservado)} de ${n(p.cota_dia)} unidades`}>
-                <span className={st.grande}>{pctDia(p.reservado, p.cota_dia)}</span>
-                <span style={{ fontSize: 13, color: "var(--ink3)" }}>da capacidade</span>
-              </div>
-              <div className={st.trilho}><div style={{ width: Math.min(100, resPct) + "%", height: "100%", background: resPct > 85 ? "var(--red)" : "var(--aud)", transition: "width .6s cubic-bezier(.2,.8,.2,1)" }} /></div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--div)", paddingTop: 12 }}>
-                <div className={st.kv} style={{ fontSize: 13.5 }}><span>Esta live</span><b className="mono tnum" style={{ fontSize: 13, color: p.escolhida && !p.fora ? undefined : "var(--ink4)" }}>{!p.escolhida ? "não marcada" : p.fora ? "não reserva" : `~${pctDia(p.custo, p.cota_dia)}`}</b></div>
-                {p.outras.map(o => (
-                  <div key={o.id} className={st.kv} style={{ fontSize: 13.5, borderTop: 0, paddingTop: 0 }}>
-                    <span>{o.canal} · {dataHora(o.agendada_para, conta.tz).slice(6)}</span><b className="mono tnum" style={{ fontSize: 13 }}>~{pctDia(o.custo, p.cota_dia)}</b>
-                  </div>
-                ))}
-                <div className={st.kv} style={{ fontSize: 13.5 }}><span>Sobra no dia</span><b className="mono tnum" style={{ fontSize: 13, color: p.reservado > p.cota_dia ? "var(--redInk)" : undefined }}>{p.reservado > p.cota_dia ? "passa da capacidade" : pctDia(p.cota_dia - p.reservado, p.cota_dia)}</b></div>
+              <div className={st.rotulo}>Capacidade de {dia}</div>
+              {p.dia ? <PainelCapacidade d={p.dia} tz={conta.tz} admin={false} /> : null}
+              <div className={st.kv} style={{ fontSize: 13.5, borderTop: "1px solid var(--div)", paddingTop: 12 }}>
+                <span>Esta live</span>
+                <b className="mono tnum" style={{ fontSize: 13, color: !p.escolhida || p.fora ? "var(--ink4)" : p.cabe === "nao" ? "var(--redInk)" : p.cabe === "parte" ? "var(--ambInk)" : undefined }}>
+                  {!p.escolhida ? "não marcada" : p.fora ? "não reserva" : p.cabe === "nao" ? "fica de fora" : p.cabe === "parte" ? "só em parte" : `cabe · ~${pctDia(p.custo, p.cota_dia)}`}
+                </b>
               </div>
               <div style={{ marginTop: "auto", fontSize: 12.5, color: "var(--ink3)", textWrap: "pretty" }}>
-                A capacidade é uma só para todas as contas e renova às {renovaAs(conta.tz)}.
+                A capacidade é uma só para todas as contas.
               </div>
             </div>
           </div>

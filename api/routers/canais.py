@@ -158,6 +158,9 @@ def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
     agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     proximas, recentes = [], []
     ouvidas, custos = 0, {}
+    cota = cota_por_dia(con, e)
+    # cabe na capacidade do dia: "sim", "parte" ou "nao" (so as marcadas)
+    cabe = {x["id"]: x["cabe"] for d in cota for x in d["lives"] if x["id"]}
     so_avulsas = con.execute(
         """SELECT DISTINCT c.* FROM canal c JOIN live l ON l.canal_id = c.canal_id
            WHERE l.avulsa = 1 AND NOT (c.acompanhado = 1 AND c.removido_em IS NULL)""").fetchall()
@@ -169,10 +172,14 @@ def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
                 continue
             item = {"canal_id": c["canal_id"], "canal": c["nome"], **resumo_live(l)}
             no_ar_sem_escolha = l["estado"] == "nao_escolhida" and l["status"] == "ao_vivo"
-            if l["estado"] == "no_ar" or no_ar_sem_escolha or (l["estado"] == "agendada" and (l["agendada_para"] or "") >= agora[:16]):
+            # marcada e atrasada: a capacidade ainda a conta (ate 1 h), entao a lista tambem
+            atrasada = l["estado"] == "agendada" and l["video_id"] in cabe
+            if l["estado"] == "no_ar" or no_ar_sem_escolha or (l["estado"] == "agendada" and (l["agendada_para"] or "") >= agora[:16]) or atrasada:
                 # quanto a live deve gastar da capacidade do dia, ouvida ou nao (a Agenda mostra ao lado da chave)
                 if l["estado"] != "no_ar":
                     item["custo"] = _estimar(con, c["canal_id"], custos)[4]
+                if l["video_id"] in cabe:
+                    item["cabe"] = cabe[l["video_id"]]
                 proximas.append(item)
             elif l["estado"] in ("coletada", "parcial", "perdida") and not l["_descarte"]:
                 recentes.append(item)
@@ -185,7 +192,7 @@ def agenda(con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escop
     recentes = [r for r in recentes if r["estado"] != "perdida"]
     ultima = recentes[0] if recentes else None
     return {"proximas": proximas, "recentes": recentes[:5], "ouvidas": ouvidas, "ultima_ouvida": ultima,
-            "cota": cota_por_dia(con, e), "limite": COTA_DIA}
+            "cota": cota, "limite": COTA_DIA}
 
 
 # ---------------------------------------------------- acompanhar: busca e previa

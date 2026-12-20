@@ -11,10 +11,10 @@ import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
 import { Dica } from "../components/Dica";
 import { Carregando } from "../components/Carregando";
-import { BarraCapacidade, diaCapacidade, partes, pctDia, renovaAs, rotuloDia, situacaoDia } from "../components/Capacidade";
+import { PainelCapacidade, diaCapacidade, pctDia, rotuloDia, situacaoDia, usoDaLive } from "../components/Capacidade";
 import { chipDa } from "../lib/estados";
 import { textoDa } from "../lib/guia";
-import { falta, hora, n, nomeLive } from "../lib/format";
+import { falta, hora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
 import a from "./agenda.module.css";
@@ -29,29 +29,11 @@ function diaSemana(iso: string, tz: string) {
   return new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", timeZone: tz }).replace(".", "");
 }
 
-function Painel({ d, hoje, tz, admin }: { d: CotaDia; hoje: string; tz: string; admin: boolean }) {
-  const p = partes(d);
-  const st = situacaoDia(p);
-  return (
-    <div>
-      <div className={a.topo}>
-        <b className={`${a.grande} ${st.passa ? a.passa : ""}`}>{pctDia(p.total, p.limite)}</b>
-        <span className={s.sub} style={{ fontSize: 13 }}>da capacidade</span>
-        <span className={`${a.status} ${st.passa ? a.passa : ""}`}>{st.texto}</span>
-        <span className={s.sub} style={{ fontSize: 13, marginLeft: "auto" }}>{d.dia === hoje ? "renova" : "começa"} às {renovaAs(tz)}</span>
-      </div>
-      <BarraCapacidade d={d} todas={admin} />
-      {st.passa && (
-        <div className={a.aviso}>Passa da capacidade do dia. Desligue alguma live antes de ela começar.</div>
-      )}
-      {admin && (
-        <div className={a.unidades}>
-          ~{n(p.total)} de {n(p.limite)} unidades · já usadas {n(d.gasto)} · acompanhando agora {n(d.em_curso)} · marcadas {n(d.estimado)} · agenda {n(d.agenda)}
-          {d.pico_simultaneas > 1 && d.pico_em ? ` · até ${d.pico_simultaneas} ao mesmo tempo às ${hora(d.pico_em, tz)}` : ""}
-        </div>
-      )}
-    </div>
-  );
+/** O que o cabeçalho de um dia da lista diz da capacidade dele. */
+function capacidadeDoGrupo(d: CotaDia, tz: string): { texto: string; vermelho: boolean } {
+  const st = situacaoDia(d);
+  if (st.tipo === "acabou") return { texto: `a capacidade acabou às ${hora(st.quando, tz)}`, vermelho: true };
+  return { texto: `${pctDia(d.total, d.limite)} da capacidade${st.tipo === "passa" ? " · não cabe" : ""}`, vermelho: st.tipo === "passa" };
 }
 
 export function Agenda() {
@@ -86,6 +68,9 @@ export function Agenda() {
   const dias = dados?.cota ?? [];
   const sel = dias.find(d => d.dia === dia) ?? dias.find(d => d.dia === hoje) ?? dias[0];
   const porDia = new Map(dias.map(d => [d.dia, d]));
+  // a capacidade de hoje acabou: nada de hoje cabe mais, marcada ou não
+  const deHoje = porDia.get(hoje);
+  const acabouHoje = !!deHoje && situacaoDia(deHoje).tipo === "acabou";
 
   return (
     <div className={s.pagina}>
@@ -118,7 +103,7 @@ export function Agenda() {
           )}
         </div>
         <div className={s.corpo}>
-          {sel ? <Painel d={sel} hoje={hoje} tz={conta.tz} admin={admin} /> : agenda.erro ? <span className={s.sub}>Não deu para ler a capacidade.</span> : <Carregando texto="Carregando a capacidade…" />}
+          {sel ? <PainelCapacidade d={sel} tz={conta.tz} admin={admin} /> : agenda.erro ? <span className={s.sub}>Não deu para ler a capacidade.</span> : <Carregando texto="Carregando a capacidade…" />}
         </div>
       </section>
 
@@ -129,13 +114,13 @@ export function Agenda() {
           </div>
         ) : grupos.map(([k, lives]) => {
           const d = porDia.get(k);
-          const p = d && partes(d);
+          const cap = d && capacidadeDoGrupo(d, conta.tz);
           return (
             <div key={k}>
               <div className={a.grupo}>
                 <b>{k === "agora" ? "No ar agora" : k === "sem" ? "Sem horário" : rotuloDia(k, hoje)}</b>
                 {/^(Hoje|Amanhã)$/.test(rotuloDia(k, hoje)) && <span className={s.sub}>{k.slice(8, 10)}/{k.slice(5, 7)}</span>}
-                {p && <span className={`${a.grupoPct} ${p.total > p.limite ? a.passa : ""}`}>{pctDia(p.total, p.limite)} da capacidade</span>}
+                {cap && <span className={`${a.grupoPct} ${cap.vermelho ? a.passa : ""}`}>{cap.texto}</span>}
               </div>
               {lives.map(l => {
                 const ch = chipDa(l);
@@ -143,6 +128,7 @@ export function Agenda() {
                 const apagado = l.estado === "agendada" && !l.coletar;
                 const outroDia = !agora && l.agendada_para && k !== "sem" && dataLocal(l.agendada_para, conta.tz) !== k;
                 const ir = () => nav(`/yt/lives/${l.id}`);
+                const uso = usoDaLive(l.custo, acabouHoje && (k === "agora" || k === hoje) ? "nao" : apagado ? undefined : l.cabe, limite);
                 return (
                   <div key={l.id} className={`${a.linha} ${apagado ? a.apagado : ""}`} role="link" tabIndex={0}
                     onClick={ir} onKeyDown={e => e.key === "Enter" && ir()}>
@@ -155,7 +141,7 @@ export function Agenda() {
                       <div className={s.sub}>{l.canal}{l.avulsa && " · pelo link"}</div>
                     </div>
                     <span className={a.selo} style={{ background: ch.bg, borderColor: ch.border, color: ch.ink }}>{ch.label}</span>
-                    <span className={a.uso} title="Quanto da capacidade do dia esta live deve usar">{l.custo ? `~${pctDia(l.custo, limite)} do dia` : ""}</span>
+                    <span className={`${a.uso} ${uso.tom ? a[uso.tom] : ""}`} title={uso.dica}>{uso.texto}</span>
                     <div onClick={e => e.stopPropagation()} className={a.acompanhar}><BotaoColetar l={l} mudou={agenda.recarregar} /></div>
                   </div>
                 );

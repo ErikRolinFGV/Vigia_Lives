@@ -2,7 +2,7 @@
 //  - coleta em andamento: a série vem da API e é relida periodicamente;
 //  - replay: a série de uma coleta encerrada avança janela a janela, como
 //    avançou no dia. A tela diz que é replay em todo momento.
-import { BotaoYouTube, ContextoLinks } from "../../components/Ligacoes";
+import { BotaoYouTube, HistoriaLive } from "../../components/Ligacoes";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api/client";
@@ -120,7 +120,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
           <h1 className={st.titulo}>{nomeLive(live.titulo, 3)}</h1>
         </div>
 
-        {!replay && <ContextoLinks live={live} ajustar={live.pode_dividir ? () => setMarcando(true) : undefined} />}
+        {!replay && <HistoriaLive live={live} ajustar={live.pode_dividir ? () => setMarcando(true) : undefined} />}
         {marcando && <MarcarMudanca live={live} fechar={() => setMarcando(false)} />}
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 16, marginBottom: 16 }}>
