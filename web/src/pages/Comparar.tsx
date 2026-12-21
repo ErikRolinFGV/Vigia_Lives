@@ -1,66 +1,285 @@
-// Comparação lado a lado de 2 a 4 lives coletadas, nos pilares da página da
-// live (04/12/2026): os números de cada pilar e as curvas de espectadores e de
-// mensagens, com os picos de reação no tempo. O resto da ficha fica com a Fama.
-import { useState } from "react";
-import type { ReactNode } from "react";
+// Comparar (20/12/2026, de volta ao menu): 2 a 4 lives acompanhadas lado a
+// lado. Cada vaga do topo dá a cor de uma live e fica presa ao rolar; passar o
+// mouse numa vaga acende aquela live em todos os números e gráficos.
+//
+// Os números vêm da lista (/fichas) e a curva de cada live chega sozinha
+// (/comparar?ids=uma, guardada no cache do front): tirar uma live é na hora e
+// pôr outra só lê a que entrou. As vagas guardam o lugar ("a,,c" na URL), então
+// tirar a primeira não troca a cor das outras.
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent as EventoPonteiro, ReactNode, RefObject } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
 import type { Comparacao, DetalheComparacao, Ficha, ListaFichas, MetricaDef } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
-import { Painel, Secao } from "../components/blocos";
-import { gbox, nice, py } from "../lib/chart";
-import { CORES_COMPARAR, PILARES, foraDoRanking, valorMetrica } from "../lib/ficha";
+import { Secao } from "../components/blocos";
+import { Contador } from "../components/Contador";
 import { Dica } from "../components/Dica";
-import { dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format";
-import { useSessao } from "../state/sessao";
-import s from "./canais.module.css";
-import { Carregando } from "../components/Carregando";
+import { EsqLinhas, Osso } from "../components/Esqueleto";
+import { normalizar } from "../components/BuscaRapida";
 import { usePolegar } from "../components/Segmentos";
-import { EsqLinhas } from "../components/Esqueleto";
+import { Vazio } from "../components/Vazio";
+import { gbox, nice, py } from "../lib/chart";
+import { CORES_COMPARAR, PILARES, foraDoRanking, soComValor, valorMetrica } from "../lib/ficha";
+import { dataCurta, dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format";
+import { semMovimento, usePresenca, useRevelar } from "../lib/movimento";
+import { useSessao } from "../state/sessao";
+import { perguntarFama } from "./live/Pilares";
+import { useTemFama } from "./live/useRelatorio";
+import v from "./v2.module.css";
+import c from "./Comparar.module.css";
 
 const MAX = 4;
+const css = (o: Record<string, string | number | undefined>) => o as CSSProperties;
+
+// ---------------------------------------------------------------- vagas na URL
+
+function lerVagas(q: string | null): (string | null)[] {
+  const vistos = new Set<string>();
+  const vs = (q ?? "").split(",").slice(0, MAX).map(x => {
+    const id = x.trim();
+    if (!id || vistos.has(id)) return null;
+    vistos.add(id);
+    return id;
+  });
+  while (vs.length && vs[vs.length - 1] == null) vs.pop();
+  return vs;
+}
+
+function escreverVagas(vs: (string | null)[]): string {
+  const a = [...vs];
+  while (a.length && a[a.length - 1] == null) a.pop();
+  return a.map(x => x ?? "").join(",");
+}
+
+type Escolhida = { f: Ficha; cor: string; d: DetalheComparacao | null; lendo: boolean };
+
+// ---------------------------------------------------------------- vagas
+
+function Vagas({ vagas, porId, carregou, tirar, abrir, foco, setFoco }: {
+  vagas: (string | null)[]; porId: Map<string, Ficha>; carregou: boolean;
+  tirar: (id: string) => void; abrir: () => void; foco: string | null; setFoco: (id: string | null) => void;
+}) {
+  const { conta } = useSessao();
+  const sentinela = useRef<HTMLDivElement>(null);
+  const [preso, setPreso] = useState(false);
+  useEffect(() => {
+    const el = sentinela.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setPreso(!e.isIntersecting && e.boundingClientRect.top < 60), { rootMargin: "-49px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const x = <svg viewBox="0 0 12 12" aria-hidden><path d="M3 3l6 6M9 3l-6 6" /></svg>;
+
+  return (
+    <>
+      <div ref={sentinela} className={c.sentinela} aria-hidden />
+      <div className={c.vagas} data-preso={preso || undefined} role="list" aria-label="Lives na comparação">
+        {Array.from({ length: MAX }, (_, i) => {
+          const id = vagas[i] ?? null;
+          const f = id ? porId.get(id) : undefined;
+          if (id && f) {
+            const nome = nomeLive(f.titulo);
+            return (
+              <div key={id} role="listitem" className={c.vaga} style={css({ "--cor": CORES_COMPARAR[i] })}
+                data-foco={foco === id || undefined} data-apagada={(foco && foco !== id) || undefined}
+                onPointerEnter={() => setFoco(id)} onPointerLeave={() => setFoco(null)}>
+                <Link to={`/yt/lives/${id}`} className={c.vagaLink} title={nome} onFocus={() => setFoco(id)} onBlur={() => setFoco(null)}>
+                  <span className={c.vagaNome}>{nome}</span>
+                  <span className={c.vagaMeta}>{f.canal} · {dataCurta(f.inicio, conta.tz)}{f.trecho_n ? ` · ${f.trecho_n}ª parte` : ""}</span>
+                </Link>
+                <button type="button" className={c.tirar} aria-label={`Tirar ${nome} da comparação`} onClick={() => tirar(id)}>{x}</button>
+              </div>
+            );
+          }
+          if (id && !carregou) return <div key={`o${i}`} role="listitem" className={c.vaga} style={css({ "--cor": CORES_COMPARAR[i] })}><Osso w="70%" h={11} /></div>;
+          if (id) {
+            return (
+              <div key={id} role="listitem" className={c.vaga} data-falha="">
+                <span style={{ flex: 1 }}>Live indisponível</span>
+                <button type="button" className={c.tirar} aria-label="Tirar da comparação" onClick={() => tirar(id)}>{x}</button>
+              </div>
+            );
+          }
+          return (
+            <button key={`v${i}`} type="button" role="listitem" className={c.vazia} onClick={abrir}>
+              <svg viewBox="0 0 14 14" aria-hidden><path d="M7 2.5v9M2.5 7h9" /></svg>Escolher live
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- escolha
+
+function Escolha({ fichas, vagas, marcar, aberta, busca, setBusca, campo }: {
+  fichas: Ficha[]; vagas: (string | null)[]; marcar: (id: string) => void; aberta: boolean;
+  busca: string; setBusca: (t: string) => void; campo: RefObject<HTMLInputElement>;
+}) {
+  const { conta } = useSessao();
+  const [canal, setCanal] = useState<string | null>(null);
+  const canais = useMemo(() => [...new Set(fichas.map(f => f.canal))].sort(), [fichas]);
+  const termo = normalizar(busca.trim());
+  const lista = fichas.filter(f => (!canal || f.canal === canal)
+    && (!termo || [f.titulo, f.nucleo, f.canal, f.categoria].some(x => normalizar(x).includes(termo))))
+    .sort((a, b) => (b.inicio ?? "").localeCompare(a.inicio ?? ""));
+  const cheio = vagas.filter(Boolean).length >= MAX;
+  const pilulas = usePolegar<HTMLDivElement>('[aria-checked="true"]', [canal, canais.length, aberta], "pilula");
+  const dobra = useRef<HTMLDivElement>(null);
+  // fechada, a lista não recebe foco nem clique
+  useEffect(() => { if (dobra.current) dobra.current.inert = !aberta; }, [aberta]);
+
+  return (
+    <div ref={dobra} className={c.dobra} data-aberta={aberta || undefined} id="comparar-escolha">
+      <div>
+        <section className={v.cartao}>
+          <div className={v.cab} style={{ gap: 10 }}>
+            <input ref={campo} className={v.inp} style={{ flex: "1 1 240px" }} type="search" value={busca} onChange={e => setBusca(e.target.value)}
+              placeholder="Buscar título, time, campeonato" aria-label="Buscar live" />
+            {canais.length > 1 && canais.length <= 6 && (
+              <div ref={pilulas.caixa} className={c.pilulas} role="radiogroup" aria-label="Canal">
+                {pilulas.polegar}
+                {[null, ...canais].map(k => (
+                  <button key={k ?? "todos"} type="button" role="radio" aria-checked={canal === k} className={c.pilula} onClick={() => setCanal(k)}>{k ?? "Todos"}</button>
+                ))}
+              </div>
+            )}
+            {canais.length > 6 && (
+              <select className={v.inp} style={{ flex: "0 1 200px" }} value={canal ?? ""} onChange={e => setCanal(e.target.value || null)} aria-label="Canal">
+                <option value="">Todos os canais</option>
+                {canais.map(k => <option key={k} value={k}>{k}</option>)}
+              </select>
+            )}
+            <span key={lista.length} className={v.sub} style={{ marginLeft: "auto", animation: "fadeIn .3s ease both" }}>{lista.length} {lista.length === 1 ? "live" : "lives"}</span>
+          </div>
+          {lista.length === 0
+            ? <Vazio icone="busca" acao={<button type="button" className="botao-claro" onClick={() => { setBusca(""); setCanal(null); }}>Limpar a busca</button>}>
+                Nenhuma live com {busca.trim() ? <b>“{busca.trim()}”</b> : "esse filtro"}{canal && <> em <b>{canal}</b></>}.
+              </Vazio>
+            : (
+              <div className={`${c.lista} cascata`} role="group" aria-label="Lives acompanhadas">
+                {lista.map(f => {
+                  const i = vagas.indexOf(f.id);
+                  const marcada = i >= 0;
+                  const extra = [f.trecho_n && f.link ? origemTrecho(f.trecho_n, f.link.comecou_como, 18) : null,
+                    f.curta ? "curta" : f.parcial ? "acompanhada em parte" : null].filter(Boolean).join(" · ");
+                  return (
+                    <button key={f.id} type="button" role="checkbox" aria-checked={marcada} disabled={!marcada && cheio}
+                      className={c.opcao} style={marcada ? css({ "--cor": CORES_COMPARAR[i] }) : undefined}
+                      title={!marcada && cheio ? `Já há ${MAX} lives na comparação` : undefined} onClick={() => marcar(f.id)}>
+                      <span className={c.marca}><svg viewBox="0 0 10 10" aria-hidden><path d="M2 5.2l2 2 4-4.4" /></svg></span>
+                      <span className={`${c.data} tnum`}>{dataHora(f.inicio, conta.tz)}</span>
+                      <span className={c.opNome}>{nomeLive(f.titulo)}</span>
+                      <span className={c.opMeta}>{f.canal}{extra ? ` · ${extra}` : ""}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- cartão
+
+function Cartao({ titulo, sub, direita, children }: { titulo: string; sub?: string; direita?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={v.cartao}>
+      <div className={v.cab}>
+        <div style={{ minWidth: 0 }}>
+          <h2>{titulo}</h2>
+          {sub && <div key={sub} className={v.sub} style={{ marginTop: 2, animation: "fadeIn .3s ease both" }}>{sub}</div>}
+        </div>
+        {direita && <div style={{ marginLeft: "auto" }}>{direita}</div>}
+      </div>
+      <div className={v.corpo}>{children}</div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- números por pilar
+
+function Numeros({ es, metricas, foco, setFoco }: { es: Escolhida[]; metricas: MetricaDef[]; foco: string | null; setFoco: (id: string | null) => void }) {
+  const def = new Map(metricas.map(m => [m.chave, m]));
+  const apagada = (id: string) => (foco && foco !== id) || undefined;
+  let k = 0;   // ordem das barras, para entrarem uma depois da outra
+
+  const linha = (m: MetricaDef) => {
+    const dentro = es.filter(e => !foraDoRanking(e.f, m)).map(e => e.f.valores[m.chave] as number);
+    // empate geral (todas em 0, por exemplo) não tem destaque
+    const top = dentro.length > 1 && Math.max(...dentro) > Math.min(...dentro) ? Math.max(...dentro) : null;
+    const escala = Math.max(0, ...es.map(e => e.f.valores[m.chave] ?? 0));
+    return (
+      <Fragment key={m.chave}>
+        <span className={c.rotulo}><Dica sublinhar texto={m.descricao}>{m.rotulo}</Dica></span>
+        {es.map(e => {
+          const fora = foraDoRanking(e.f, m);
+          const val = e.f.valores[m.chave];
+          const lider = !fora && top != null && val === top;
+          const cinza = !!fora && m.escopo !== "contexto";
+          return (
+            <div key={e.f.id} className={c.celula} title={fora ?? undefined}
+              data-lider={lider || undefined} data-fora={cinza || undefined} data-apagada={apagada(e.f.id)}>
+              <span className={c.valor}>
+                <i className={c.ponto} style={{ background: e.cor, opacity: lider ? 1 : 0, transform: lider ? "none" : "scale(.3)" }} />
+                <Contador valor={val} formato={x => valorMetrica(x, m.formato)} duracao={800} />
+              </span>
+              <span className={c.barra}>
+                <i style={css({ width: `${escala > 0 && val ? (100 * val) / escala : 0}%`, background: cinza ? "var(--ink4)" : e.cor, opacity: cinza ? 0.45 : 1, "--k": k++ })} />
+              </span>
+            </div>
+          );
+        })}
+      </Fragment>
+    );
+  };
+
+  return (
+    <Cartao titulo="Números-chave">
+      <div className={v.rolar} style={{ margin: "-16px" }}>
+        <div className={c.metricas} style={{ gridTemplateColumns: `minmax(150px,1.3fr) repeat(${es.length}, minmax(112px,1fr))`, minWidth: 150 + 134 * es.length }}>
+          <span />
+          {es.map(e => (
+            <span key={e.f.id} className={c.colCab} data-apagada={apagada(e.f.id)}
+              onPointerEnter={() => setFoco(e.f.id)} onPointerLeave={() => setFoco(null)}>
+              <i style={{ background: e.cor }} /><span>{nomeLive(e.f.titulo, 1)}</span>
+            </span>
+          ))}
+          {PILARES.map(p => {
+            // só a linha que alguma live tem (nada de "—" em todas; no apoio, nada de "R$ 0,00")
+            const ms = p.chaves.map(ch => def.get(ch))
+              .filter((m): m is MetricaDef => !!m && es.some(e => soComValor(p, m.chave) ? e.f.valores[m.chave] : e.f.valores[m.chave] != null));
+            return ms.length ? (
+              <Fragment key={p.titulo}>
+                <div className={c.grupo}>{p.titulo}</div>
+                {ms.map(linha)}
+              </Fragment>
+            ) : null;
+          })}
+        </div>
+      </div>
+    </Cartao>
+  );
+}
 
 // ---------------------------------------------------------------- gráfico de linhas
 
-type Linha = { cor: string; xs: number[]; ys: (number | null)[]; tracejada?: boolean; pontos?: boolean };
+type Linha = { id: string; nome: string; cor: string; xs: number[]; ys: (number | null)[] };
 
-/** Várias linhas num eixo só. Um null quebra a linha: nunca interpolar. */
-function Linhas({ linhas, xMax, xTicks, yFmt, yMax, H = 280, fs = 15 }: {
-  linhas: Linha[]; xMax: number; xTicks: { x: number; label: string }[]; yFmt: (v: number) => string; yMax?: number; H?: number;
-  fs?: number;  // painel estreito: fonte maior no viewBox, para o rotulo nao encolher
-}) {
-  const g = gbox(H, fs, fs);
-  const max = yMax ?? nice(Math.max(1e-9, ...linhas.flatMap(l => l.ys.filter((v): v is number => v != null))));
-  const x = (v: number) => g.L + (g.W * v) / (xMax || 1);
-  const txt = { fontSize: fs, fontFamily: "Segoe UI, system-ui, sans-serif", style: { fill: "var(--ink4)" } } as const;
-  return (
-    <svg viewBox={`0 0 1000 ${H}`} style={{ display: "block", width: "100%", height: "auto" }} role="img">
-      {[0, 1, 2, 3, 4].map(k => {
-        const v = (max * k) / 4, y = py(v, max, g);
-        return (
-          <g key={k}>
-            <line x1={g.L} x2={g.L + g.W} y1={y} y2={y} strokeWidth={1} style={{ stroke: "var(--grid)" }} />
-            <text x={g.L - 8} y={y + 4} textAnchor="end" {...txt}>{yFmt(v)}</text>
-          </g>
-        );
-      })}
-      {xTicks.map(t => <text key={t.x} x={x(t.x)} y={g.H - 6} textAnchor="middle" {...txt}>{t.label}</text>)}
-      {linhas.map((l, i) => {
-        let d = "", aberto = false;
-        l.ys.forEach((v, j) => {
-          if (v == null) { aberto = false; return; }
-          d += `${aberto ? "L" : "M"}${x(l.xs[j]).toFixed(1)},${py(Math.min(v, max), max, g).toFixed(1)}`;
-          aberto = true;
-        });
-        return (
-          <g key={i}>
-            <path d={d} fill="none" strokeWidth={2.2} strokeDasharray={l.tracejada ? "7 5" : undefined} style={{ stroke: l.cor }} />
-            {l.pontos && l.ys.map((v, j) => v == null ? null : <circle key={j} cx={x(l.xs[j])} cy={py(v, max, g)} r={4.5} style={{ fill: l.cor }} />)}
-          </g>
-        );
-      })}
-    </svg>
-  );
+/** Índice do ponto de `xs` (em ordem) mais perto de `t`. */
+function maisPerto(xs: number[], t: number) {
+  let lo = 0, hi = xs.length - 1;
+  if (hi < 0) return -1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (xs[m] < t) lo = m; else hi = m;
+  }
+  return Math.abs(xs[lo] - t) <= Math.abs(xs[hi] - t) ? lo : hi;
 }
 
 /** Ticks de tempo (segundos desde o início) num passo que caiba ~8 rótulos. */
@@ -69,266 +288,311 @@ function ticksTempo(tMax: number) {
   return Array.from({ length: Math.floor(tMax / passo) + 1 }, (_, i) => ({ x: i * passo, label: hhmm(i * passo) }));
 }
 
-function mediaMovel(v: (number | null)[], k: number) {
-  return v.map((_, i) => {
-    const jan = v.slice(Math.max(0, i - k + 1), i + 1).filter((x): x is number => x != null);
-    return v[i] == null || !jan.length ? null : jan.reduce((a, b) => a + b, 0) / jan.length;
+/** O minuto sob o ponteiro, em segundos desde o início, ou null fora do gráfico. */
+function minutoSob(e: EventoPonteiro<HTMLElement>, xMax: number, L: number, W: number) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const vx = ((e.clientX - r.left) / r.width) * 1000;
+  if (vx < L - 6 || vx > L + W + 6) return null;
+  const t = Math.max(0, Math.min(xMax, ((vx - L) / W) * xMax));
+  return Math.round(t / 60) * 60;
+}
+
+/**
+ * Várias linhas num eixo só. Um null quebra a linha: nunca interpolar. A curva
+ * nasce desenhando e, quando a escala muda (Valores ↔ Forma, uma live a mais),
+ * desliza até o novo desenho em vez de pular.
+ */
+function Linhas({ linhas, xMax, yFmt, vFmt, yMax, H = 270, tH, setTH, foco }: {
+  linhas: Linha[]; xMax: number; yFmt: (v: number) => string; vFmt: (v: number) => string; yMax?: number; H?: number;
+  tH: number | null; setTH: (t: number | null) => void; foco: string | null;
+}) {
+  const fs = 15;
+  const g = gbox(H, fs, fs);
+  const max = yMax ?? nice(Math.max(1e-9, ...linhas.flatMap(l => l.ys.filter((y): y is number => y != null))));
+  const x = (t: number) => g.L + (g.W * t) / (xMax || 1);
+  const txt = { fontSize: fs, fontFamily: "Segoe UI, system-ui, sans-serif", style: { fill: "var(--ink4)" } } as const;
+  const leituras = tH == null ? [] : linhas.flatMap(l => {
+    const j = maisPerto(l.xs, tH);
+    const y = j >= 0 ? l.ys[j] : null;
+    return j >= 0 && y != null && Math.abs(l.xs[j] - tH) <= 90 ? [{ l, y }] : [];
   });
+  const hx = tH == null ? 0 : x(tH);
+
+  return (
+    <div className={c.grafico} onPointerMove={e => setTH(minutoSob(e, xMax, g.L, g.W))} onPointerLeave={() => setTH(null)}>
+      <svg viewBox={`0 0 1000 ${H}`} style={{ display: "block", width: "100%", height: "auto" }} role="img">
+        {[0, 1, 2, 3, 4].map(k => {
+          const val = (max * k) / 4, y = py(val, max, g);
+          return (
+            <g key={k}>
+              <line x1={g.L} x2={g.L + g.W} y1={y} y2={y} strokeWidth={1} style={{ stroke: "var(--grid)" }} />
+              <text key={yFmt(val)} className={c.rotY} x={g.L - 8} y={y + 4} textAnchor="end" {...txt}>{yFmt(val)}</text>
+            </g>
+          );
+        })}
+        {ticksTempo(xMax).map(t => <text key={t.x} x={x(t.x)} y={g.H - 6} textAnchor="middle" {...txt}>{t.label}</text>)}
+        {linhas.map((l, i) => {
+          let d = "", aberto = false;
+          l.ys.forEach((y, j) => {
+            if (y == null) { aberto = false; return; }
+            d += `${aberto ? "L" : "M"}${x(l.xs[j]).toFixed(1)},${py(Math.min(y, max), max, g).toFixed(1)}`;
+            aberto = true;
+          });
+          return (
+            <path key={l.id} className={c.linha} d={d} pathLength={1} strokeDasharray={1} data-foco={foco === l.id || undefined}
+              style={css({ stroke: l.cor, d: `path("${d}")`, opacity: foco && foco !== l.id ? 0.13 : 1, "--k": i })} />
+          );
+        })}
+        {tH != null && (
+          <>
+            <line className={c.mira} x1={hx} x2={hx} y1={g.top} y2={g.bot} />
+            {leituras.map(({ l, y }) => (
+              <circle key={l.id} className={c.ponta} cx={hx} cy={py(Math.min(y, max), max, g)} r={5.5}
+                style={{ fill: l.cor, opacity: foco && foco !== l.id ? 0.25 : 1 }} />
+            ))}
+          </>
+        )}
+      </svg>
+      {tH != null && leituras.length > 0 && (
+        <div className={c.leitura} data-lado={hx > 640 ? "esq" : undefined} style={{ left: `${hx / 10}%` }}>
+          <span className={c.leituraT}>{hhmm(tH)} de live</span>
+          {leituras.map(({ l, y }) => (
+            <div key={l.id} className={c.leituraL} style={{ opacity: foco && foco !== l.id ? 0.4 : 1 }}>
+              <i style={{ background: l.cor }} /><span>{l.nome}</span><b>{vFmt(y)}</b>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Escala({ forma, setForma }: { forma: boolean; setForma: (v: boolean) => void }) {
   const chips = usePolegar<HTMLDivElement>('[aria-checked="true"]', [forma], "pilula");
   return (
-    <div ref={chips.caixa} role="radiogroup" aria-label="Escala" style={{ position: "relative", display: "flex", gap: 6 }}>
+    <div ref={chips.caixa} className={c.pilulas} role="radiogroup" aria-label="Escala">
       {chips.polegar}
-      {[false, true].map(v => (
-        <button key={String(v)} type="button" role="radio" aria-checked={forma === v} onClick={() => setForma(v)}
-          style={{ position: "relative", zIndex: 1, fontSize: 12.5, fontWeight: 600, borderRadius: 99, padding: "5px 11px", cursor: "pointer",
-            border: `1px solid ${forma === v ? "transparent" : "var(--line2)"}`, background: "transparent",
-            color: forma === v ? "var(--ink)" : "var(--ink3)", transition: "color var(--t2) ease, border-color var(--t2) ease" }}>{v ? "Forma (÷ máximo)" : "Valores"}</button>
+      {[false, true].map(f => (
+        <button key={String(f)} type="button" role="radio" aria-checked={forma === f} className={c.pilula} onClick={() => setForma(f)}>
+          {f ? "Forma" : "Valores"}
+        </button>
       ))}
     </div>
   );
 }
 
-// ---------------------------------------------------------------- escolha
-
-function Escolher({ fichas, ids, mudar }: { fichas: Ficha[]; ids: string[]; mudar: (ids: string[]) => void }) {
-  const { conta } = useSessao();
-  const canais = [...new Set(fichas.map(f => f.canal))];
-  const [canal, setCanal] = useState<string | null>(null);
-  // as que chegaram marcadas (o "Comparar com outras lives" da página da live) ficam no topo,
-  // senão a live marcada some lá embaixo da lista; as marcadas depois não mudam de lugar
-  const [chegaram] = useState(() => new Set(ids));
-  const lista = fichas.filter(f => !canal || f.canal === canal).slice().reverse()
-    .sort((x, y) => Number(chegaram.has(y.id)) - Number(chegaram.has(x.id)));
-  const cheio = ids.length >= MAX;
-  return (
-    <Painel titulo="Lives acompanhadas" sub={`marque de 2 a ${MAX} · só entram lives que já acabaram`}
-      direita={
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {[null, ...canais].map(c => (
-            <button key={c ?? "todas"} type="button" onClick={() => setCanal(c)}
-              style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 99, padding: "5px 11px", cursor: "pointer",
-                border: `1px solid ${canal === c ? "var(--lineH)" : "var(--line2)"}`, background: canal === c ? "var(--surface)" : "transparent",
-                color: canal === c ? "var(--ink)" : "var(--ink3)" }}>{c ?? "Todos os canais"}</button>
-          ))}
-        </div>
-      }>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 290, overflowY: "auto" }}>
-        {lista.map(f => {
-          const i = ids.indexOf(f.id);
-          const marcada = i >= 0;
-          const bloqueada = !marcada && cheio;
-          return (
-            <label key={f.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 12px", borderRadius: "var(--r1)",
-              border: `1px solid ${marcada ? "var(--lineH)" : "var(--div)"}`, cursor: bloqueada ? "not-allowed" : "pointer", opacity: bloqueada ? 0.5 : 1 }}>
-              <input type="checkbox" checked={marcada} disabled={bloqueada}
-                onChange={() => mudar(marcada ? ids.filter(x => x !== f.id) : [...ids, f.id])} />
-              <span style={{ width: 10, height: 10, borderRadius: "50%", flex: "0 0 10px", background: marcada ? CORES_COMPARAR[i] : "transparent", border: marcada ? "none" : "1px solid var(--line2)" }} />
-              <span className="mono tnum" style={{ fontSize: 12, color: "var(--ink3)", width: 92, flex: "0 0 92px" }}>{dataHora(f.inicio, conta.tz)}</span>
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13.5, fontWeight: 600 }}>{nomeLive(f.titulo)}</span>
-              <span className={s.mono12} style={{ whiteSpace: "nowrap" }} title={f.trecho_n && f.link ? origemTrecho(f.trecho_n, f.link.comecou_como, 60) : undefined}>
-                {f.canal}{f.trecho_n && f.link ? ` · ${origemTrecho(f.trecho_n, f.link.comecou_como, 18)}` : ""}{f.curta ? " · curta" : f.parcial ? " · acompanhada em parte" : ""}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </Painel>
-  );
-}
-
-/** Legenda fixa no topo dos gráficos: cor → live. */
-function Legenda({ fichas }: { fichas: Ficha[] }) {
-  const { conta } = useSessao();
-  return (
-    <div style={{ position: "sticky", top: 64, zIndex: 2, display: "flex", gap: 8, flexWrap: "wrap", padding: "10px 12px", borderRadius: "var(--r2)",
-      background: "var(--surface)", border: "1px solid var(--line)", boxShadow: "0 4px 14px rgba(0,0,0,.12)" }}>
-      {fichas.map((f, i) => (
-        <Link key={f.id} to={`/yt/lives/${f.id}`} style={{ display: "flex", alignItems: "center", gap: 7, textDecoration: "none", color: "var(--ink)",
-          border: "1px solid var(--line2)", borderRadius: 99, padding: "4px 11px", minWidth: 0, maxWidth: "100%" }}>
-          <span style={{ width: 12, height: 4, borderRadius: 2, background: CORES_COMPARAR[i], flex: "0 0 12px" }} />
-          <span style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeLive(f.titulo, 1)}</span>
-          <span className="mono" style={{ fontSize: 11, color: "var(--ink3)", whiteSpace: "nowrap" }} title={f.trecho_n && f.link ? origemTrecho(f.trecho_n, f.link.comecou_como, 60) : undefined}>{dataHora(f.inicio, conta.tz)}{f.trecho_n ? ` · ${f.trecho_n}ª parte` : ""}</span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- números por pilar
-
-function Tabela({ c }: { c: Comparacao }) {
-  const { fichas } = c;
-  const def = new Map(c.metricas.map(m => [m.chave, m]));
-  const lider = (m: MetricaDef) => {
-    const vals = fichas.filter(f => !foraDoRanking(f, m)).map(f => f.valores[m.chave] as number);
-    // empate geral (todas em 0, por exemplo) não tem destaque
-    return vals.length > 1 && Math.max(...vals) > Math.min(...vals) ? Math.max(...vals) : null;
-  };
-  const cols = `minmax(170px,1.4fr) repeat(${fichas.length}, minmax(100px,1fr))`;
-  const linha = (m: MetricaDef) => {
-    const top = lider(m);
-    return (
-      <div key={m.chave} style={{ display: "grid", gridTemplateColumns: cols, gap: 12, padding: "8px 0", borderTop: "1px solid var(--div)", alignItems: "baseline" }}>
-        <span style={{ fontSize: 13.5, color: "var(--ink2)" }}><Dica sublinhar texto={m.descricao}>{m.rotulo}</Dica></span>
-        {fichas.map((f, i) => {
-          const fora = foraDoRanking(f, m);
-          const v = f.valores[m.chave];
-          const e = !fora && top != null && v === top;
-          return (
-            <span key={f.id} className="tnum" title={fora ?? undefined}
-              style={{ fontSize: 14, fontWeight: e ? 800 : 500, color: fora && m.escopo !== "contexto" ? "var(--ink4)" : "var(--ink)", display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: "50%", background: CORES_COMPARAR[i], flex: "0 0 8px", opacity: e ? 1 : 0 }} />
-              {valorMetrica(v, m.formato)}
-            </span>
-          );
-        })}
-      </div>
-    );
-  };
-  return (
-    <div style={{ overflowX: "auto" }}>
-      <div style={{ minWidth: 170 + 100 * fichas.length }}>
-        {PILARES.map(p => {
-          // apoio: só a linha que alguma live tem (nada de "R$ 0,00" em todas)
-          const ms = p.chaves.map(k => def.get(k))
-            .filter((m): m is MetricaDef => !!m && (!p.soComValor || fichas.some(f => f.valores[m.chave])));
-          return ms.length ? (
-            <div key={p.titulo} style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 2 }}>{p.titulo}</div>
-              {ms.map(linha)}
-            </div>
-          ) : null;
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- seções
-
-type Dados = { f: Ficha; d: DetalheComparacao; cor: string };
-
-function SemSerie({ texto }: { texto: ReactNode }) {
-  return <div style={{ fontSize: 13, color: "var(--ink3)", padding: "8px 0" }}>{texto}</div>;
-}
-
-function Audiencia({ ds }: { ds: Dados[] }) {
-  const [forma, setForma] = useState(false);
-  const tMax = Math.max(60, ...ds.map(x => x.d.serie!.t[x.d.serie!.t.length - 1]));
-  const linhas: Linha[] = ds.map(({ d, cor }) => {
-    const ys = d.serie!.esp;
-    const m = Math.max(0, ...ys.filter((v): v is number => v != null));
-    return { cor, xs: d.serie!.t, ys: forma ? ys.map(v => (v == null || !m ? v : v / m)) : ys };
+function mediaMovel(vs: (number | null)[], k: number) {
+  return vs.map((_, i) => {
+    const jan = vs.slice(Math.max(0, i - k + 1), i + 1).filter((x): x is number => x != null);
+    return vs[i] == null || !jan.length ? null : jan.reduce((a, b) => a + b, 0) / jan.length;
   });
-  return (
-    <Painel titulo="Espectadores ao longo da live" sub={forma ? "cada curva dividida pelo próprio pico: compara a forma, não o tamanho" : "espectadores simultâneos, média de cada minuto · as curvas começam juntas no início de cada live"}
-      direita={<Escala forma={forma} setForma={setForma} />}>
-      <Linhas linhas={linhas} xMax={tMax} xTicks={ticksTempo(tMax)} yFmt={v => (forma ? fmtN(v * 100) + "%" : fmtN(v))} yMax={forma ? 1 : undefined} />
-    </Painel>
-  );
 }
 
-function Conversa({ ds }: { ds: Dados[] }) {
-  const [forma, setForma] = useState(false);
-  const tMax = Math.max(60, ...ds.map(x => x.d.serie!.t[x.d.serie!.t.length - 1]));
+const porMaximo = (ys: (number | null)[]) => {
+  const m = Math.max(0, ...ys.filter((y): y is number => y != null));
+  return ys.map(y => (y == null || !m ? y : y / m));
+};
 
-  const mpm: Linha[] = ds.map(({ d, cor }) => {
-    const ys = mediaMovel(d.serie!.mpm, 3);
-    const m = Math.max(0, ...ys.filter((v): v is number => v != null));
-    return { cor, xs: d.serie!.t, ys: forma ? ys.map(v => (v == null || !m ? v : v / m)) : ys };
+type Curvas = { es: Escolhida[]; tMax: number; tH: number | null; setTH: (t: number | null) => void; foco: string | null };
+
+/** O cartão de uma curva: espera a primeira live chegar e desenha as que já chegaram. */
+function CartaoCurva({ titulo, sub, subForma, es, tMax, tH, setTH, foco, valores, vFmt, H }: Curvas & {
+  titulo: string; sub?: string; subForma: string; valores: (d: NonNullable<DetalheComparacao["serie"]>) => (number | null)[];
+  vFmt: (v: number) => string; H?: number;
+}) {
+  const [forma, setForma] = useState(false);
+  const com = es.filter(e => e.d?.serie);
+  const linhas: Linha[] = com.map(e => {
+    const ys = valores(e.d!.serie!);
+    return { id: e.f.id, nome: nomeLive(e.f.titulo, 1), cor: e.cor, xs: e.d!.serie!.t, ys: forma ? porMaximo(ys) : ys };
   });
+  const pct = (x: number) => fmtN(x * 100) + "%";
   return (
-    <>
-      <Painel titulo="Mensagens por minuto" sub={forma ? "cada curva dividida pelo próprio máximo" : "média móvel de 3 minutos"} direita={<Escala forma={forma} setForma={setForma} />}>
-        <Linhas linhas={mpm} xMax={tMax} xTicks={ticksTempo(tMax)} yFmt={v => (forma ? fmtN(v * 100) + "%" : fmtN(v))} yMax={forma ? 1 : undefined} H={240} />
-      </Painel>
-      <Picos ds={ds} tMax={tMax} />
-    </>
+    <Cartao titulo={titulo} sub={forma ? subForma : sub} direita={<Escala forma={forma} setForma={setForma} />}>
+      {linhas.length
+        ? <Linhas linhas={linhas} xMax={tMax} H={H} tH={tH} setTH={setTH} foco={foco}
+            yFmt={forma ? pct : x => fmtN(x)} vFmt={forma ? pct : vFmt} yMax={forma ? 1 : undefined} />
+        : es.some(e => e.lendo) ? <Osso h={H ? H * 0.62 : 170} r={8} /> : <div className={v.sub}>Sem leitura nestas lives.</div>}
+    </Cartao>
   );
 }
 
 /** Uma faixa por live, com os picos de reação no tempo (tamanho = força). */
-function Picos({ ds, tMax }: { ds: Dados[]; tMax: number }) {
-  const x = (t: number) => (100 * t) / tMax;
+function Picos({ es, tMax, tH, setTH, foco }: Curvas) {
+  const x = (t: number) => (100 * t) / (tMax || 1);
+  const mover = (e: EventoPonteiro<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setTH(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * tMax / 60) * 60);
+  };
+  const com = es.filter(e => e.d?.serie);
   return (
-    <Painel titulo="Picos de reação no tempo" sub="cada ponto é uma janela de 60 s em que o chat passou do limiar de detecção · maior = mais forte">
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {ds.map(({ f, d, cor }) => {
-          const picos = d.momentos.filter(m => m.tipo === "pico_chat");
-          const t = d.serie!.t;
-          return (
-            <div key={f.id} style={{ display: "grid", gridTemplateColumns: "170px minmax(0,1fr) 70px", gap: 12, alignItems: "center" }}>
-              <span style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeLive(f.titulo, 1)}</span>
-              <div style={{ position: "relative", height: 26 }}>
-                <div style={{ position: "absolute", left: `${x(t[0])}%`, width: `${x(t[t.length - 1]) - x(t[0])}%`, top: 12, height: 2, background: cor, opacity: 0.35, borderRadius: 1 }} />
-                {picos.map((m, i) => {
-                  const r = 5 + Math.min(m.magnitude, 14);
-                  return <span key={i} title={`${hhmm(m.t)} · ${fmtN(m.magnitude, 1)} σ`} style={{ position: "absolute", left: `calc(${x(m.t)}% - ${r / 2}px)`, top: 13 - r / 2, width: r, height: r, borderRadius: "50%", background: cor, opacity: 0.85 }} />;
-                })}
+    <Cartao titulo="Picos de reação no tempo" sub="maior = mais forte">
+      {!com.length && (es.some(e => e.lendo) ? <EsqLinhas n={es.length} /> : <div className={v.sub}>Sem leitura nestas lives.</div>)}
+      {com.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          {com.map(({ f, d, cor }) => {
+            const picos = d!.momentos.filter(m => m.tipo === "pico_chat");
+            const t = d!.serie!.t;
+            return (
+              <div key={f.id} className={c.picoLinha} data-apagada={(foco && foco !== f.id) || undefined}>
+                <span className={c.picoNome}><i style={{ background: cor }} /><span>{nomeLive(f.titulo, 1)}</span></span>
+                <div className={c.trilho} onPointerMove={mover} onPointerLeave={() => setTH(null)}>
+                  <span className={c.base} style={{ left: `${x(t[0])}%`, width: `${x(t[t.length - 1]) - x(t[0])}%`, background: cor }} />
+                  {picos.map((m, k) => {
+                    const r = 6 + Math.min(m.magnitude, 14);
+                    return <span key={k} className={c.pico} title={`${hhmm(m.t)} de live · ${fmtN(m.magnitude, 1)} σ`}
+                      style={css({ left: `${x(m.t)}%`, width: r, height: r, background: cor, "--k": k })} />;
+                  })}
+                  {tH != null && <span className={c.miraV} style={{ left: `${x(tH)}%` }} />}
+                </div>
+                <span className={c.picoN}>{picos.length} {picos.length === 1 ? "pico" : "picos"}</span>
               </div>
-              <span className="tnum" style={{ fontSize: 12.5, color: "var(--ink3)", textAlign: "right" }}>{picos.length} {picos.length === 1 ? "pico" : "picos"}</span>
-            </div>
-          );
-        })}
-        <div style={{ display: "grid", gridTemplateColumns: "170px minmax(0,1fr) 70px", gap: 12 }}>
-          <span />
-          <div className="mono" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--ink4)" }}>
-            {ticksTempo(tMax).map(tk => <span key={tk.x}>{tk.label}</span>)}
+            );
+          })}
+          <div className={c.picoLinha} style={{ paddingTop: 0 }}>
+            <span />
+            <div className={c.eixo}>{ticksTempo(tMax).map(tk => <span key={tk.x} style={{ left: `${x(tk.x)}%` }}>{tk.label}</span>)}</div>
+            <span />
           </div>
         </div>
-      </div>
-    </Painel>
+      )}
+    </Cartao>
+  );
+}
+
+// ---------------------------------------------------------------- ir aos resultados
+
+/**
+ * Com a lista aberta, a comparação nasce abaixo da tela e ninguém via que ela
+ * tinha aparecido (21/12/2026). A pílula fica presa no pé da tela enquanto os
+ * resultados estão lá embaixo e some quando eles chegam.
+ */
+function IrAosResultados({ alvo }: { alvo: RefObject<HTMLDivElement> }) {
+  const [longe, setLonge] = useState(false);
+  useEffect(() => {
+    const el = alvo.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setLonge(!e.isIntersecting && e.boundingClientRect.top > 0),
+      { rootMargin: "0px 0px -12% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [alvo]);
+  const { montado, saindo } = usePresenca(longe, 200);
+  const ir = () => alvo.current?.scrollIntoView({ block: "start", behavior: semMovimento() ? "auto" : "smooth" });
+  return (
+    <div className={c.irAncora}>
+      {montado && (
+        <button type="button" className={`botao-escuro ${c.ir}`} data-saindo={saindo || undefined} tabIndex={saindo ? -1 : undefined} onClick={ir}>
+          Ver comparação
+          <svg viewBox="0 0 14 14" aria-hidden><path d="M7 2.5v8.5M3 7.5l4 4 4-4" /></svg>
+        </button>
+      )}
+    </div>
   );
 }
 
 // ---------------------------------------------------------------- página
 
+const caminho = (id: string | null | undefined) => (id ? `/comparar?ids=${encodeURIComponent(id)}` : null);
+
 export function Comparar() {
-  useCrumbs([{ label: "Comparar transmissões" }]);
+  useCrumbs([]);
+  const temFama = useTemFama();
   const [q, setQ] = useSearchParams();
-  const ids = (q.get("ids") ?? "").split(",").filter(Boolean).slice(0, MAX);
-  const mudar = (novos: string[]) => setQ(novos.length ? { ids: novos.join(",") } : {}, { replace: true });
+  const vagas = lerVagas(q.get("ids"));
+  const ids = vagas.filter((x): x is string => !!x);
+  const mudar = (vs: (string | null)[]) => {
+    const t = escreverVagas(vs);
+    setQ(t ? { ids: t } : {}, { replace: true });
+  };
+
   const lista = useApi<ListaFichas>("/fichas");
-  const comp = useApi<Comparacao>(ids.length >= 2 ? `/comparar?ids=${encodeURIComponent(ids.join(","))}` : null);
-  const c = ids.length >= 2 ? comp.dados : null;
-  const ds: Dados[] = c ? c.fichas.map((f, i) => ({ f, d: c.detalhes[f.id], cor: CORES_COMPARAR[i] })) : [];
-  const comSerie = ds.filter(x => x.d?.serie);
+  const porId = useMemo(() => new Map((lista.dados?.fichas ?? []).map(f => [f.id, f])), [lista.dados]);
+  // uma leitura por vaga: cada curva chega sozinha e fica guardada
+  const leituras = [useApi<Comparacao>(caminho(vagas[0])), useApi<Comparacao>(caminho(vagas[1])),
+    useApi<Comparacao>(caminho(vagas[2])), useApi<Comparacao>(caminho(vagas[3]))];
+
+  const es: Escolhida[] = vagas.flatMap((id, i) => {
+    const f = id ? porId.get(id) : undefined;
+    if (!id || !f) return [];
+    const l = leituras[i];
+    return [{ f, cor: CORES_COMPARAR[i], d: l.dados?.detalhes[id] ?? null, lendo: !l.dados && !l.erro }];
+  });
+
+  const [aberta, setAberta] = useState(() => ids.length < 2);
+  const [busca, setBusca] = useState("");
+  const campo = useRef<HTMLInputElement>(null);
+  const [focoBruto, setFoco] = useState<string | null>(null);
+  const foco = focoBruto && ids.includes(focoBruto) ? focoBruto : null;
+  const [tH, setTH] = useState<number | null>(null);
+
+  const tirar = (id: string) => mudar(vagas.map(x => (x === id ? null : x)));
+  const marcar = (id: string) => {
+    if (vagas.includes(id)) return tirar(id);
+    const vs = [...vagas];
+    const livre = vs.indexOf(null);
+    if (livre >= 0) vs[livre] = id;
+    else if (vs.length < MAX) vs.push(id);
+    else return;
+    mudar(vs);
+  };
+  const abrir = () => {
+    setAberta(true);
+    // espera a lista começar a abrir para levar a tela até ela
+    requestAnimationFrame(() => {
+      campo.current?.focus({ preventScroll: true });
+      document.getElementById("comparar-escolha")?.scrollIntoView({ block: "nearest", behavior: semMovimento() ? "auto" : "smooth" });
+    });
+  };
+
+  const dois = es.length >= 2;
+  const tMax = Math.max(60, ...es.map(e => (e.d?.serie ? e.d.serie.t[e.d.serie.t.length - 1] : 0)));
+  const revelar = useRevelar<HTMLDivElement>([dois]);
+  const poucas = !!lista.dados && lista.dados.fichas.length < 2;
+  const curvas: Curvas = { es, tMax, tH, setTH, foco };
 
   return (
-    <div className={`${s.pagina} view-in`}>
-      <div className={s.conteudo}>
-        <div style={{ padding: "36px 0 18px" }}>
-          <h1 className={s.h1}>Comparar transmissões</h1>
-          <p style={{ margin: 0, fontSize: 15, color: "var(--ink2)", maxWidth: "70ch", textWrap: "pretty" }}>
-            Duas a quatro lives acompanhadas, seção por seção. As curvas começam juntas: o eixo é o tempo desde o início de cada transmissão.
-          </p>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: 40 }}>
-          {lista.erro && <div className={s.erroCaixa}>{lista.erro.message}</div>}
-          {!lista.dados && !lista.erro && <EsqLinhas n={6} />}
-          {lista.dados && <Escolher fichas={lista.dados.fichas} ids={ids} mudar={mudar} />}
-          {ids.length < 2 && <div className={s.vazioLista}>Marque pelo menos duas lives para comparar.</div>}
-          {comp.erro && ids.length >= 2 && <div className={s.erroCaixa}>{comp.erro.message}</div>}
-          {ids.length >= 2 && !c && !comp.erro && <Carregando texto="Comparando…" />}
-          {c && (
-            <>
-              <Legenda fichas={c.fichas} />
-              <Painel titulo="Números-chave" sub="o ponto colorido marca o maior valor · valor em cinza fica fora da comparação (passe o mouse para ver por quê)">
-                <Tabela c={c} />
-              </Painel>
-
-              <Secao titulo="Audiência" />
-              {comSerie.length ? <Audiencia ds={comSerie} /> : <SemSerie texto="Sem leitura de audiência nestas lives." />}
-
-              <Secao titulo="Conversa e momentos" />
-              {comSerie.length ? <Conversa ds={comSerie} /> : <SemSerie texto="Sem série de chat nestas lives." />}
-            </>
-          )}
-        </div>
+    <div className={v.pagina}>
+      <div className={v.titulo}>
+        <h1>Comparar</h1>
+        {!poucas && (
+          <div className={v.acoes}>
+            <button type="button" className="botao-claro" aria-expanded={aberta} aria-controls="comparar-escolha" onClick={() => (aberta ? setAberta(false) : abrir())}>
+              Escolher lives<span className={c.seta} aria-hidden>▾</span>
+            </button>
+            {temFama && dois && (
+              <button type="button" className="botao-escuro" onClick={() => perguntarFama("O que mais diferencia estas lives?", es.map(e => e.f.id))}>Perguntar à Fama</button>
+            )}
+          </div>
+        )}
       </div>
+
+      {lista.erro && <div className={v.cartao} style={{ padding: 16 }}>Não consegui ler as lives: {lista.erro.message}</div>}
+      {poucas
+        ? <section className={v.cartao}><Vazio icone="comparar">Com duas lives acompanhadas, elas aparecem aqui lado a lado.</Vazio></section>
+        : (
+          <>
+            <Vagas vagas={vagas} porId={porId} carregou={!!lista.dados} tirar={tirar} abrir={abrir} foco={foco} setFoco={setFoco} />
+            {lista.dados
+              ? <Escolha fichas={lista.dados.fichas} vagas={vagas} marcar={marcar} aberta={aberta} busca={busca} setBusca={setBusca} campo={campo} />
+              : !lista.erro && <section className={v.cartao}><EsqLinhas n={6} /></section>}
+          </>
+        )}
+
+      {dois && lista.dados && <IrAosResultados alvo={revelar} />}
+      {dois && lista.dados && (
+        <div ref={revelar} className={c.resultados}>
+          <Numeros es={es} metricas={lista.dados.metricas} foco={foco} setFoco={setFoco} />
+          <Secao titulo="Audiência" />
+          <CartaoCurva {...curvas} titulo="Espectadores ao longo da live" subForma="cada curva dividida pelo próprio pico"
+            valores={sr => sr.esp} vFmt={x => fmtN(x)} />
+          <Secao titulo="Conversa" />
+          <CartaoCurva {...curvas} titulo="Mensagens por minuto" sub="média de 3 minutos" subForma="cada curva dividida pelo próprio máximo"
+            valores={sr => mediaMovel(sr.mpm, 3)} vFmt={x => fmtN(x, x < 10 ? 1 : 0)} H={240} />
+          <Picos {...curvas} />
+        </div>
+      )}
     </div>
   );
 }
+

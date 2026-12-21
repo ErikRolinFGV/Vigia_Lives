@@ -22,7 +22,7 @@ import statistics
 from . import dossie, secoes, trechos
 from .transmissoes import LIMIAR_PARCIAL, lives_do_canal, serie as serie_live
 
-VERSAO = "ficha-v1"
+VERSAO = "ficha-v2"
 JANELA_MINIMA = 15 * 60
 
 # chave, grupo, rotulo, formato, escopo, descricao
@@ -32,6 +32,8 @@ METRICAS = [
     # nomes e descricoes para leigos, iguais aos da pagina da live (07/12/2026); a Fama le os mesmos
     ("pico", "audiencia", "Pico de espectadores", "int", "total", "O maior número de pessoas assistindo ao mesmo tempo, no tempo acompanhado."),
     ("media", "audiencia", "Média de espectadores", "int", "taxa", "Quantas pessoas assistiam, em média, a cada minuto da live."),
+    ("ao_fim", "audiencia", "Espectadores no fim", "int", "total", "Quantas pessoas assistiam na última leitura de audiência da live."),
+    ("pico_em", "audiencia", "Tempo até o pico", "dur", "contexto", "Quanto tempo depois do início da live veio o pico de espectadores."),
     ("crescimento", "audiencia", "Crescimento da audiência", "x", "taxa", "Espectadores no fim ÷ espectadores no começo (média dos primeiros e dos últimos minutos acompanhados). Acima de 1× a audiência cresceu."),
     ("mensagens", "conversa", "Mensagens no chat", "int", "total", "Mensagens escritas no chat durante a live, sem contar as ações da moderação."),
     ("pessoas", "conversa", "Escreveram no chat", "int", "total", "Pessoas diferentes que mandaram pelo menos uma mensagem no chat."),
@@ -46,6 +48,8 @@ METRICAS = [
     ("novos_membros", "apoio", "Novos membros", "int", "total", "Pessoas que viraram membro do canal durante a live."),
     ("enquetes", "comunidade", "Enquetes", "int", "total", "Enquetes abertas no chat durante a live."),
     ("views_24h", "depois", "Visualizações em 24 h", "int", "video", "Visualizações do vídeo 24 horas depois do fim da live."),
+    ("views_7d", "depois", "Visualizações em 7 dias", "int", "video", "Visualizações do vídeo 7 dias depois do fim da live."),
+    ("curtidas_24h", "depois", "Curtidas em 24 h", "int", "video", "Curtidas do vídeo 24 horas depois do fim da live."),
     ("comentarios_24h", "depois", "Comentários em 24 h", "int", "video", "Comentários do vídeo 24 horas depois do fim da live."),
     ("duracao", "coleta", "Duração no ar", "dur", "contexto", "Do início ao fim da transmissão."),
     ("acompanhada", "coleta", "Live acompanhada", "pct1", "contexto", "Quanto do tempo da live a Lively acompanhou."),
@@ -99,7 +103,7 @@ def _categoria(con, video_id):
 
 
 def _pos(con, video_id, rotulo):
-    return con.execute("SELECT views, comentarios FROM video_snapshot WHERE video_id=? AND fase='pos' AND rotulo=?",
+    return con.execute("SELECT views, comentarios, likes FROM video_snapshot WHERE video_id=? AND fase='pos' AND rotulo=?",
                        (video_id, rotulo)).fetchone()
 
 
@@ -112,6 +116,11 @@ def calcular(con, video_id, resumo):
     esp = [v for v in (s["esp"] if s else []) if v is not None]
     a = m["apoio"]
     pos24 = _pos(con, video_id, "+24 h")
+    pos7 = _pos(con, video_id, "+7 d")
+    # o minuto do pico e a ultima leitura, como na pagina da live (secoes.momentos)
+    lidos = [(x, i) for i, x in enumerate(s["esp"]) if x is not None] if s else []
+    pico_i = max(lidos)[1] if lidos else None
+    fim_i = lidos[-1][1] if lidos else None
     mod = secoes.moderacao(con, video_id, "publica")
     cat_id, cat = _categoria(con, video_id)
     pico = m["pico"]
@@ -122,6 +131,8 @@ def calcular(con, video_id, resumo):
     v = {
         "pico": pico,
         "media": round(statistics.fmean(esp)) if esp else None,
+        "ao_fim": s["esp"][fim_i] if fim_i is not None else None,
+        "pico_em": s["t"][pico_i] if pico_i is not None else None,
         "crescimento": round(m["esp_fim"] / m["esp_ini"], 2) if s and m.get("esp_ini") and m.get("esp_fim") else None,
         "mensagens": m["mensagens"],
         "pessoas": m["pessoas"],
@@ -136,6 +147,8 @@ def calcular(con, video_id, resumo):
         "novos_membros": a["novos_membros"],
         "enquetes": sum(1 for e in secoes.comunidade(con, video_id, "publica")["enquetes"]),
         "views_24h": pos24["views"] if pos24 else None,
+        "views_7d": pos7["views"] if pos7 else None,
+        "curtidas_24h": pos24["likes"] if pos24 else None,
         "comentarios_24h": pos24["comentarios"] if pos24 else None,
         "duracao": m["duracao_s"],
         "acompanhada": m["acompanhada"],

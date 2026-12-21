@@ -83,6 +83,7 @@ const ICONE: Record<string, ReactNode> = {
   inicio: <path d="M3 8l6-5 6 5v7H11v-4H7v4H3z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />,
   canais: <><rect x="2" y="4" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M7.5 7v4l3.5-2z" fill="currentColor" /></>,
   acervo: <><rect x="2" y="3" width="14" height="4" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M3 7v7.5h12V7M7 10h4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
+  comparar: <path d="M4 14.5V9M9 14.5V4M14 14.5v-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />,
   agenda: <><rect x="2.5" y="3.5" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M2.5 7.5h13M6 2v3M12 2v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><rect x="5.5" y="10" width="2.5" height="2.5" rx=".5" fill="currentColor" /></>,
   guia: <><path d="M9 4.5C7.5 3.3 5.3 3 2.5 3.2v10.6c2.8-.2 5 .1 6.5 1.3 1.5-1.2 3.7-1.5 6.5-1.3V3.2C12.7 3 10.5 3.3 9 4.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M9 4.5v10.6" stroke="currentColor" strokeWidth="1.5" /></>,
   relatorios: <><path d="M5 2.5h6l3 3v10H5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M7.5 9.5h4M7.5 12.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></>,
@@ -204,7 +205,8 @@ export function AppLayout() {
             <Item to="/yt/inicio" icone="inicio" rotulo="Início" ativo={em("/yt/inicio")} conta={nColetas} />
             <Item to="/yt/canais" icone="canais" rotulo="Canais" ativo={em("/yt/canais") || em("/yt/lives")} />
             <Item to="/yt/agenda" icone="agenda" rotulo="Agenda" ativo={em("/yt/agenda")} />
-            <Item to="/yt/acervo" icone="acervo" rotulo="Acervo" ativo={em("/yt/acervo") || em("/yt/comparar")} />
+            <Item to="/yt/acervo" icone="acervo" rotulo="Acervo" ativo={em("/yt/acervo")} />
+            <Item to="/yt/comparar" icone="comparar" rotulo="Comparar" ativo={em("/yt/comparar")} />
             {temFama && <Item to="/yt/relatorios" icone="relatorios" rotulo="Relatórios" ativo={em("/yt/relatorios")} />}
             <div className={s.sep} />
             <Item to="/yt/guia" icone="guia" rotulo="Guia" ativo={em("/yt/guia")} />

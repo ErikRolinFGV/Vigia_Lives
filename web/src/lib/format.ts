@@ -18,7 +18,8 @@ export function hhmm(s: number): string {
 /** Duração legível: "1h51", "33 min". */
 export function duracao(s: number | null | undefined): string {
   if (s == null) return "—";
-  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  // arredonda o total, não só os minutos: 2h59min40s é "3h00", não "2h60"
+  const tot = Math.round(s / 60), h = Math.floor(tot / 60), m = tot % 60;
   if (h === 0) return `${m} min`;
   return `${h}h${String(m).padStart(2, "0")}`;
 }
