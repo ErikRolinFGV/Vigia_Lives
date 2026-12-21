@@ -348,6 +348,16 @@ def migrar(con):
     # video_id, e sem o indice cada leitura varria o log inteiro (42 mil linhas
     # em 11/12/2026; a lista da CazeTV fazia isso 140 vezes por abertura)
     con.execute("CREATE INDEX IF NOT EXISTS idx_coleta_video ON coleta_log(video_id, chamado_em)")
+    # momentos que a propria conta marca numa live (api/marcados.py, 20/12/2026):
+    # nome, descricao e, se quiser, o fim. Segundos desde o inicio do VIDEO, nao
+    # da parte: dividir o link de novo nao move o momento. So a conta ve.
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS momento_marcado (
+        id INTEGER PRIMARY KEY, usuario TEXT NOT NULL, video_id TEXT NOT NULL,
+        ini_s INTEGER NOT NULL, fim_s INTEGER, aberto INTEGER NOT NULL DEFAULT 0,
+        nome TEXT NOT NULL, descricao TEXT, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS momento_marcado_live ON momento_marcado (usuario, video_id, ini_s);
+    """)
     con.commit()
 
 

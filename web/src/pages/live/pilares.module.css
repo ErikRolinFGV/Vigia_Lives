@@ -147,6 +147,11 @@
 .legMarcas span { display: inline-flex; align-items: center; gap: 6px; }
 .legBola { width: 10px; height: 10px; border-radius: 50%; background: var(--ink3); }
 .legQuad { width: 9px; height: 9px; border-radius: 2px; border: 2px solid var(--msg); background: var(--surface); }
+.legBandeira { width: 11px; height: 9px; background: var(--marca); clip-path: polygon(0 0, 100% 0, 72% 50%, 100% 100%, 0 100%); }
+/* os momentos que a conta marcou, depois dos detectados */
+.marcados { display: flex; flex-direction: column; gap: 2px; }
+.marcados[data-depois] { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--div); }
+.semMomentos { font-size: 13.5px; color: var(--ink3); padding: 4px 0; text-wrap: pretty; }
 /* o item a que o clique levou pisca por um instante */
 .momento[data-destaque], .enquete[data-destaque] { animation: destaque 2.2s ease-out; }
 @keyframes destaque {

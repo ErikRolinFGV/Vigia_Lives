@@ -5,7 +5,7 @@
 import { BotaoYouTube, HistoriaLive } from "../../components/Ligacoes";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { LiveDetalhe, Serie } from "../../api/types";
+import type { LiveDetalhe, MomentoMarcado, Serie } from "../../api/types";
 import { SerieChart } from "../../components/charts";
 import { hhmm, n, nomeLive, dataCurta } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
@@ -16,6 +16,10 @@ import { MarcarMudanca } from "../../components/MarcarMudanca";
 import { PararLiveModal } from "../../components/ModaisCanal";
 import { Contador } from "../../components/Contador";
 import { useHoverSync } from "../../components/blocos";
+import { ListaMarcados, MarcarAgora, MarcarMomento, MarcasMarcados, perguntaMarcado, useMarcados } from "../../components/Marcados";
+import { px } from "../../lib/chart";
+import { perguntarFama, useRelogio } from "./Pilares";
+import { useTemFama } from "./useRelatorio";
 
 const COTA_DIA = 10000;
 const PASSO_REPLAY_MS = 2400;
@@ -36,6 +40,11 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
   const [parado, setParado] = useState(false);
   const [parando, setParando] = useState(false);
   const [marcando, setMarcando] = useState(false);
+  // momentos que a conta marca enquanto assiste (components/Marcados.tsx)
+  const marc = useMarcados(live.id, !replay);
+  const [marcar, setMarcar] = useState<MomentoMarcado | "novo" | null>(null);
+  const temFama = useTemFama();
+  const relogio = useRelogio(live.inicio);
   useEffect(() => { if (!replay) setLi(total - 1); }, [replay, total]);
   // a linha sob o mouse anda junto nos dois gráficos
   const hover = useHoverSync(Math.max(0, li) + 1);
@@ -85,6 +94,15 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
       {hhmm(tt[hi])} · <b style={{ color: "var(--ink)" }}>{serieV[hi] == null ? "sem leitura" : n(serieV[hi])}</b>{serieV[hi] == null ? "" : ` ${unidade}`}
     </span>
   );
+  // segundos → posição no eixo dos gráficos (o minuto da série que começa nele ou depois)
+  const xDe = (t: number, g: Parameters<typeof px>[2]) => {
+    const k = tt.findIndex(u => u >= t);
+    return px(k < 0 ? tt.length - 1 : k, tt.length, g);
+  };
+  const marcas = (g: Parameters<typeof px>[2]) => (
+    <MarcasMarcados lista={marc.lista} g={g} x={t => xDe(t, g)} relogio={relogio} ateAgora={tt[tt.length - 1]}
+      clicar={m => document.getElementById(`marcado-${m.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} />
+  );
   const valor = (c: string) => ({ fontFamily: "var(--titulo)", fontSize: 34, lineHeight: 1, fontWeight: 700, letterSpacing: "-.03em", fontVariantNumeric: "tabular-nums", color: c });
 
   return (
@@ -109,6 +127,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
             </span>
             <span style={{ marginLeft: "auto" }} />
             <BotaoYouTube url={live.url} />
+            {!replay && marc.carregou && <button type="button" className={st.botao} onClick={() => setMarcar("novo")}>Marcar momento</button>}
             {!replay && (
               <button aria-busy={parado || undefined} type="button" className={st.botao} disabled={parado} onClick={() => setParando(true)}>
                 {parado ? "Parando…" : "Parar de acompanhar esta live"}
@@ -123,6 +142,11 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
 
         {!replay && <HistoriaLive live={live} ajustar={live.pode_dividir ? () => setMarcando(true) : undefined} />}
         {marcando && <MarcarMudanca live={live} fechar={() => setMarcando(false)} />}
+        {marcar === "novo" && <MarcarAgora salvar={marc.criar} fechar={() => setMarcar(null)} />}
+        {marcar && marcar !== "novo" && live.inicio && (
+          <MarcarMomento inicio={live.inicio} serie={{ t: serie.t, esp: serie.esp }} fimLive={serie.t[fim] + 60} editar={marcar}
+            salvar={c => marc.mudar(marcar.id, c)} apagar={() => marc.apagar(marcar.id)} fechar={() => setMarcar(null)} />
+        )}
         {parando && <PararLiveModal liveId={live.id} fechar={() => setParando(false)} parado={() => { setParado(true); setParando(false); }} />}
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 16, marginBottom: 16 }}>
@@ -158,7 +182,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
               {leitura(esp, "assistindo")}
             </div>
             <div {...hover.area}>
-              <SerieChart vals={esp} times={tt} H={220} tipo="linha" cor="var(--aud)" every={every} animar={false} cabeca hoverIdx={hi} />
+              <SerieChart vals={esp} times={tt} H={220} tipo="linha" cor="var(--aud)" every={every} animar={false} cabeca hoverIdx={hi} extra={marc.lista.length ? marcas : undefined} />
             </div>
           </div>
           <div style={{ ...kpi("var(--msgT)", "var(--msgLine)"), paddingBottom: 8 }}>
@@ -167,7 +191,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
               {leitura(mpm, "mensagens")}
             </div>
             <div {...hover.area}>
-              <SerieChart vals={mpm} times={tt} H={220} tipo="barras" cor="var(--msg)" every={every} animar={false} hoverIdx={hi} />
+              <SerieChart vals={mpm} times={tt} H={220} tipo="barras" cor="var(--msg)" every={every} animar={false} hoverIdx={hi} extra={marc.lista.length ? marcas : undefined} />
             </div>
           </div>
         </div>
@@ -177,6 +201,13 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
             <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 13, flexWrap: "wrap" }}>
               <div style={{ fontFamily: "var(--titulo)", fontSize: 15.5, fontWeight: 700, letterSpacing: "-.01em" }}>Momentos até agora</div>
             </div>
+            {marc.lista.length > 0 && (
+              <div style={{ marginBottom: moms.length ? 12 : 0 }}>
+                <ListaMarcados lista={[...marc.lista].reverse()} relogio={relogio} editar={m => setMarcar(m)}
+                  acabou={m => marc.mudar(m.id, { acabou_agora: true })}
+                  perguntar={temFama ? m => perguntarFama(perguntaMarcado(m, relogio), [live.id]) : undefined} />
+              </div>
+            )}
             {moms.length ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {moms.map(m => (
@@ -189,7 +220,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
                   </div>
                 ))}
               </div>
-            ) : <div style={{ fontSize: 13.5, color: "var(--ink3)", padding: "6px 0" }}>Nenhum pico de reação ainda.</div>}
+            ) : !marc.lista.length && <div style={{ fontSize: 13.5, color: "var(--ink3)", padding: "6px 0" }}>Nenhum pico de reação ainda.</div>}
           </div>
 
           {admin && <div className={st.cartao} style={{ marginBottom: 0, padding: "18px 20px", display: "flex", flexDirection: "column", gap: 14 }}>

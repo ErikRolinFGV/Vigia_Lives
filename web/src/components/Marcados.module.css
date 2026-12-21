@@ -1,0 +1,98 @@
+/* Momentos marcados pela conta (20/12/2026): a janela de marcar, a lista e as bandeiras dos gráficos. */
+
+.janela { display: flex; flex-direction: column; gap: 12px; }
+.titulo { margin: 0; font-family: var(--titulo); font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+
+/* ---- o gráfico de escolher a hora */
+.leitura { font-size: 12.5px; color: var(--ink3); min-height: 18px; margin-bottom: -6px; }
+.leitura b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.grafico { position: relative; height: 140px; border-radius: var(--r2); background: var(--s2); border: 1px solid var(--line); overflow: hidden; }
+.svg { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.curva { fill: none; stroke: var(--aud); stroke-width: 1.6; }
+.guia { stroke: var(--ink4); stroke-width: 1; stroke-dasharray: 2 3; }
+.faixa { fill: color-mix(in srgb, var(--marca) 16%, transparent); transition: x .12s ease, width .12s ease; }
+.marco { stroke: var(--marca); stroke-width: 2.5; }
+.eixo { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink4); margin-top: -6px; font-variant-numeric: tabular-nums; }
+
+.horas { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.campo > span { font-size: 12px; font-weight: 600; color: var(--ink2); }
+.inp {
+  font: inherit; font-size: 14px; padding: 8px 10px; border-radius: var(--r1); border: 1px solid var(--line2);
+  background: var(--surface); color: var(--ink); min-width: 0;
+  transition: border-color var(--t1) ease, box-shadow var(--t2) var(--ease);
+}
+.inp:hover { border-color: var(--lineH); }
+.inp:focus { outline: 0; border-color: var(--marca); box-shadow: 0 0 0 3px color-mix(in srgb, var(--marca) 20%, transparent); }
+.inpHora { width: 112px; font-variant-numeric: tabular-nums; }
+textarea.inp { resize: vertical; min-height: 64px; line-height: 1.45; }
+.dur { font-size: 12.5px; color: var(--ink3); padding-bottom: 10px; font-variant-numeric: tabular-nums; }
+.linkFim { font: inherit; font-size: 13px; font-weight: 600; color: var(--marcaInk); background: none; border: 0; padding: 0 0 10px; cursor: pointer; }
+.linkFim:hover { text-decoration: underline; }
+
+.sugestoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -4px; }
+.sugestoes button {
+  font: inherit; font-size: 12.5px; color: var(--ink2); background: var(--surface); border: 1px solid var(--line2);
+  border-radius: 99px; padding: 4px 11px; cursor: pointer;
+  transition: border-color var(--t1) ease, color var(--t1) ease, background var(--t1) ease, transform var(--t1) var(--ease);
+}
+.sugestoes button:hover { border-color: var(--marca); color: var(--marcaInk); background: var(--marcaT); }
+.sugestoes button:active { transform: scale(.95); }
+
+/* ---- ao vivo: quando começou */
+.quando { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r1); background: var(--s3); align-self: flex-start; }
+.quando button {
+  position: relative; z-index: 1; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink3); background: transparent;
+  border: 0; border-radius: calc(var(--r1) - 2px); padding: 6px 12px; cursor: pointer; transition: color var(--t2) ease;
+}
+.quando button[aria-checked="true"] { color: var(--ink); }
+.aberto { display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13.5px; color: var(--ink2); background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; align-self: flex-start; }
+
+.acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.apagar { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--redInk); background: none; border: 0; padding: 0; cursor: pointer; }
+.apagar:hover { text-decoration: underline; }
+
+/* ---- a lista */
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.item {
+  display: grid; grid-template-columns: 24px 104px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 11px 0;
+  animation: surgir .36s var(--ease) backwards; border-radius: var(--r1);
+}
+.item + .item { border-top: 1px solid var(--div); }
+.item[data-destaque] { animation: destaqueMarcado 2.2s ease-out; }
+@keyframes destaqueMarcado { 0%, 30% { background: color-mix(in srgb, var(--marca) 14%, transparent) } 100% { background: transparent } }
+.bandeira {
+  width: 22px; height: 22px; border-radius: 50%; background: var(--marca); color: #FFFFFF; display: grid; place-items: center; margin-top: 1px;
+}
+.bandeira svg { width: 11px; height: 11px; }
+.item[data-aberto] .bandeira { animation: onda 1.8s ease-out infinite; --onda: color-mix(in srgb, var(--marca) 45%, transparent); }
+.hora { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; padding-top: 2px; white-space: nowrap; }
+.hora small { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink3); margin-top: 1px; }
+.corpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 14px; }
+.corpo b { font-weight: 600; overflow-wrap: anywhere; }
+.desc { color: var(--ink2); font-size: 13.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.agora { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--marcaInk); }
+.agora i { width: 6px; height: 6px; border-radius: 50%; background: var(--marca); animation: pulseDot 1.4s ease-in-out infinite; }
+.itemAcoes { display: flex; gap: 12px; align-items: center; white-space: nowrap; padding-top: 1px; }
+.itemAcoes a, .itemAcoes button { font: inherit; font-size: 13px; color: var(--marcaInk); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+.itemAcoes a:hover, .itemAcoes button:hover { text-decoration: underline; }
+.itemAcoes .acabou {
+  font-weight: 700; color: #FFFFFF; background: var(--marca); border-radius: 99px; padding: 4px 12px;
+  transition: filter var(--t1) ease, transform var(--t1) var(--ease);
+}
+.itemAcoes .acabou:hover { text-decoration: none; filter: brightness(1.08); }
+.itemAcoes .acabou:active { transform: scale(.95); }
+
+/* ---- nos gráficos: a faixa do intervalo e a bandeira no começo */
+.marca { cursor: pointer; }
+.marca .faixaG { fill: color-mix(in srgb, var(--marca) 11%, transparent); transition: fill var(--t2) ease; }
+.marca .hasteG { stroke: var(--marca); stroke-width: 1.6; }
+.marca .flamulaG { fill: var(--marca); transform-box: fill-box; transform-origin: left center; transition: transform var(--t2) var(--mola); animation: hastear .5s var(--mola) backwards; }
+.marca:hover .faixaG { fill: color-mix(in srgb, var(--marca) 20%, transparent); }
+.marca:hover .flamulaG { transform: scale(1.25); }
+@keyframes hastear { from { transform: scaleX(0) } }
+
+@media (max-width: 620px) {
+  .item { grid-template-columns: 24px minmax(0, 1fr); }
+  .hora, .corpo, .itemAcoes { grid-column: 2; }
+}

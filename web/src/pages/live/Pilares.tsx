@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../../api/client";
-import type { EnquetePilar, FamaEstado, LiveDetalhe, MomentoPilar, MudouPilar, Pilares, Serie } from "../../api/types";
+import type { EnquetePilar, FamaEstado, LiveDetalhe, MomentoMarcado, MomentoPilar, MudouPilar, Pilares, Serie } from "../../api/types";
 import { SerieChart, type Marca } from "../../components/charts";
 import { BarraH, useHoverSync } from "../../components/blocos";
 import { Carregando } from "../../components/Carregando";
@@ -20,6 +20,7 @@ import { useSessao } from "../../state/sessao";
 import s from "./pilares.module.css";
 import { useRelatorio, useTemFama } from "./useRelatorio";
 import { EsqSecoes } from "../../components/Esqueleto";
+import { ListaMarcados, MarcarMomento, MarcasMarcados, perguntaMarcado, useMarcados, type Marcados } from "../../components/Marcados";
 
 const GEO = 26;
 /** Onde a seção para ao rolar até ela: abaixo da barra do topo e do menu (igual ao scroll-margin-top do .bloco). */
@@ -59,13 +60,15 @@ function Conteudo({ live, serie, p, ajustar }: { live: LiveDetalhe; serie: Serie
   const { admin } = useSessao();
   const fama = useApi<FamaEstado>("/fama/estado");
   const { hash } = useLocation();
+  const marcados = useMarcados(live.id);
   // "Ver na live" do relatório chega com #secao: a página só existe depois dos números
   useEffect(() => {
     const el = hash ? document.getElementById(hash.slice(1)) : null;
     el?.scrollIntoView({ block: "start" });
   }, [hash]);
   return (
-    <SecoesLive p={p} serie={serie} comFama={!!fama.dados?.liberada} interno ajustar={ajustar}
+    // os marcados aparecem quando a lista chega (uma API de antes deles não tem a rota)
+    <SecoesLive p={p} serie={serie} comFama={!!fama.dados?.liberada} interno ajustar={ajustar} marcados={marcados.carregou ? marcados : undefined}
       coleta={admin ? <Coleta live={live} p={p} /> : null} />
   );
 }
@@ -73,8 +76,10 @@ function Conteudo({ live, serie, p, ajustar }: { live: LiveDetalhe; serie: Serie
 type Secao = { id: string; nome: string };
 
 /** A página inteira: faixa de números, menu e seções. */
-export function SecoesLive({ p, serie, comFama, interno = false, ajustar, coleta }: {
+export function SecoesLive({ p, serie, comFama, interno = false, ajustar, coleta, marcados }: {
   p: Pilares; serie: Serie | null; comFama: boolean;
+  /** os momentos que a conta marcou (só dentro da Lively; o link público não tem) */
+  marcados?: Marcados;
   /** dentro da Lively: botão do Comparar e links para as outras partes (o link público não tem essas telas) */
   interno?: boolean;
   ajustar?: () => void;
@@ -83,7 +88,8 @@ export function SecoesLive({ p, serie, comFama, interno = false, ajustar, coleta
   const relogio = useRelogio(p.inicio);
   const temSerie = !!serie && serie.t.length > 1;
   const temDepois = p.visualizacoes.pontos.length > 0 || p.visualizacoes.curtidas != null || p.visualizacoes.mudancas.length > 0;
-  const temMomentos = p.momentos.lista.length > 0;
+  // com os marcados, a seção sempre existe: é onde se marca
+  const temMomentos = p.momentos.lista.length > 0 || !!marcados;
   const temEnquetes = p.momentos.enquetes.length > 0;
   const secoes: Secao[] = [
     { id: "audiencia", nome: "Audiência" },
@@ -101,9 +107,9 @@ export function SecoesLive({ p, serie, comFama, interno = false, ajustar, coleta
     <div className={s.pagina} ref={pagina}>
       <Faixa p={p} relogio={relogio} />
       <Menu secoes={secoes} />
-      <Audiencia p={p} serie={temSerie ? serie : null} relogio={relogio} />
-      {p.conversa && <Conversa p={p} c={p.conversa} serie={temSerie ? serie : null} relogio={relogio} />}
-      {temMomentos && <Momentos id={p.id} p={p} relogio={relogio} comFama={comFama} />}
+      <Audiencia p={p} serie={temSerie ? serie : null} relogio={relogio} marcados={marcados?.lista} />
+      {p.conversa && <Conversa p={p} c={p.conversa} serie={temSerie ? serie : null} relogio={relogio} marcados={marcados?.lista} />}
+      {temMomentos && <Momentos id={p.id} p={p} relogio={relogio} comFama={comFama} serie={temSerie ? serie : null} marcados={marcados} />}
       {temEnquetes && <Enquetes lista={p.momentos.enquetes} relogio={relogio} />}
       {p.publico && <Publico u={p.publico} />}
       {temDepois && <Depois p={p} relogio={relogio} />}
@@ -287,9 +293,11 @@ function irAte(id: string) {
  * numerados e as enquetes (quadrados na base). Clicar num momento ou numa
  * enquete leva ao item na seção dele (07/12/2026).
  */
-function Grafico({ sr, vals, tipo, cor, H, unidade, relogio, momentos, enquetes = [], extras = [], trocas = [] }: {
+function Grafico({ sr, vals, tipo, cor, H, unidade, relogio, momentos, enquetes = [], extras = [], trocas = [], marcados = [] }: {
   sr: { t: number[] }; vals: (number | null)[]; tipo: "linha" | "barras"; cor: string; H: number; unidade: string;
   relogio: (t: number) => string; momentos: MomentoPilar[]; enquetes?: EnquetePilar[]; extras?: number[];
+  /** os momentos que a conta marcou: faixa do intervalo e bandeira no começo */
+  marcados?: MomentoMarcado[];
   /** troca do que o link passava: linha forte com a hora em cima */
   trocas?: number[];
 }) {
@@ -306,6 +314,9 @@ function Grafico({ sr, vals, tipo, cor, H, unidade, relogio, momentos, enquetes 
     let antes = -Infinity, nivel = 0;
     return (
       <g>
+        {marcados.length > 0 && (
+          <MarcasMarcados lista={marcados} g={g} x={t => px(idx(t), sr.t.length, g)} relogio={relogio} clicar={m => irAte(`marcado-${m.id}`)} />
+        )}
         {momentos.map((m, k) => {
           const x = px(idx(m.t), sr.t.length, g);
           nivel = x - antes < 24 ? nivel + 1 : 0;
@@ -344,10 +355,11 @@ function Grafico({ sr, vals, tipo, cor, H, unidade, relogio, momentos, enquetes 
         <SerieChart vals={vals} times={sr.t} H={H} tipo={tipo} cor={cor} fs={13} geo={GEO}
           every={passoTicks(sr.t.length)} hoverIdx={i} marcas={linhas} extra={numeros} rotuloX={relogio} />
       </div>
-      {enquetes.some(e => e.t != null) && (
+      {(enquetes.some(e => e.t != null) || marcados.length > 0) && (
         <div className={s.legMarcas}>
           {momentos.length > 0 && <span><i className={s.legBola} />momento</span>}
-          <span><i className={s.legQuad} />enquete</span>
+          {enquetes.some(e => e.t != null) && <span><i className={s.legQuad} />enquete</span>}
+          {marcados.length > 0 && <span><i className={s.legBandeira} />marcado por você</span>}
         </div>
       )}
     </div>
@@ -363,7 +375,7 @@ function atraso(seg: number | null): string | undefined {
   return seg > 0 ? `${m} de atraso` : `${m} antes do horário`;
 }
 
-function Audiencia({ p, serie, relogio }: { p: Pilares; serie: Serie | null; relogio: (t: number) => string }) {
+function Audiencia({ p, serie, relogio, marcados }: { p: Pilares; serie: Serie | null; relogio: (t: number) => string; marcados?: MomentoMarcado[] }) {
   const a = p.audiencia;
   const mudancas = p.visualizacoes.mudancas.flatMap(m => (m.t != null && !m.depois_da_live ? [m.t] : []));
   return (
@@ -377,7 +389,7 @@ function Audiencia({ p, serie, relogio }: { p: Pilares; serie: Serie | null; rel
       </div>
       {serie && (
         <Grafico sr={serie} vals={serie.esp} tipo="linha" cor="var(--aud)" H={240} unidade="assistindo"
-          relogio={relogio} momentos={p.momentos.lista} enquetes={p.momentos.enquetes} extras={mudancas} />
+          relogio={relogio} momentos={p.momentos.lista} enquetes={p.momentos.enquetes} extras={mudancas} marcados={marcados} />
       )}
     </Bloco>
   );
@@ -389,7 +401,7 @@ function resumo(itens: string[]) {
   return t.charAt(0) + t.slice(1).toLowerCase();
 }
 
-function Conversa({ p, c, serie, relogio }: { p: Pilares; c: NonNullable<Pilares["conversa"]>; serie: Serie | null; relogio: (t: number) => string }) {
+function Conversa({ p, c, serie, relogio, marcados }: { p: Pilares; c: NonNullable<Pilares["conversa"]>; serie: Serie | null; relogio: (t: number) => string; marcados?: MomentoMarcado[] }) {
   const idiomas = c.idiomas.map(x => `${IDIOMA[x.idioma] ?? x.idioma} ${x.pct < 0.5 ? "<1%" : pct(x.pct, 0)}`).join(" · ");
   const mod = c.moderacao;
   const recolhidos = [
@@ -411,7 +423,7 @@ function Conversa({ p, c, serie, relogio }: { p: Pilares; c: NonNullable<Pilares
       </div>
       {serie && (
         <Grafico sr={serie} vals={serie.mpm} tipo="barras" cor="var(--msg)" H={190} unidade="mensagens no minuto"
-          relogio={relogio} momentos={p.momentos.lista} enquetes={p.momentos.enquetes} />
+          relogio={relogio} momentos={p.momentos.lista} enquetes={p.momentos.enquetes} marcados={marcados} />
       )}
       {(c.tom || c.palavras.length > 0) && (
         <div className={s.linhaDupla}>
@@ -469,31 +481,56 @@ function pergunta(m: MomentoPilar, quando: string): string {
   return `Do que o chat falava ${quando}?`;
 }
 
-function Momentos({ id, p, relogio, comFama }: { id: string; p: Pilares; relogio: (t: number) => string; comFama: boolean }) {
+function Momentos({ id, p, relogio, comFama, serie, marcados }: {
+  id: string; p: Pilares; relogio: (t: number) => string; comFama: boolean; serie: Serie | null; marcados?: Marcados;
+}) {
   const lista = p.momentos.lista;
+  const [janela, setJanela] = useState<MomentoMarcado | "novo" | null>(null);
+  const meus = marcados?.lista ?? [];
+  const fimLive = Math.max(p.audiencia.duracao_s ?? 0, serie?.t.at(-1) ?? 0);
   return (
-    <Bloco id="momentos" cor="var(--amb)" titulo="Momentos">
-      <ol className={s.momentos}>
-        {lista.map((m, k) => {
-          const quando = `às ${relogio(m.t)} (${hhmm(m.t)} de live)`;
-          return (
-            <li key={k} id={`momento-${k + 1}`} className={s.momento}>
-              <span className={s.bola} style={{ background: COR[m.tipo] }}>{k + 1}</span>
-              <span className={s.hora}>{relogio(m.t)}</span>
-              <div className={s.momCorpo}>
-                <div><b>{NOME[m.tipo]}</b> <span className={s.fatos}>{fatos(m)}</span></div>
-                {m.palavras.length > 0 && (
-                  <div className={s.palavras}>{m.palavras.map(w => <span key={w}>{w}</span>)}</div>
-                )}
-              </div>
-              <div className={s.acoes}>
-                <a href={m.link} target="_blank" rel="noopener noreferrer">Assistir ↗</a>
-                {comFama && <button type="button" onClick={() => perguntarFama(pergunta(m, quando), [id])}>Perguntar à Fama</button>}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+    <Bloco id="momentos" cor="var(--amb)" titulo="Momentos"
+      acoes={marcados && p.inicio ? <button type="button" className="botao-claro" onClick={() => setJanela("novo")}>Marcar momento</button> : undefined}>
+      {lista.length > 0 && (
+        <ol className={s.momentos}>
+          {lista.map((m, k) => {
+            const quando = `às ${relogio(m.t)} (${hhmm(m.t)} de live)`;
+            return (
+              <li key={k} id={`momento-${k + 1}`} className={s.momento}>
+                <span className={s.bola} style={{ background: COR[m.tipo] }}>{k + 1}</span>
+                <span className={s.hora}>{relogio(m.t)}</span>
+                <div className={s.momCorpo}>
+                  <div><b>{NOME[m.tipo]}</b> <span className={s.fatos}>{fatos(m)}</span></div>
+                  {m.palavras.length > 0 && (
+                    <div className={s.palavras}>{m.palavras.map(w => <span key={w}>{w}</span>)}</div>
+                  )}
+                </div>
+                <div className={s.acoes}>
+                  <a href={m.link} target="_blank" rel="noopener noreferrer">Assistir ↗</a>
+                  {comFama && <button type="button" onClick={() => perguntarFama(pergunta(m, quando), [id])}>Perguntar à Fama</button>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {meus.length > 0 && (
+        <div className={s.marcados} data-depois={lista.length > 0 || undefined}>
+          <span className={s.rotPeq}>Marcados por você</span>
+          <ListaMarcados lista={meus} relogio={relogio} editar={m => setJanela(m)}
+            acabou={m => marcados!.mudar(m.id, { acabou_agora: true })}
+            perguntar={comFama ? m => perguntarFama(perguntaMarcado(m, relogio), [id]) : undefined} />
+        </div>
+      )}
+      {marcados?.carregou && !lista.length && !meus.length && (
+        <div className={s.semMomentos}>Marque um momento, como a entrada de um anúncio, para guardar o que aconteceu.</div>
+      )}
+      {janela && marcados && p.inicio && (
+        <MarcarMomento inicio={p.inicio} serie={serie} fimLive={fimLive} editar={janela === "novo" ? undefined : janela}
+          salvar={c => (janela === "novo" ? marcados.criar(c) : marcados.mudar(janela.id, c))}
+          apagar={janela === "novo" ? undefined : () => marcados.apagar(janela.id)}
+          fechar={() => setJanela(null)} />
+      )}
     </Bloco>
   );
 }

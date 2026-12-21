@@ -107,6 +107,14 @@
       ]
     },
     {
+      "id": "marcados",
+      "titulo": "Momentos marcados",
+      "blocos": [
+        { "tipo": "texto", "planos": ["empresarial"], "texto": "Além dos momentos que a Lively encontra sozinha, você pode marcar os seus, como a entrada de um anúncio: com nome, descrição e, se quiser, até que horas. Na página da live, use \"Marcar momento\" na seção Momentos e clique no gráfico na hora, ou arraste para marcar o intervalo. Com a live no ar, \"Marcar momento\" marca o agora, ou alguns minutos antes, e \"Acabou\" fecha o momento. Só você vê os seus momentos. Em cada um, \"Perguntar à Fama\" pergunta o que aconteceu com a audiência e com o chat naquele momento." },
+        { "tipo": "texto", "planos": ["gratuito", "pesquisador", "visitante"], "texto": "Além dos momentos que a Lively encontra sozinha, você pode marcar os seus, como a entrada de um anúncio: com nome, descrição e, se quiser, até que horas. Na página da live, use \"Marcar momento\" na seção Momentos e clique no gráfico na hora, ou arraste para marcar o intervalo. Com a live no ar, \"Marcar momento\" marca o agora, ou alguns minutos antes, e \"Acabou\" fecha o momento. Só você vê os seus momentos." }
+      ]
+    },
+    {
       "id": "fama",
       "titulo": "Relatórios e Fama",
       "planos": ["empresarial"],

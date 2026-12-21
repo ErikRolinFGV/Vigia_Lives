@@ -392,6 +392,12 @@ export type Ficha = {
   valores: Record<string, number | null>;
 };
 
+/** Momento marcado pela própria conta (api/marcados.py): segundos desde o início da live aberta. */
+export type MomentoMarcado = {
+  id: number; ini: number; fim: number | null; aberto: boolean;
+  nome: string; descricao: string | null; link: string; criado_em: string;
+};
+
 export type Recorte = "canal" | "categoria" | "todas";
 export type Posicao = { posicao: number | null; empatadas: number; n: number; min: number; mediana: number; max: number; valores: { id: string; nome: string | null; v: number }[] };
 type FichaBase = { metricas: MetricaDef[]; grupos: Record<string, string>; versao: string };
