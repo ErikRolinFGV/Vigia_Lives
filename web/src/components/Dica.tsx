@@ -28,6 +28,9 @@ export function Dica({ texto, children, className, style, bloco = false, sublinh
   const id = useId();
   const alvo = useRef<HTMLElement | null>(null);
   const [pos, setPos] = useState<Pos | null>(null);
+  // o mouse que só passa por cima não acende o balão; o foco do teclado acende na hora
+  const espera = useRef<number>();
+  useEffect(() => () => window.clearTimeout(espera.current), []);
 
   useEffect(() => {
     if (!pos) return;
@@ -50,12 +53,13 @@ export function Dica({ texto, children, className, style, bloco = false, sublinh
     else p.top = r.bottom + 6;
     setPos(p);
   };
-  const fechar = () => setPos(null);
+  const fechar = () => { window.clearTimeout(espera.current); setPos(null); };
+  const abrirDepois = () => { window.clearTimeout(espera.current); espera.current = window.setTimeout(abrir, 140); };
   const props = {
     ref: (el: HTMLElement | null) => { alvo.current = el; },
     className: [s.alvo, sublinhar && s.sublinhado, className].filter(Boolean).join(" "),
     style, tabIndex: 0, "aria-describedby": pos ? id : undefined,
-    onMouseEnter: abrir, onMouseLeave: fechar, onFocus: abrir, onBlur: fechar,
+    onMouseEnter: abrirDepois, onMouseLeave: fechar, onFocus: abrir, onBlur: fechar,
     ...(guia ? {
       role: "link",
       onClick: () => nav(noGuia(guia)),
@@ -63,7 +67,7 @@ export function Dica({ texto, children, className, style, bloco = false, sublinh
     } : {}),
   };
   const balao = pos && createPortal(
-    <div id={id} role="tooltip" className={s.balao} style={pos}>{texto}{guia && <span className={s.guia}>Clique para ver no Guia</span>}</div>,
+    <div id={id} role="tooltip" className={s.balao} style={pos} data-lado={pos.bottom != null ? "cima" : "baixo"}>{texto}{guia && <span className={s.guia}>Clique para ver no Guia</span>}</div>,
     document.body);
   return bloco ? <div {...props}>{children}{balao}</div> : <span {...props}>{children}{balao}</span>;
 }

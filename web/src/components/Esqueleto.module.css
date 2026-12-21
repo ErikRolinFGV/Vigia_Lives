@@ -1,0 +1,24 @@
+.pagina { padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 6px; max-width: 1440px; }
+.pagina > :nth-child(n+4) { margin-top: 14px; }
+.botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.cartao { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: var(--cardShadow); }
+.cab { padding: 14px 20px; border-bottom: 1px solid var(--div); }
+.linhas { display: flex; flex-direction: column; }
+.linha { display: flex; align-items: center; gap: 24px; padding: 14px 20px; border-bottom: 1px solid var(--div); }
+.linha:last-child { border-bottom: 0; }
+.col { display: inline-flex; flex-direction: column; gap: 7px; min-width: 0; }
+.topoLive { display: flex; align-items: center; gap: 8px; }
+.faixa {
+  display: grid; gap: 1px; margin-top: 16px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r2); overflow: hidden; box-shadow: var(--cardShadow);
+}
+.num { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; box-shadow: 0 0 0 1px var(--line); }
+.grafico { display: flex; align-items: flex-end; gap: 4px; height: 150px; margin-top: 22px; }
+.grafico > span { flex: 1; border-radius: 3px 3px 0 0; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .pagina { padding: 16px 16px 40px; }
+  .faixa { grid-template-columns: repeat(2, 1fr) !important; }
+}

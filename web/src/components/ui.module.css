@@ -2,7 +2,7 @@
 
 .iconBtn {
   width: 34px; height: 34px; flex: 0 0 34px;
-  border-radius: 4px; border: 1px solid var(--line2); background: var(--s3);
+  border-radius: var(--r1); border: 1px solid var(--line2); background: var(--s3);
   color: var(--ink2); display: flex; align-items: center; justify-content: center;
   cursor: pointer; padding: 0;
   transition: background .18s ease, border-color .18s ease;
@@ -10,7 +10,7 @@
 .iconBtn:hover { background: var(--line); border-color: var(--lineH); }
 
 .helpBtn {
-  width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--line2);
+  width: 32px; height: 32px; border-radius: var(--r1); border: 1px solid var(--line2);
   background: var(--s3); display: flex; align-items: center; justify-content: center;
   cursor: pointer; font-family: var(--fonte); font-weight: 700; font-size: 15px;
   color: var(--ink2); transition: background .18s ease; padding: 0;
@@ -45,22 +45,24 @@
   font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3);
 }
 .input {
-  width: 100%; background: var(--s2); border: 1px solid var(--line2); border-radius: 4px;
+  width: 100%; background: var(--s2); border: 1px solid var(--line2); border-radius: var(--r1);
   padding: 15px 16px; font-family: var(--fonte); font-size: 15px;
   color: var(--ink); outline: none; transition: border-color .18s ease;
 }
-.input:focus { border-color: var(--lineH); }
+.input:focus { border-color: var(--marca); box-shadow: 0 0 0 3px color-mix(in srgb, var(--marca) 18%, transparent); }
+.input { transition: border-color var(--t1) ease, box-shadow var(--t2) var(--ease); }
 
 .inputSm {
-  width: 100%; border: 1px solid var(--line2); border-radius: 4px; padding: 10px 12px;
+  width: 100%; border: 1px solid var(--line2); border-radius: var(--r1); padding: 10px 12px;
   font-family: var(--fonte); font-size: 14.5px; color: var(--ink); outline: none;
   background: var(--surface);
 }
-.inputSm:focus { border-color: var(--lineH); }
+.inputSm { transition: border-color var(--t1) ease, box-shadow var(--t2) var(--ease); }
+.inputSm:focus { border-color: var(--marca); box-shadow: 0 0 0 3px color-mix(in srgb, var(--marca) 18%, transparent); }
 .inputSmMono { composes: inputSm; font-family: var(--fonte); font-size: 13.5px; }
 
 .btnPrimary {
-  display: block; width: 100%; padding: 16px; border-radius: 4px; border: 0;
+  display: block; width: 100%; padding: 16px; border-radius: var(--r1); border: 0;
   background: var(--accent); text-align: center; font-family: var(--fonte);
   font-size: 16px; font-weight: 700; color: var(--onAccent); cursor: pointer;
   transition: transform .16s cubic-bezier(.2, .8, .2, 1), background .18s ease;
@@ -70,12 +72,17 @@
 
 .btnSm {
   font-size: 13px; font-weight: 700; color: var(--onAccent); background: var(--accent);
-  border-radius: 4px; padding: 8px 14px; cursor: pointer; border: 0;
+  border-radius: var(--r1); padding: 8px 14px; cursor: pointer; border: 0;
+  transition: background var(--t1) ease, transform var(--t1) var(--ease);
 }
+.btnSm:hover { background: var(--accentH); }
 .btnSmGhost {
   font-size: 13px; font-weight: 600; color: var(--ink2); border: 1px solid var(--line2);
-  background: transparent; border-radius: 4px; padding: 8px 14px; cursor: pointer;
+  background: transparent; border-radius: var(--r1); padding: 8px 14px; cursor: pointer;
+  transition: background var(--t1) ease, border-color var(--t1) ease, transform var(--t1) var(--ease);
 }
+.btnSmGhost:hover { background: var(--s3); border-color: var(--lineH); }
+.btnSm:active, .btnSmGhost:active { transform: scale(.97); }
 
 .linkBtn {
   background: none; border: 0; padding: 0; cursor: pointer; font-size: 13px; color: var(--ink2);
@@ -84,8 +91,8 @@
 
 .erro {
   display: flex; align-items: center; gap: 8px; background: var(--redT);
-  border: 1px solid var(--redLine); border-radius: 4px; padding: 9px 11px;
-  animation: riseIn .2s ease-out both;
+  border: 1px solid var(--redLine); border-radius: var(--r1); padding: 9px 11px;
+  animation: fadeIn .18s ease-out both, tremer .42s var(--ease) .04s;
 }
 .erroDot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex: 0 0 6px; }
 .erroTxt { font-size: 13px; color: var(--redInk); }
@@ -95,10 +102,13 @@
 .overlay {
   position: fixed; inset: 0; background: var(--overlay); display: flex;
   justify-content: flex-end; animation: fadeIn .2s ease-out both;
+  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
 }
+.overlay[data-saindo] { animation: sumir .2s ease-in both; }
 .closeBtn {
-  width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--line);
+  width: 32px; height: 32px; border-radius: var(--r1); border: 1px solid var(--line);
   background: transparent; display: flex; align-items: center; justify-content: center;
   cursor: pointer; font-size: 17px; color: var(--ink2); padding: 0;
 }
-.closeBtn:hover { background: var(--s3); }
+.closeBtn { transition: background var(--t1) ease, transform var(--t2) var(--mola); }
+.closeBtn:hover { background: var(--s3); transform: rotate(90deg); }

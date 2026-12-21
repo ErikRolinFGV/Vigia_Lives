@@ -70,7 +70,7 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs 
         </>
       )}
       {extra?.(g, max)}
-      <line x1={hx} x2={hx} y1={14} y2={g.bot} strokeWidth={1} opacity={hoverIdx >= 0 ? 1 : 0} style={{ stroke: "var(--ink)" }} />
+      <line x1={hx} x2={hx} y1={14} y2={g.bot} strokeWidth={1} opacity={hoverIdx >= 0 ? 1 : 0} style={{ stroke: "var(--ink)", transition: "opacity .15s ease" }} />
       {tipo === "linha" && hv != null && <circle cx={hx} cy={py(hv, max, g)} r={4.5} style={{ fill: cor }} />}
       <Eixos g={g} max={max} kind={kind} times={times} every={every} fs={fs} rotuloX={rotuloX} />
     </svg>

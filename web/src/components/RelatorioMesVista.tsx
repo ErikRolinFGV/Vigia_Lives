@@ -12,6 +12,8 @@ import { Dica } from "./Dica";
 import { curto, SETA, tomDe } from "./RelatorioVista";
 import s from "./RelatorioVista.module.css";
 import m from "./RelatorioMes.module.css";
+import { Contador } from "./Contador";
+import { useRevelar } from "../lib/movimento";
 
 type Chave = "pico" | "media" | "mpm" | "pessoas" | "views_24h";
 const NUMEROS: { k: string; chave: Chave; fmt?: (x: number) => string; def: string }[] = [
@@ -46,7 +48,7 @@ function Numeros({ c, ant }: { c: MesCanal; ant: string }) {
         return (
           <Dica key={x.k} bloco texto={x.def} className={`${s.kpi} ${dif != null ? s[`kpi_${tomDe(dif)}`] : ""}`}>
             <span>{x.k}</span>
-            <b>{v == null ? "—" : fmt(v)}</b>
+            <b>{v == null ? "—" : <Contador valor={v} formato={fmt} />}</b>
             {dif != null && <SetaMes dif={dif} ant={ant} />}
             {antes != null && <small>{ant}: {fmt(antes)}</small>}
           </Dica>
@@ -191,9 +193,11 @@ export function RelatorioMesVista({ r, topo, publico = false }: { r: RelatorioMe
   // o nome do canal na conclusão só quando o topo fala de mais de um
   const canaisNoTopo = new Set(t.conclusoes.map(c => c.canal).filter(Boolean)).size > 1;
   const comparou = r.canais.some(c => c.selo);
+  // as seções de baixo aparecem ao rolar até elas, como no relatório de uma live
+  const artigo = useRevelar<HTMLElement>([r.id]);
 
   return (
-    <article className={s.rel}>
+    <article ref={artigo} className={s.rel}>
       <header className={s.topo}>
         <div className={s.topoTexto}>
           <h1 className={s.nome}>Relatório de {r.rotulo}</h1>
@@ -217,7 +221,7 @@ export function RelatorioMesVista({ r, topo, publico = false }: { r: RelatorioMe
         </div>
         {t.manchete && <p className={s.manchete}>{t.manchete}</p>}
         {t.conclusoes.length > 0 && (
-          <ul className={s.conclusoes}>
+          <ul className={`${s.conclusoes} cascata`}>
             {t.conclusoes.map(c => (
               <li key={`${c.tema}${c.canal ?? ""}`} className={s.conclusao} data-tom={c.tom} aria-label={`${c.tema}, ${c.tom}: ${c.texto}`}>
                 <b>{c.tema}</b><span>{canaisNoTopo && c.canal && <em className={m.canalTag}>{c.canal}</em>}{c.texto}</span>

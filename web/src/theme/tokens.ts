@@ -54,8 +54,13 @@ export function tokens(tema: Tema): Tokens {
     ...semanticos[tema],
     accent: "#3347C9",
     onAccent: "#FFFFFF",
-    cardShadow: tema === "escuro" ? "0 1px 2px rgba(0,0,0,.4)" : "0 1px 2px rgba(0,0,0,.06)",
-    hoverShadow: tema === "escuro" ? "0 2px 8px rgba(0,0,0,.5)" : "0 2px 8px rgba(0,0,0,.10)",
+    // sombras em camadas (20/12/2026): o cartão quase não se descola do fundo; o que
+    // flutua (menu, modal, balão) tem uma sombra longa e macia
+    cardShadow: tema === "escuro" ? "0 1px 2px rgba(0,0,0,.4)" : "0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06)",
+    hoverShadow: tema === "escuro" ? "0 8px 22px -6px rgba(0,0,0,.65)" : "0 8px 22px -6px rgba(16,24,40,.14), 0 2px 6px -2px rgba(16,24,40,.06)",
+    popShadow: tema === "escuro" ? "0 20px 48px -10px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.04)" : "0 20px 48px -12px rgba(16,24,40,.24), 0 4px 12px -4px rgba(16,24,40,.08)",
+    // o vidro do que fica preso no topo ao rolar (menu das seções da live)
+    vidro: tema === "escuro" ? "rgba(31,31,31,.82)" : "rgba(245,245,245,.82)",
   };
 }
 

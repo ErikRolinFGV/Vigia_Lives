@@ -11,7 +11,6 @@ import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
 import { AcompanharModal } from "../components/AcompanharCanal";
 import { diaCapacidade, horaAprox, pctDia, renovaAs, rotuloDia, situacaoDia, usoDaLive } from "../components/Capacidade";
-import { Carregando } from "../components/Carregando";
 import { avisarCreditos } from "../components/Creditos";
 import { CHIP, chipDa } from "../lib/estados";
 import type { Chip } from "../lib/estados";
@@ -21,6 +20,7 @@ import { useSessao } from "../state/sessao";
 import { useSaude } from "../state/saude";
 import s from "./v2.module.css";
 import h from "./inicio.module.css";
+import { EsqInicio } from "../components/Esqueleto";
 
 const RELER_MS = 30_000;
 const DIA_MS = 86_400_000;
@@ -163,10 +163,10 @@ export function Inicio() {
     } catch (e) { setErroRel({ id, msg: (e as Error).message }); setGerando(""); }
   };
 
-  if (!dados && !agenda.erro) return <div className={s.pagina}><Carregando texto="Carregando o início…" /></div>;
+  if (!dados && !agenda.erro) return <EsqInicio />;
 
   return (
-    <div className={`${s.pagina} ${h.pagina}`}>
+    <div className={`${s.pagina} ${h.pagina} cascata`}>
       <div className={h.ola}>
         <span>{hoje(tz)}</span>
         <h1>{novo ? "Boas-vindas à Lively" : `${saudacao(tz)}${nome ? `, ${nome}` : ""}`}</h1>
@@ -255,7 +255,7 @@ export function Inicio() {
               {erroRel?.id === l.id && <span className={h.erro}>{erroRel.msg}</span>}
               {temFama && rels.dados && (rel
                 ? <Link to={`/yt/relatorios/${rel.id}`} className="botao-claro">Ver relatório</Link>
-                : <button type="button" className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando}>
+                : <button aria-busy={gerando === l.id || undefined} type="button" className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando}>
                     {gerando === l.id ? "Gerando…" : "Gerar relatório"}
                   </button>)}
               <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>

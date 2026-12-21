@@ -14,6 +14,8 @@ import { DEFINICAO } from "../lib/ficha";
 import { Dica } from "./Dica";
 import { brl, duracao, hhmm, n, pct } from "../lib/format";
 import s from "./RelatorioVista.module.css";
+import { Contador } from "./Contador";
+import { useRevelar } from "../lib/movimento";
 
 const GEO = 26;
 
@@ -119,9 +121,11 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
     const el = hash ? document.getElementById(hash.slice(1)) : null;
     el?.scrollIntoView({ block: "start" });
   }, [hash]);
+  // as seções abaixo da tela aparecem quando a rolagem chega nelas
+  const artigo = useRevelar<HTMLElement>([r.id]);
 
   return (
-    <article className={s.rel}>
+    <article className={s.rel} ref={artigo}>
       <header className={s.topo}>
         <div className={s.topoTexto}>
           <h1 className={s.nome}>{r.cab.nome}</h1>
@@ -149,7 +153,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
           : !!t.resumo?.length && <ul className={s.resumoAntigo}>{t.resumo.map((x, i) => <li key={i}>{x}</li>)}</ul>}
 
         {!!t.conclusoes?.length && (
-          <ul className={s.conclusoes}>
+          <ul className={`${s.conclusoes} cascata`}>
             {t.conclusoes.map(c => (
               <li key={c.tema} className={s.conclusao} data-tom={c.tom} aria-label={`${c.tema}, ${c.tom}: ${c.texto}`}>
                 <b>{c.tema}</b><span>{c.texto}</span>
@@ -167,7 +171,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
             return (
               <Dica key={x.k} bloco texto={x.def} className={`${s.kpi} ${dif != null ? s[`kpi_${tomDe(dif)}`] : ""}`}>
                 <span>{x.k}</span>
-                <b>{x.v == null ? "—" : fmt(x.v)}</b>
+                <b>{x.v == null ? "—" : <Contador valor={x.v} formato={fmt} />}</b>
                 {dif != null && <Seta dif={dif} />}
                 {med != null && <small>{pos ? `${pos[0]}º de ${pos[1]} · ` : ""}mediana {fmt(med)}</small>}
               </Dica>

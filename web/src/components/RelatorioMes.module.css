@@ -21,7 +21,7 @@
 
 /* com mais de um canal: o nome de cada um abre o bloco dele */
 .canalCab { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-top: 10px; scroll-margin-top: 80px; }
-.canalCab h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.canalCab h2 { margin: 0; font-family: var(--titulo); font-size: 20px; font-weight: 700; letter-spacing: -.015em; }
 .canalCab > span:not([data-tom]) { font-size: 13px; color: var(--ink3); }
 .canalTag { font-style: normal; font-weight: 600; color: var(--ink2); }
 .canalTag::after { content: " · "; font-weight: 400; color: var(--ink3); }

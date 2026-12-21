@@ -12,6 +12,7 @@ import { Avatar } from "./basicos";
 import { abrirCreditos } from "./Creditos";
 import u from "./ui.module.css";
 import s from "./Conta.module.css";
+import { usePolegar } from "./Segmentos";
 
 const FUSOS: [string, string][] = [
   ["America/Noronha", "Fernando de Noronha (UTC−2)"],
@@ -73,7 +74,7 @@ function diaMes(iso: string | null | undefined, tz: string, comHora = false) {
   return d.toLocaleString("pt-BR", { timeZone: tz, day: "2-digit", month: "2-digit", ...(comHora ? { hour: "2-digit", minute: "2-digit" } : {}) });
 }
 
-export function ContaDrawer({ fechar }: { fechar: () => void }) {
+export function ContaDrawer({ fechar, saindo = false }: { fechar: () => void; saindo?: boolean }) {
   const { conta, nomeConta, atualizar, mudarPerfil, tema, setTema, sair, acesso } = useSessao();
   const plano = useApi<Plano>("/plano");
   const nav = useNavigate();
@@ -96,10 +97,11 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
 
   const p = plano.dados;
   const admin = acesso?.papel === "admin";
+  const aparencia = usePolegar<HTMLDivElement>('[aria-checked="true"]', [tema], "marca");
   const f = p?.fama;
 
   return (
-    <div className={u.overlay} style={{ zIndex: 45 }} onClick={fechar}>
+    <div className={u.overlay} style={{ zIndex: 45 }} onClick={fechar} data-saindo={saindo ? "" : undefined}>
       <aside className={s.painel} onClick={e => e.stopPropagation()} aria-label="Sua conta">
         <div className={s.topo}>
           <span className={s.titulo}>Sua conta</span>
@@ -156,7 +158,8 @@ export function ContaDrawer({ fechar }: { fechar: () => void }) {
             <span className={s.rotulo}>Preferências</span>
             <div className={s.linhaCampo}>
               <span>Aparência</span>
-              <div className={s.seg} role="radiogroup" aria-label="Aparência">
+              <div className={s.seg} ref={aparencia.caixa} role="radiogroup" aria-label="Aparência">
+                {aparencia.polegar}
                 {(["claro", "escuro"] as const).map(k => (
                   <button type="button" key={k} role="radio" aria-checked={tema === k} data-on={tema === k} onClick={() => setTema(k)}>{k === "claro" ? "Claro" : "Escuro"}</button>
                 ))}

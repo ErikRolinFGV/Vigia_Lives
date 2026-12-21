@@ -1,9 +1,28 @@
-/* Base global e animações do protótipo. As cores vêm das variáveis de
-   tokens.ts; os valores após a vírgula são só fallback do tema claro. */
+/* Base global e o sistema de movimento. As cores vêm das variáveis de
+   tokens.ts; os valores após a vírgula são só fallback do tema claro.
+
+   Movimento (20/12/2026): o app deixou de ter cara de protótipo. Toda entrada
+   usa as mesmas curvas e durações daqui; quem pede "reduzir movimento" no
+   sistema não vê animação nenhuma (fim do arquivo). */
 
 *, *::before, *::after { box-sizing: border-box; }
 
-:root { --fonte: "Segoe UI", "Segoe UI Web (West European)", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif; }
+:root {
+  --fonte: "Segoe UI", "Segoe UI Web (West European)", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+  /* títulos e números grandes: a mesma família do nome "lively" */
+  --titulo: Figtree, var(--fonte);
+
+  /* cantos: controles, cartões, o que flutua */
+  --r1: 6px; --r2: 10px; --r3: 14px;
+
+  /* curvas: sair rápido e pousar devagar; a mola passa um pouco e volta */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --mola: cubic-bezier(.34, 1.45, .64, 1);
+  --t1: .12s; --t2: .2s; --t3: .34s;
+}
+
+html { -webkit-tap-highlight-color: transparent; }
 
 body {
   margin: 0;
@@ -14,7 +33,13 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
+
+::selection { background: color-mix(in srgb, var(--marca, #3347C9) 22%, transparent); }
+
+/* barras de rolagem finas, da cor das linhas */
+* { scrollbar-width: thin; scrollbar-color: var(--line2, #D1D1D1) transparent; }
 
 a { color: var(--marcaInk, #1F2C8F); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -22,9 +47,16 @@ a:hover { text-decoration: underline; }
 button { font: inherit; color: inherit; }
 input, select, textarea { font: inherit; color: inherit; }
 
+/* foco pelo teclado: o mesmo anel em tudo que se aperta */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--marca, #3347C9); outline-offset: 2px;
+}
+
 /* era a fonte técnica; no estilo novo os números usam a mesma fonte, alinhados */
 .mono { font-family: var(--fonte); font-variant-numeric: tabular-nums; }
 .tnum { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------ animações */
 
 @keyframes pulseDot { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
 @keyframes viewIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
@@ -32,6 +64,7 @@ input, select, textarea { font: inherit; color: inherit; }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 @keyframes riseIn { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
 @keyframes growY { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+@keyframes growX { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 @keyframes ring { 0% { opacity: .5; transform: scale(1) } 80% { opacity: 0; transform: scale(3.4) } 100% { opacity: 0; transform: scale(3.4) } }
 @keyframes sweep { 0% { transform: translateX(-120%) } 100% { transform: translateX(420%) } }
 @keyframes msgIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
@@ -39,14 +72,85 @@ input, select, textarea { font: inherit; color: inherit; }
   0%, 100% { d: path("M0 300 C120 290 180 240 300 250 C420 260 480 160 600 170 C720 180 800 120 900 130 C1000 140 1120 90 1200 100") }
   50% { d: path("M0 324 C120 300 180 196 300 222 C420 248 480 212 600 148 C720 84 800 156 900 104 C1000 52 1120 132 1200 62") }
 }
+/* entradas: subir um pouco, crescer do ponto de origem, descer de um botão */
+@keyframes surgir { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes aparecer { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
+@keyframes descer { from { opacity: 0; transform: translateY(-6px) scale(.98) } to { opacity: 1; transform: none } }
+@keyframes sumir { from { opacity: 1 } to { opacity: 0 } }
+@keyframes encolher { from { opacity: 1; transform: none } to { opacity: 0; transform: scale(.97) } }
+@keyframes janela { from { opacity: 0; transform: translateY(10px) scale(.97) } to { opacity: 1; transform: none } }
+/* painéis que entram pela direita (conta, Fama) e saem por ela */
+@keyframes daDireita { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
+@keyframes paraDireita { from { opacity: 1; transform: none } to { opacity: 0; transform: translateX(24px) } }
+/* um número que mudou dá um salto; o ponto de "no ar" solta uma onda */
+@keyframes pop { 0% { transform: scale(1) } 40% { transform: scale(1.22) } 100% { transform: scale(1) } }
+@keyframes onda { 0% { box-shadow: 0 0 0 0 var(--onda, rgba(220, 42, 37, .45)) } 100% { box-shadow: 0 0 0 7px transparent } }
+/* o ícone do tema gira ao trocar */
+@keyframes girarIcone { from { opacity: 0; transform: rotate(-100deg) scale(.5) } to { opacity: 1; transform: none } }
+/* o brilho que corre no esqueleto de uma tela que ainda carrega */
+@keyframes brilho { from { background-position: 100% 0 } to { background-position: -100% 0 } }
 
-.view-in { animation: viewIn .34s cubic-bezier(.2, .8, .2, 1) both; }
+.view-in { animation: surgir var(--t3) var(--ease) both; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+/* listas que entram em cascata: cada item um pouco depois do anterior (até o 12º) */
+.cascata > * { animation: surgir .42s var(--ease) both; }
+.cascata > :nth-child(2) { animation-delay: 30ms; }
+.cascata > :nth-child(3) { animation-delay: 60ms; }
+.cascata > :nth-child(4) { animation-delay: 90ms; }
+.cascata > :nth-child(5) { animation-delay: 120ms; }
+.cascata > :nth-child(6) { animation-delay: 150ms; }
+.cascata > :nth-child(7) { animation-delay: 180ms; }
+.cascata > :nth-child(8) { animation-delay: 210ms; }
+.cascata > :nth-child(9) { animation-delay: 240ms; }
+.cascata > :nth-child(10) { animation-delay: 270ms; }
+.cascata > :nth-child(11) { animation-delay: 300ms; }
+.cascata > :nth-child(n+12) { animation-delay: 330ms; }
+
+/* esqueleto: o formato da tela antes dos dados; só aparece depois de um instante */
+.esqueleto { animation: fadeIn .35s ease .12s both; }
+.esq {
+  display: block; border-radius: var(--r1);
+  background: linear-gradient(90deg, var(--s3, #F3F3F3) 30%, color-mix(in srgb, var(--s3, #F3F3F3) 35%, var(--surface, #FFF)) 50%, var(--s3, #F3F3F3) 70%);
+  background-size: 200% 100%; animation: brilho 1.5s ease-in-out infinite;
 }
 
-a:hover > .kpi-link { border-color: var(--lineH) !important; transform: translateY(-2px); }
+/* o que nasce abaixo da tela entra subindo quando a rolagem chega (lib/movimento useRevelar) */
+/* só opacidade e desfoque: transform mudaria a posição medida e a rolagem até a seção pararia fora do lugar */
+[data-revela] { transition: opacity .55s var(--ease), filter .55s var(--ease); }
+[data-revela][data-oculto] { opacity: 0; filter: blur(5px); }
+
+/* realce que desliza entre abas e segmentos (lib/movimento useDeslizante) */
+.deslizante { position: absolute; top: 0; left: 0; pointer-events: none; opacity: 0; }
+.deslizante[data-pronto] { transition: transform var(--t3) var(--ease), width var(--t3) var(--ease), height var(--t3) var(--ease), opacity var(--t2) ease; }
+
+/* os polegares dos seletores (components/Segmentos) */
+.polegar-seg { border-radius: var(--r1); background: var(--surface); box-shadow: 0 1px 3px rgba(16, 24, 40, .14), 0 0 0 .5px rgba(16, 24, 40, .05); }
+.polegar-pilula { border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--lineH), 0 1px 3px rgba(16, 24, 40, .1); }
+.polegar-marca { border-radius: 0; background: var(--marcaT); }
+.polegar-cheio { border-radius: 99px; background: var(--marca); box-shadow: 0 4px 12px -4px rgba(51, 71, 201, .55); }
+
+/* a chave de ligar e desligar: a bolinha corre com mola e achata no clique */
+.chave {
+  position: relative; width: 40px; height: 20px; border-radius: 10px; flex: 0 0 40px; box-sizing: border-box;
+  border: 1px solid var(--ink3); background: var(--surface); transition: background var(--t2) ease, border-color var(--t2) ease, box-shadow var(--t2) ease;
+}
+.chave::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 6px; background: var(--ink3);
+  transition: transform var(--t3) var(--mola), width var(--t2) var(--ease), background var(--t2) ease;
+}
+[aria-checked="true"] > .chave { background: var(--marca); border-color: var(--marca); }
+[aria-checked="true"] > .chave::after { transform: translateX(20px); background: #FFFFFF; }
+:hover > .chave { box-shadow: 0 0 0 4px color-mix(in srgb, var(--marca) 12%, transparent); }
+:active > .chave::after { width: 16px; }
+[aria-checked="true"]:active > .chave::after { transform: translateX(16px); }
+[aria-busy="true"] > .chave { opacity: .7; }
+
+/* "no ar": o ponto vermelho solta uma onda de tempos em tempos */
+.ao-vivo { animation: onda 1.8s ease-out infinite; }
+
+a:hover > .kpi-link { border-color: var(--lineH) !important; transform: translateY(-2px); box-shadow: var(--hoverShadow); }
+
+/* ------------------------------------------------------------ botões */
 
 .ver-trecho {
   font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; border: 1px solid var(--line);
@@ -56,20 +160,53 @@ a:hover > .kpi-link { border-color: var(--lineH) !important; transform: translat
 
 .botao-escuro {
   font-family: var(--fonte); font-size: 14px; font-weight: 600; color: var(--onAccent); background: var(--accent);
-  border: 1px solid var(--accent); border-radius: 4px; padding: 9px 16px; cursor: pointer; transition: background .15s ease;
+  border: 1px solid var(--accent); border-radius: var(--r1); padding: 9px 16px; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .14), inset 0 1px 0 rgba(255, 255, 255, .14);
+  transition: background var(--t1) ease, box-shadow var(--t2) var(--ease), transform var(--t1) var(--ease);
 }
-.botao-escuro:hover { background: var(--accentH); }
-.botao-escuro:disabled { opacity: .6; cursor: default; }
+.botao-escuro:hover:not(:disabled) { background: var(--accentH); box-shadow: 0 6px 16px -4px rgba(51, 71, 201, .5), inset 0 1px 0 rgba(255, 255, 255, .16); }
+.botao-escuro:active:not(:disabled) { transform: scale(.97); box-shadow: 0 1px 2px rgba(16, 24, 40, .14); }
+.botao-escuro:disabled { opacity: .55; cursor: default; box-shadow: none; }
 .botao-claro {
   font-size: 14px; font-weight: 600; color: var(--ink); border: 1px solid var(--line2); background: var(--surface);
-  border-radius: 4px; padding: 9px 16px; cursor: pointer; transition: border-color .15s ease, background .15s ease;
+  border-radius: var(--r1); padding: 9px 16px; cursor: pointer; box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+  transition: border-color var(--t1) ease, background var(--t1) ease, box-shadow var(--t2) var(--ease), transform var(--t1) var(--ease);
 }
-.botao-claro:hover { border-color: var(--lineH); background: var(--surface); }
+.botao-claro:hover:not(:disabled) { border-color: var(--lineH); background: var(--surface); box-shadow: var(--hoverShadow); }
+.botao-claro:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
+
+/* os botões dos modais (estilo inline em Modal.tsx) também respondem ao toque */
+[data-janela] button:not(:disabled):active { transform: scale(.97); }
+
+/* qualquer botão marcado com .apertar afunda um pouco ao clicar */
+.apertar { transition: transform var(--t1) var(--ease); }
+.apertar:active:not(:disabled) { transform: scale(.96); }
+
+/* ------------------------------------------------------------ troca de tema */
+
+/* o tema novo se abre num círculo a partir do botão (components/basicos.tsx) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* Baixar PDF (imprimir): só o conteúdo da página, sem topo, menu, Fama nem botões */
 @media print {
+  [data-oculto] { opacity: 1 !important; filter: none !important; }
   [data-imprimir="nao"] { display: none !important; }
   [data-imprimir-corpo] { display: block !important; }
   body { background: #fff; }
   main { padding: 0 !important; overflow: visible !important; }
+}
+
+/* botão esperando o servidor ("Entrando…", "Parando…"): um giro antes do texto.
+   Chaves e opções (role="switch"/"radio") ficam de fora: elas já mudam no clique. */
+button[aria-busy="true"]:not([role])::before {
+  content: ""; display: inline-block; flex: 0 0 auto; width: .85em; height: .85em; margin-right: .5em; vertical-align: -.1em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: .8;
+  animation: girar .7s linear infinite;
+}
+@keyframes girar { to { transform: rotate(360deg) } }
+/* um erro que aparece treme uma vez, como um "não" */
+@keyframes tremer { 0%, 100% { transform: none } 20% { transform: translateX(-5px) } 40% { transform: translateX(4px) } 60% { transform: translateX(-3px) } 80% { transform: translateX(2px) } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

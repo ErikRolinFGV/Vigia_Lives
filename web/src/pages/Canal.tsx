@@ -11,26 +11,29 @@ import { definicao } from "../lib/guia";
 import { Filtros, grupo, NOMES_GRUPO } from "../components/Filtro";
 import type { Grupo } from "../components/Filtro";
 import { chipDa } from "../lib/estados";
-import { apelido, dataCurta, dataHora, hora, n, origemTrecho, pct } from "../lib/format";
+import { apelido, compacto, dataCurta, dataHora, hora, n, origemTrecho, pct } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import { rotaLive } from "./Canais";
 import s from "./canais.module.css";
-import { Carregando } from "../components/Carregando";
+import { EsqCanal } from "../components/Esqueleto";
+import { Contador } from "../components/Contador";
 
 // Quantas transmissões entram no gráfico de picos: o canal pode ter dezenas
 // de agendadas, e barra de "—" não diz nada.
 const BARRAS_MAX = 8;
 
-function Barras({ lives, pico, tz }: { lives: LiveResumo[]; pico: number | null; tz: string }) {
+function Barras({ lives, tz }: { lives: LiveResumo[]; tz: string }) {
   // só o que foi ou vai ser ouvido: não marcada não tem pico nem falha a mostrar
   const passadas = lives.filter(l => l.estado !== "agendada" && l.estado !== "nao_escolhida" && l.estado !== "privada" && l.estado !== "fora_do_link" && !l.descartada);
   const proximas = lives.filter(l => l.estado === "agendada" && l.coletar).slice(0, 2);
   const mostrar = [...passadas.slice(-(BARRAS_MAX - proximas.length)), ...proximas];
+  // a escala é a maior barra mostrada: medida pelo recorde do canal, as lives comuns sumiam (20/12/2026)
+  const topo = Math.max(1, ...mostrar.filter(l => l.estado === "coletada" || l.estado === "parcial").map(l => l.pico || 0));
   return (
     <div className={s.barras}>
-      {mostrar.map(l => {
+      {mostrar.map((l, i) => {
         const b = l.estado === "coletada" || l.estado === "parcial"
-          ? { valor: n(l.pico), h: Math.max(14, Math.round(((l.pico || 0) / (pico || 1)) * 120)), fill: "var(--audLine)", stroke: "var(--aud)", ink: "var(--aud)", nome: apelido(l.titulo) }
+          ? { valor: compacto(l.pico), h: Math.max(14, Math.round(((l.pico || 0) / topo) * 130)), fill: "var(--audLine)", stroke: "var(--aud)", ink: "var(--aud)", nome: apelido(l.titulo) }
           : l.estado === "perdida"
             ? { valor: "perdida", h: 8, fill: "var(--redT)", stroke: "var(--redSoft)", ink: "var(--redInk)", nome: l.outro_link === "coletado" ? "acompanhada em outro link" : apelido(l.titulo) }
             : l.estado === "nao_escolhida"
@@ -39,10 +42,10 @@ function Barras({ lives, pico, tz }: { lives: LiveResumo[]; pico: number | null;
               ? { valor: "no ar", h: 22, fill: "var(--redT)", stroke: "var(--red)", ink: "var(--redInk)", nome: apelido(l.titulo) }
               : { valor: "—", h: 6, fill: "var(--s3)", stroke: "var(--line2)", ink: "var(--ink4)", nome: apelido(l.titulo) };
         return (
-          <div key={l.id} className={s.barraCol} title={[l.titulo, l.trecho && origemTrecho(l.trecho.n, l.link.comecou_como, 60),
+          <div key={l.id} className={s.barraCol} style={{ ["--i" as string]: i }} title={[l.titulo, l.pico != null && `pico de ${n(l.pico)}`, l.trecho && origemTrecho(l.trecho.n, l.link.comecou_como, 60),
             l.outro_link === "coletado" && "o mesmo conteúdo foi acompanhado em outro link do canal",
             l.outro_link === "sem_coleta" && "o mesmo conteúdo também passou em outro link, que não foi acompanhado"].filter(Boolean).join(" · ")}>
-            <div className="tnum" style={{ fontFamily: "var(--fonte)", fontSize: 12, fontWeight: 600, color: b.ink }}>{b.valor}</div>
+            <div className={`tnum ${s.barraValor}`} style={{ color: b.ink }}>{b.valor}</div>
             <div className={s.barra} style={{ height: b.h, background: b.fill, borderColor: b.stroke }} />
             <div className={s.barraNome}>{b.nome}</div>
             <div className="mono" style={{ fontSize: 10.5, color: "var(--ink4)", textAlign: "center" }}>{dataHora(l.inicio || l.agendada_para, tz)}</div>
@@ -68,7 +71,7 @@ export function CanalPagina() {
   useCrumbs(c ? [{ label: c.nome }] : []);
 
   if (erro) return <div className={s.pagina}><div className={s.conteudo}><div className={s.erroCaixa}>{erro.message}</div></div></div>;
-  if (!c) return <div className={s.pagina}><div className={s.conteudo}><Carregando texto="Carregando o canal…" /></div></div>;
+  if (!c) return <div className={s.pagina}><div className={s.conteudo}><EsqCanal /></div></div>;
 
   const vazio = c.lives.length === 0;
   // as últimas lives ouvidas do canal, para abrir lado a lado
@@ -81,7 +84,8 @@ export function CanalPagina() {
   const lives = filtro === "todas" ? todas.filter(l => !l.descartada) : todas.filter(l => grupo(l) === filtro);
 
   return (
-    <div className={`${s.pagina} view-in`}>
+    // a chave troca o nó do esqueleto pelo da página: ela entra com a animação
+    <div key="canal" className={s.pagina}>
       <div className={s.conteudo}>
         <div className={s.cabecalho}>
           {c.pode_gerenciar ? (
@@ -131,7 +135,7 @@ export function CanalPagina() {
             <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--s3)", border: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <span style={{ width: 9, height: 9, borderRadius: "50%", background: "var(--ok)", animation: "pulseDot 2s infinite" }} />
             </span>
-            <div style={{ fontFamily: "var(--fonte)", fontSize: 19, fontWeight: 700, letterSpacing: "-.015em" }}>Esperando a primeira live</div>
+            <div style={{ fontFamily: "var(--titulo)", fontSize: 19, fontWeight: 700, letterSpacing: "-.015em" }}>Esperando a primeira live</div>
             <div style={{ fontSize: 14.5, color: "var(--ink2)", maxWidth: "52ch", textWrap: "pretty" }}>
               A Lively já está acompanhando {c.handle || c.nome}. Quando uma live entrar no ar, ela começa a acompanhar e esta tela passa a listar as transmissões.
             </div>
@@ -142,15 +146,15 @@ export function CanalPagina() {
             <div className={admin ? s.dois : undefined}>
               <div className={s.picos}>
                 <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 14 }}>Pico de audiência por transmissão</div>
-                <Barras lives={c.lives} pico={c.pico} tz={conta.tz} />
+                <Barras lives={c.lives} tz={conta.tz} />
               </div>
               {admin && <div className={s.resumo}>
                 <div style={{ fontSize: 11.5, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--ink3)" }}>Resumo do canal</div>
                 <div className={s.resumoGrid}>
-                  <div><div className={s.kLabel}>Lives acompanhadas</div><div className={s.kValor}>{n(c.n_coletadas)}</div></div>
-                  <div><div className={s.kLabel}>Acompanhada em média</div><div className={s.kValor} style={{ color: "var(--part)" }}>{pct(c.cobertura_media)}</div></div>
-                  <div><div className={s.kLabel}>Maior pico</div><div className={s.kValor} style={{ color: "var(--aud)" }}>{n(c.pico)}</div></div>
-                  <div><div className={s.kLabel}>Lives perdidas</div><div className={s.kValor} style={{ color: c.n_perdidas > 0 ? "var(--redInk)" : "var(--ink)" }}>{n(c.n_perdidas)}</div></div>
+                  <div><div className={s.kLabel}>Lives acompanhadas</div><div className={s.kValor}><Contador valor={c.n_coletadas} formato={x => n(x)} /></div></div>
+                  <div><div className={s.kLabel}>Acompanhada em média</div><div className={s.kValor} style={{ color: "var(--part)" }}><Contador valor={c.cobertura_media} formato={x => pct(x)} /></div></div>
+                  <div><div className={s.kLabel}>Maior pico</div><div className={s.kValor} style={{ color: "var(--aud)" }}><Contador valor={c.pico} formato={x => n(x)} /></div></div>
+                  <div><div className={s.kLabel}>Lives perdidas</div><div className={s.kValor} style={{ color: c.n_perdidas > 0 ? "var(--redInk)" : "var(--ink)" }}><Contador valor={c.n_perdidas} formato={x => n(x)} /></div></div>
                 </div>
               </div>}
             </div>
@@ -163,7 +167,7 @@ export function CanalPagina() {
               <Filtros itens={todas} ativo={filtro} mudar={mudarFiltro} grupos={["todas", "coletando", "coletadas", "vao", "nao_escolhidas", "perdidas", "descartadas"]} />
             </div>
             {lives.length === 0 && <div className={s.vazioLista}>Nenhuma transmissão em “{NOMES_GRUPO[filtro]}”.</div>}
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="cascata" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {lives.map(l => {
                 const ch = chipDa(l);
                 const apagado = l.estado === "perdida" || l.estado === "nao_escolhida" || l.estado === "privada" || l.estado === "fora_do_link" || (l.estado === "agendada" && !l.coletar);
@@ -195,11 +199,11 @@ export function CanalPagina() {
                       {(l.estado === "coletada" || l.estado === "parcial") && (
                         <div style={{ textAlign: "right" }}>
                           <div style={{ fontSize: 10.5, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--ink4)" }}>pico</div>
-                          <div className="tnum" style={{ fontFamily: "var(--fonte)", fontSize: 15, fontWeight: 700, color: "var(--aud)" }}>{n(l.pico)}</div>
+                          <div className="tnum" style={{ fontFamily: "var(--titulo)", fontSize: 15, fontWeight: 700, color: "var(--aud)" }}>{n(l.pico)}</div>
                         </div>
                       )}
                       <BotaoColetar l={l} mudou={recarregar} />
-                      <span style={{ fontSize: 15, color: "var(--redInk)" }}>→</span>
+                      <span className={s.liveSeta} aria-hidden>→</span>
                     </div>
                   </div>
                 );

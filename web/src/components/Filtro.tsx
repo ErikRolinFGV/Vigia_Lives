@@ -1,6 +1,7 @@
 // Filtro de lives por situação: o que está sendo ouvido, o que já foi, o que
 // vai ser e o que ficou de fora.
 import type { LiveResumo } from "../api/types";
+import { usePolegar } from "./Segmentos";
 
 export type Grupo = "todas" | "coletando" | "coletadas" | "vao" | "nao_escolhidas" | "perdidas" | "descartadas";
 
@@ -31,15 +32,18 @@ export function Filtros({ itens, ativo, mudar, grupos }: {
 }) {
   // descartadas ficam fora de "Todas": só aparecem no filtro delas
   const conta = (g: Grupo) => (g === "todas" ? itens.filter(l => !l.descartada).length : itens.filter(l => grupo(l) === g).length);
+  const visiveis = grupos.filter(g => g === "todas" || g === ativo || conta(g) > 0);
+  const chips = usePolegar<HTMLDivElement>('[aria-checked="true"]', [ativo, visiveis.join()], "pilula");
   return (
-    <div role="radiogroup" aria-label="Filtrar lives" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-      {grupos.filter(g => g === "todas" || g === ativo || conta(g) > 0).map(g => {
+    <div ref={chips.caixa} role="radiogroup" aria-label="Filtrar lives" style={{ position: "relative", display: "flex", gap: 6, flexWrap: "wrap" }}>
+      {chips.polegar}
+      {visiveis.map(g => {
         const sel = g === ativo;
         return (
           <button key={g} type="button" role="radio" aria-checked={sel} onClick={() => mudar(g)}
-            style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 99, padding: "5px 11px", cursor: "pointer",
-              border: `1px solid ${sel ? "var(--lineH)" : "var(--line2)"}`, background: sel ? "var(--surface)" : "transparent",
-              color: sel ? "var(--ink)" : "var(--ink3)", boxShadow: sel ? "0 1px 3px rgba(23,20,15,.1)" : "none" }}>
+            style={{ position: "relative", zIndex: 1, fontSize: 12.5, fontWeight: 600, borderRadius: 99, padding: "5px 11px", cursor: "pointer",
+              border: `1px solid ${sel ? "transparent" : "var(--line2)"}`, background: "transparent",
+              color: sel ? "var(--ink)" : "var(--ink3)", transition: "color var(--t2) ease, border-color var(--t2) ease" }}>
             {NOMES_GRUPO[g]} <span className="tnum" style={{ color: "var(--ink4)", marginLeft: 3 }}>{conta(g)}</span>
           </button>
         );

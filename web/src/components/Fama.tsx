@@ -9,6 +9,7 @@ import { dataCurta, dataHora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import { avisarCreditos, Creditos } from "./Creditos";
 import s from "./Fama.module.css";
+import { semMovimento } from "../lib/movimento";
 
 type Vista = "conversa" | "historico" | "creditos";
 
@@ -358,9 +359,15 @@ export function abrirFama() {
 export function Fama() {
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
+  const [saindo, setSaindo] = useState(false);
   const [pedido, setPedido] = useState<Pedido | null>(null);
-  const abrir = () => { setMontado(true); setAberto(true); };
-  const fecharPainel = useCallback(() => setAberto(false), []);
+  const abrir = () => { setMontado(true); setSaindo(false); setAberto(true); };
+  // o painel sai deslizando para a direita antes de esconder (a conversa continua montada)
+  const fecharPainel = useCallback(() => {
+    if (semMovimento()) { setAberto(false); return; }
+    setSaindo(true);
+    window.setTimeout(() => { setAberto(false); setSaindo(false); }, 200);
+  }, []);
   useEffect(() => {
     const ouvir = (e: Event) => {
       const d = (e as CustomEvent<{ pergunta?: string; lives?: string[]; vista?: Vista } | null>).detail;
@@ -368,6 +375,7 @@ export function Fama() {
       if (d?.pergunta) setPedido(p => ({ pergunta: d.pergunta!, lives: d.lives ?? [], n: (p?.n ?? 0) + 1 }));
       else if (d?.vista) setPedido(p => ({ pergunta: "", lives: [], n: (p?.n ?? 0) + 1, vista: d.vista }));
       setMontado(true);
+      setSaindo(false);
       setAberto(true);
     };
     window.addEventListener("lively:fama", ouvir);
@@ -381,7 +389,7 @@ export function Fama() {
           Perguntar à Fama
         </button>
       )}
-      {montado && <div hidden={!aberto} data-imprimir="nao"><Painel aberto={aberto} fechar={fecharPainel} pedido={pedido} /></div>}
+      {montado && <div hidden={!aberto} data-saindo={saindo || undefined} data-imprimir="nao"><Painel aberto={aberto} fechar={fecharPainel} pedido={pedido} /></div>}
     </>
   );
 }

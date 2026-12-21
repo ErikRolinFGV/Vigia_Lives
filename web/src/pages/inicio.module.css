@@ -3,7 +3,7 @@
 
 .ola { display: flex; flex-direction: column; gap: 2px; }
 .ola span { font-size: 13px; color: var(--ink3); }
-.ola h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; }
+.ola h1 { margin: 0; font-family: var(--titulo); font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -.025em; }
 
 .rapido { display: flex; flex-wrap: wrap; gap: 8px; }
 .rapido button { display: inline-flex; align-items: center; gap: 8px; }
@@ -11,7 +11,7 @@
 .rapido :global(.botao-claro) { font-weight: 400; }
 
 .cab { display: flex; align-items: center; gap: 10px; padding: 14px 20px; flex-wrap: wrap; border-bottom: 1px solid var(--div); }
-.cab h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.cab h2 { margin: 0; font-family: var(--titulo); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
 .sub { font-size: 13px; color: var(--ink3); }
 .dir { margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .mais { font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -20,7 +20,7 @@
 .resto { display: block; padding: 12px 20px; border-top: 1px solid var(--div); font-size: 13px; font-weight: 600; }
 
 .pontoVermelho, .pontoAmb { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
-.pontoVermelho { background: var(--red); animation: pulseDot 1.6s infinite; }
+.pontoVermelho { background: var(--red); animation: onda 1.8s ease-out infinite; }
 .pontoAmb { background: var(--amb); }
 .pausa { display: flex; align-items: center; gap: 12px; padding: 12px 20px; font-size: 14px; color: var(--ink2); flex-wrap: wrap; }
 .pausa span { flex: 1 1 280px; }
@@ -29,22 +29,30 @@
 /* as linhas das três listas */
 .linha {
   display: grid; grid-template-columns: 96px minmax(0, 1fr) 176px 132px 220px; align-items: center; gap: 16px;
-  padding: 12px 20px; border-bottom: 1px solid var(--div); cursor: pointer;
+  padding: 12px 20px; border-bottom: 1px solid var(--div); cursor: pointer; position: relative;
+  transition: background var(--t1) ease;
 }
 .linha:last-child { border-bottom: 0; }
-.linha:hover { background: var(--s3); }
+.linha:last-child { border-radius: 0 0 var(--r2) var(--r2); }
+.linha:hover { background: var(--s2); }
+/* a barra azul da linha sob o mouse cresce do meio */
+.linha::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--marca); transform: scaleY(0); transition: transform var(--t2) var(--ease);
+}
+.linha:hover::before, .linha:focus-visible::before { transform: scaleY(1); }
 .quando b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .quando span { display: block; font-size: 12.5px; color: var(--ink3); white-space: nowrap; }
 .tit { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tit b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tit b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color var(--t1) ease; }
 .linha:hover .tit b { color: var(--marca); }
 .tit span { font-size: 12.5px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seloCol { min-width: 0; }
 .selo {
   display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
-  padding: 2px 7px; border: 1px solid; border-radius: 4px; white-space: nowrap;
+  padding: 2px 7px; border: 1px solid; border-radius: var(--r1); white-space: nowrap;
 }
-.selo i { width: 6px; height: 6px; border-radius: 50%; animation: pulseDot 1.6s infinite; }
+.selo i { width: 6px; height: 6px; border-radius: 50%; animation: onda 1.8s ease-out infinite; }
 .meta { font-size: 12.5px; line-height: 18px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .meta b { color: var(--ink); font-weight: 600; }
 .acao { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; cursor: default; }
@@ -60,7 +68,8 @@
   width: 30px; height: 30px; border-radius: 50%; flex: 0 0 30px; display: inline-flex; align-items: center; justify-content: center;
   font-size: 13px; font-weight: 700; background: var(--s3); color: var(--ink2);
 }
-.atual .passoNum { background: var(--marca); color: #FFFFFF; }
+.atual .passoNum { background: var(--marca); color: #FFFFFF; --onda: rgba(51, 71, 201, .4); animation: onda 2s ease-out infinite; }
+.feito .passoNum { animation: pop .45s var(--mola) both; }
 .feito .passoNum { background: var(--okT); color: var(--okInk); border: 1px solid var(--okLine); box-sizing: border-box; }
 .feito b { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--line2); }
 .passoCorpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

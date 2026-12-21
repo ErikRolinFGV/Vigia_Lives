@@ -7,12 +7,11 @@ import { useApi } from "../api/client";
 import { CHAVE_VISTO, useCrumbs } from "../components/AppLayout";
 import { dataHora, ha, n, nomeLive } from "../lib/format";
 import type { CapacidadeAdmin } from "../api/types";
-import { CotaPrevista } from "../components/Coleta";
-import { pctDia } from "../components/Capacidade";
+import { PainelCapacidade, pctDia, rotuloDia } from "../components/Capacidade";
 import t from "./v2.module.css";
 import { useSessao } from "../state/sessao";
 import s from "./canais.module.css";
-import { Carregando } from "../components/Carregando";
+import { EsqLinhas, Osso } from "../components/Esqueleto";
 
 export type Evento = {
   id: number; em: string; ultimo_em: string; nivel: "aviso" | "erro" | "critico"; origem: "servico" | "coletor" | "api";
@@ -50,7 +49,7 @@ function Linha({ e, tz }: { e: Evento; tz: string }) {
             )}
           </div>
           {aberto && e.detalhe && (
-            <pre className="mono" style={{ fontSize: 11.5, background: "var(--s3)", border: "1px solid var(--line)", borderRadius: 4,
+            <pre className="mono" style={{ fontSize: 11.5, background: "var(--s3)", border: "1px solid var(--line)", borderRadius: "var(--r1)",
               padding: "10px 12px", marginTop: 8, overflowX: "auto", whiteSpace: "pre", color: "var(--ink2)" }}>{e.detalhe}</pre>
           )}
         </div>
@@ -63,7 +62,7 @@ function Linha({ e, tz }: { e: Evento; tz: string }) {
 function Capacidade({ tz }: { tz: string }) {
   const { dados: c, erro } = useApi<CapacidadeAdmin>("/operacao/capacidade");
   if (erro) return <div className={s.erroCaixa}>{erro.message}</div>;
-  if (!c) return <Carregando texto="Carregando a capacidade…" />;
+  if (!c) return <div className={`${s.painel} esqueleto`} style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 12 }}><Osso w={200} h={16} /><Osso h={90} /><Osso w="70%" h={12} /></div>;
   const tabela = (titulo: string, linhas: { k: string; nome: string; u: number; extra?: string }[]) => (
     <div style={{ flex: "1 1 320px", minWidth: 0 }}>
       <table className={t.tabela}>
@@ -87,7 +86,18 @@ function Capacidade({ tz }: { tz: string }) {
         {tabela("Por leitura", c.por_leitura.map(x => ({ k: x.metodo, nome: x.leitura, u: x.unidades, extra: `${n(x.chamadas)} chamadas` })))}
         {tabela("Por conta", c.por_conta.map(x => ({ k: x.conta, nome: x.conta, u: x.unidades })))}
       </div>
-      <CotaPrevista dias={c.dias} tz={tz} max={3} />
+      {/* a mesma barra da Agenda, um dia embaixo do outro (20/12/2026: antes era um painel próprio) */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+        {c.dias.slice(0, 3).map(d => (
+          <div key={d.dia}>
+            <div style={{ fontFamily: "var(--titulo)", fontSize: 14.5, fontWeight: 700, marginBottom: 10 }}>{rotuloDia(d.dia)}</div>
+            <PainelCapacidade d={d} tz={tz} admin />
+          </div>
+        ))}
+        <div style={{ fontSize: 11.5, color: "var(--ink4)", textWrap: "pretty" }}>
+          Estimativa: chat e audiência pelo gasto medido nas lives acompanhadas do canal × duração típica das lives dele, até 3 buscas de concorrência por live (100 un. cada) e a leitura da agenda. O dia vira à meia-noite do Pacífico.
+        </div>
+      </div>
     </div>
   );
 }
@@ -109,10 +119,10 @@ export function Registro() {
 
   if (!admin) return <Navigate to="/yt/canais" replace />;
   const lista = dados?.eventos ?? [];
-  const sel = { fontSize: 13, padding: "6px 10px", borderRadius: 4, border: "1px solid var(--line2)", background: "var(--surface)", color: "var(--ink)" };
+  const sel = { fontSize: 13, padding: "6px 10px", borderRadius: "var(--r1)", border: "1px solid var(--line2)", background: "var(--surface)", color: "var(--ink)" };
 
   return (
-    <div className={`${s.pagina} view-in`}>
+    <div className={s.pagina}>
       <div className={s.conteudo}>
         <div style={{ padding: "36px 0 6px" }}>
           <h1 className={s.h1}>Sistema</h1>
@@ -137,7 +147,7 @@ export function Registro() {
             <button type="button" className={s.botaoLinha} style={{ marginLeft: "auto" }} onClick={recarregar}>Atualizar</button>
           </div>
           {erro && <div className={s.erroCaixa}>{erro.message}</div>}
-          {carregando && !dados && <Carregando texto="Carregando o registro…" />}
+          {carregando && !dados && <EsqLinhas n={6} />}
           {dados && lista.length === 0 && (
             <div className={s.vazioLista}>Nada registrado{nivel || origem ? " com esse filtro" : ""}. Quando algo der errado, aparece aqui.</div>
           )}

@@ -228,7 +228,7 @@ function Editor({ d, live, fechar }: { d: Divisao; live: LiveDetalhe; fechar: ()
         )}
         <span style={{ flex: 1 }} />
         <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-        <button type="button" style={btnAcao(!enviando)} disabled={enviando} onClick={salvar}>{enviando ? "Salvando…" : "Salvar"}</button>
+        <button aria-busy={enviando || undefined} type="button" style={btnAcao(!enviando)} disabled={enviando} onClick={salvar}>{enviando ? "Salvando…" : "Salvar"}</button>
       </div>
     </div>
   );

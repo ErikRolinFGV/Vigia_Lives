@@ -2,9 +2,15 @@
 // pelo "?" do topo. O app fica de fundo, escurecido; cada passo recorta uma
 // parte dele e explica em uma ou duas frases. "Próximo" (ou →) avança,
 // × (ou Esc) fecha. Os alvos são marcados no app com data-tour="...".
+//
+// Movimento (20/12/2026): o recorte sai do centro da tela e corre de um alvo
+// para o outro; o cartão corre junto enquanto o lado da seta não muda, e só o
+// texto troca, entrando pelo lado para onde o tour andou. Ao chegar, um anel
+// pisca em volta do alvo. Fechar esmaece tudo antes de sumir.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import s from "./Tutorial.module.css";
+import { semMovimento } from "../lib/movimento";
 
 type Lado = "direita" | "abaixo" | "acima" | "esquerda";
 export type Passo = { alvo?: string; lado?: Lado; titulo: string; texto: string; nota?: string };
@@ -100,8 +106,10 @@ function posicionar(b: Caixa, cw: number, ch: number, pedido: Lado) {
   return { lado, left, top: lado === "abaixo" ? b.y + b.h + VAO : b.y - VAO - ch, seta: entre(cx - left, 18, cw - 18) };
 }
 
-export function Tutorial({ passos, fechar }: { passos: Passo[]; fechar: () => void }) {
+export function Tutorial({ passos, fechar: fecharJa }: { passos: Passo[]; fechar: () => void }) {
   const [i, setI] = useState(0);
+  const [dir, setDir] = useState(1);            // 1 = avançou, -1 = voltou
+  const [saindo, setSaindo] = useState(false);
   const p = passos[Math.min(i, passos.length - 1)];
   const ultimo = i >= passos.length - 1;
   const [caixa, setCaixa] = useState<Caixa | null>(null);
@@ -109,8 +117,17 @@ export function Tutorial({ passos, fechar }: { passos: Passo[]; fechar: () => vo
   const cartao = useRef<HTMLDivElement>(null);
   const principal = useRef<HTMLButtonElement>(null);
 
-  const proximo = useCallback(() => (ultimo ? fechar() : setI(x => x + 1)), [ultimo, fechar]);
-  const voltar = useCallback(() => setI(x => Math.max(0, x - 1)), []);
+  const fechar = useCallback(() => {
+    if (semMovimento()) { fecharJa(); return; }
+    setSaindo(true);
+    window.setTimeout(fecharJa, 180);
+  }, [fecharJa]);
+  const proximo = useCallback(() => {
+    if (ultimo) { fechar(); return; }
+    setDir(1);
+    setI(x => x + 1);
+  }, [ultimo, fechar]);
+  const voltar = useCallback(() => { setDir(-1); setI(x => Math.max(0, x - 1)); }, []);
 
   // o recorte segue o alvo do passo, inclusive se a janela mudar de tamanho ou rolar
   useLayoutEffect(() => {
@@ -152,21 +169,25 @@ export function Tutorial({ passos, fechar }: { passos: Passo[]; fechar: () => vo
 
   const pos = caixa ? posicionar(caixa, tam.w, tam.h, p.lado ?? "direita") : null;
   const vertical = pos?.lado === "direita" || pos?.lado === "esquerda";
+  // sem alvo, o recorte vira um ponto no meio da tela: o escuro cobre tudo e,
+  // no passo seguinte, ele se abre dali até o alvo
+  const r = caixa ?? { x: window.innerWidth / 2, y: window.innerHeight / 2, w: 0, h: 0 };
 
   return createPortal(
-    <div className={s.camada} data-imprimir="nao">
-      {caixa
-        ? <div className={s.recorte} style={{ left: caixa.x, top: caixa.y, width: caixa.w, height: caixa.h }} />
-        : <div className={s.escuro} />}
-      <div key={i} ref={cartao} className={pos ? s.cartao : `${s.cartao} ${s.centro}`} data-lado={pos?.lado}
+    <div className={s.camada} data-imprimir="nao" data-saindo={saindo || undefined}>
+      <div className={s.recorte} data-vazio={!caixa || undefined} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />
+      {caixa && <div key={i} className={s.anel} style={{ left: caixa.x, top: caixa.y, width: caixa.w, height: caixa.h }} aria-hidden />}
+      <div key={pos?.lado ?? "centro"} ref={cartao} className={pos ? s.cartao : `${s.cartao} ${s.centro}`} data-lado={pos?.lado}
         style={pos ? { left: pos.left, top: pos.top } : undefined}
         role="dialog" aria-modal="true" aria-labelledby="tutorial-titulo" aria-describedby="tutorial-texto">
         {pos && <span className={s.seta} style={vertical ? { top: pos.seta } : { left: pos.seta }} aria-hidden />}
         <button type="button" className={s.fechar} onClick={fechar} aria-label="Fechar tutorial">×</button>
-        {!p.alvo && i === 0 && <span className={s.logo}><img src="/logo-azul.svg" alt="" /></span>}
-        <h2 id="tutorial-titulo" className={s.titulo}>{p.titulo}</h2>
-        <p id="tutorial-texto" className={s.texto}>{p.texto}</p>
-        {p.nota && <p className={s.nota}>{p.nota}</p>}
+        <div key={i} className={s.miolo} style={{ ["--dx" as string]: `${dir * 12}px` }}>
+          {!p.alvo && i === 0 && <span className={s.logo}><img src="/logo-azul.svg" alt="" /></span>}
+          <h2 id="tutorial-titulo" className={s.titulo}>{p.titulo}</h2>
+          <p id="tutorial-texto" className={s.texto}>{p.texto}</p>
+          {p.nota && <p className={s.nota}>{p.nota}</p>}
+        </div>
         <div className={s.rodape}>
           <div className={s.pontos} role="img" aria-label={`Passo ${i + 1} de ${passos.length}`}>
             {passos.map((_, k) => <i key={k} data-on={k === i || undefined} />)}

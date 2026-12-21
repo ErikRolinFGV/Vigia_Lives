@@ -1,0 +1,31 @@
+/* Avisos no canto de baixo, à esquerda do conteúdo (à direita fica a Fama). */
+.pilha {
+  position: fixed; left: 236px; bottom: 20px; z-index: 90; display: flex; flex-direction: column; gap: 8px;
+  align-items: flex-start; pointer-events: none;
+}
+.aviso {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px));
+  padding: 10px 8px 10px 12px; border-radius: var(--r2); background: #1F2433; color: #FFFFFF;
+  box-shadow: 0 14px 34px -10px rgba(16, 24, 40, .5), 0 0 0 1px rgba(255, 255, 255, .06) inset;
+  font-size: 13.5px; line-height: 1.4; animation: entrarAviso .42s var(--mola) both;
+}
+:global([data-tema="escuro"]) .aviso { background: #F3F4F8; color: #1F2433; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .7); }
+.aviso[data-saindo] { animation: sairAviso .22s var(--ease-in) both; }
+.icone {
+  flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: #2FB36B; color: #FFFFFF; font-size: 12px; font-weight: 800;
+}
+.aviso[data-tipo="erro"] .icone { background: #E5484D; }
+.texto { flex: 1; min-width: 0; text-wrap: pretty; }
+.fechar {
+  flex: 0 0 26px; height: 26px; border: 0; border-radius: var(--r1); background: transparent; color: inherit; opacity: .55;
+  font-size: 16px; cursor: pointer; transition: opacity var(--t1) ease, background var(--t1) ease;
+}
+.fechar:hover { opacity: 1; background: rgba(127, 127, 127, .18); }
+
+@keyframes entrarAviso { from { opacity: 0; transform: translateY(14px) scale(.94) } to { opacity: 1; transform: none } }
+@keyframes sairAviso { from { opacity: 1; transform: none } to { opacity: 0; transform: translateY(8px) scale(.97) } }
+
+@media (max-width: 860px) {
+  .pilha { left: 16px; right: 16px; bottom: 16px; }
+}

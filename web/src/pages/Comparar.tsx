@@ -15,6 +15,8 @@ import { dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format
 import { useSessao } from "../state/sessao";
 import s from "./canais.module.css";
 import { Carregando } from "../components/Carregando";
+import { usePolegar } from "../components/Segmentos";
+import { EsqLinhas } from "../components/Esqueleto";
 
 const MAX = 4;
 
@@ -75,13 +77,15 @@ function mediaMovel(v: (number | null)[], k: number) {
 }
 
 function Escala({ forma, setForma }: { forma: boolean; setForma: (v: boolean) => void }) {
+  const chips = usePolegar<HTMLDivElement>('[aria-checked="true"]', [forma], "pilula");
   return (
-    <div role="radiogroup" aria-label="Escala" style={{ display: "flex", gap: 6 }}>
+    <div ref={chips.caixa} role="radiogroup" aria-label="Escala" style={{ position: "relative", display: "flex", gap: 6 }}>
+      {chips.polegar}
       {[false, true].map(v => (
         <button key={String(v)} type="button" role="radio" aria-checked={forma === v} onClick={() => setForma(v)}
-          style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 99, padding: "5px 11px", cursor: "pointer",
-            border: `1px solid ${forma === v ? "var(--lineH)" : "var(--line2)"}`, background: forma === v ? "var(--surface)" : "transparent",
-            color: forma === v ? "var(--ink)" : "var(--ink3)" }}>{v ? "Forma (÷ máximo)" : "Valores"}</button>
+          style={{ position: "relative", zIndex: 1, fontSize: 12.5, fontWeight: 600, borderRadius: 99, padding: "5px 11px", cursor: "pointer",
+            border: `1px solid ${forma === v ? "transparent" : "var(--line2)"}`, background: "transparent",
+            color: forma === v ? "var(--ink)" : "var(--ink3)", transition: "color var(--t2) ease, border-color var(--t2) ease" }}>{v ? "Forma (÷ máximo)" : "Valores"}</button>
       ))}
     </div>
   );
@@ -117,7 +121,7 @@ function Escolher({ fichas, ids, mudar }: { fichas: Ficha[]; ids: string[]; muda
           const marcada = i >= 0;
           const bloqueada = !marcada && cheio;
           return (
-            <label key={f.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 12px", borderRadius: 4,
+            <label key={f.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 12px", borderRadius: "var(--r1)",
               border: `1px solid ${marcada ? "var(--lineH)" : "var(--div)"}`, cursor: bloqueada ? "not-allowed" : "pointer", opacity: bloqueada ? 0.5 : 1 }}>
               <input type="checkbox" checked={marcada} disabled={bloqueada}
                 onChange={() => mudar(marcada ? ids.filter(x => x !== f.id) : [...ids, f.id])} />
@@ -139,7 +143,7 @@ function Escolher({ fichas, ids, mudar }: { fichas: Ficha[]; ids: string[]; muda
 function Legenda({ fichas }: { fichas: Ficha[] }) {
   const { conta } = useSessao();
   return (
-    <div style={{ position: "sticky", top: 64, zIndex: 2, display: "flex", gap: 8, flexWrap: "wrap", padding: "10px 12px", borderRadius: 6,
+    <div style={{ position: "sticky", top: 64, zIndex: 2, display: "flex", gap: 8, flexWrap: "wrap", padding: "10px 12px", borderRadius: "var(--r2)",
       background: "var(--surface)", border: "1px solid var(--line)", boxShadow: "0 4px 14px rgba(0,0,0,.12)" }}>
       {fichas.map((f, i) => (
         <Link key={f.id} to={`/yt/lives/${f.id}`} style={{ display: "flex", alignItems: "center", gap: 7, textDecoration: "none", color: "var(--ink)",
@@ -304,7 +308,7 @@ export function Comparar() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: 40 }}>
           {lista.erro && <div className={s.erroCaixa}>{lista.erro.message}</div>}
-          {!lista.dados && !lista.erro && <Carregando texto="Carregando as lives…" />}
+          {!lista.dados && !lista.erro && <EsqLinhas n={6} />}
           {lista.dados && <Escolher fichas={lista.dados.fichas} ids={ids} mudar={mudar} />}
           {ids.length < 2 && <div className={s.vazioLista}>Marque pelo menos duas lives para comparar.</div>}
           {comp.erro && ids.length >= 2 && <div className={s.erroCaixa}>{comp.erro.message}</div>}

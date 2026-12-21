@@ -11,13 +11,14 @@ import { Erro } from "./basicos";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
 import u from "./ui.module.css";
 import { avisarCapacidade, pctDia } from "./Capacidade";
+import { avisar } from "./Avisos";
 
 function Marca({ m, tom }: { m: string; tom: "ok" | "red" | "neutro" }) {
   const c = tom === "ok" ? ["var(--okT)", "var(--okLine)", "var(--okInk)"]
     : tom === "red" ? ["var(--redT)", "var(--redLine)", "var(--redInk)"]
       : ["var(--s3)", "var(--line)", "var(--ink3)"];
   return (
-    <span style={{ width: 22, height: 22, flex: "0 0 22px", borderRadius: 4, background: c[0], border: `1px solid ${c[1]}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: c[2] }}>{m}</span>
+    <span style={{ width: 22, height: 22, flex: "0 0 22px", borderRadius: "var(--r1)", background: c[0], border: `1px solid ${c[1]}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: c[2] }}>{m}</span>
   );
 }
 
@@ -40,6 +41,7 @@ export function PararModal({ canal, fechar, parado }: { canal: Canal; fechar: ()
     try {
       await api(`/canais/${canal.id}`, { method: "DELETE" });
       avisarCapacidade();
+      avisar(`${canal.nome} saiu dos canais acompanhados.`);
       parado();
     } catch (err) {
       setErro((err as Error).message);
@@ -49,7 +51,7 @@ export function PararModal({ canal, fechar, parado }: { canal: Canal; fechar: ()
 
   return (
     <Modal fechar={fechar} largura={500} estilo={{ boxShadow: "var(--cardShadow)" }}>
-      <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Parar de acompanhar {canal.nome}?</div>
+      <div style={{ fontFamily: "var(--titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-.02em", marginBottom: 4 }}>Parar de acompanhar {canal.nome}?</div>
       <div className="mono" style={{ fontSize: 12.5, color: "var(--ink3)", marginBottom: 18 }}>{canal.handle}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
         <Item m="✓" tom="ok">O lugar no plano fica livre na hora, para acompanhar outro canal.</Item>
@@ -60,8 +62,44 @@ export function PararModal({ canal, fechar, parado }: { canal: Canal; fechar: ()
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>
         <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-        <button type="button" disabled={enviando} style={{ ...btnAcao(true, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
+        <button aria-busy={enviando || undefined} type="button" disabled={enviando} style={{ ...btnAcao(true, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
           {enviando ? "Parando…" : "Parar de acompanhar"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Parar de acompanhar uma live no meio (antes era o confirm() do navegador). */
+export function PararLiveModal({ liveId, fechar, parado }: { liveId: string; fechar: () => void; parado: () => void }) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  const confirmar = async () => {
+    setEnviando(true);
+    setErro("");
+    try {
+      await api(`/lives/${liveId}/encerrar`, { method: "POST" });
+      avisar("A Lively para de acompanhar esta live em instantes.");
+      parado();
+    } catch (err) {
+      setErro((err as Error).message);
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Modal fechar={fechar} largura={480}>
+      <div style={{ fontFamily: "var(--titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-.02em", marginBottom: 16 }}>Parar de acompanhar esta live?</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
+        <Item m="✓" tom="ok">O que já foi acompanhado fica salvo.</Item>
+        <Item m="×" tom="red">O resto da transmissão fica de fora.</Item>
+      </div>
+      {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
+      <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>
+        <button type="button" style={btnCancelar} onClick={fechar}>Continuar acompanhando</button>
+        <button aria-busy={enviando || undefined} type="button" disabled={enviando} style={{ ...btnAcao(!enviando, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
+          {enviando ? "Parando…" : "Parar agora"}
         </button>
       </div>
     </Modal>
@@ -92,7 +130,7 @@ export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: (
 
   return (
     <Modal fechar={fechar} largura={500} estilo={{ boxShadow: "var(--cardShadow)" }}>
-      <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>{dePe ? "Pausar a Lively?" : "Ligar a Lively"}</div>
+      <div style={{ fontFamily: "var(--titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-.02em", marginBottom: 4 }}>{dePe ? "Pausar a Lively?" : "Ligar a Lively"}</div>
       <div style={{ fontSize: 13.5, color: "var(--ink3)", marginBottom: 18 }}>
         {dePe
           ? `Rodando ${ha(saude?.servico.desde ?? null)}.`
@@ -116,7 +154,7 @@ export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: (
         )}
       </div>
       {!!saude?.coletas?.length && (
-        <div style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: 4, padding: "12px 14px", marginBottom: 16 }}>
+        <div style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: "var(--r1)", padding: "12px 14px", marginBottom: 16 }}>
           <div style={{ fontSize: 11.5, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 8 }}>
             Acompanhando agora
           </div>
@@ -133,7 +171,7 @@ export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: (
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>
         <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-        <button type="button" disabled={enviando} onClick={confirmar}
+        <button aria-busy={enviando || undefined} type="button" disabled={enviando} onClick={confirmar}
           style={dePe ? { ...btnAcao(!enviando, "var(--red)"), color: "#FFFFFF" } : { ...btnAcao(!enviando, "var(--ok)"), color: "#FFFFFF" }}>
           {enviando ? (dePe ? "Pausando…" : "Ligando…") : (dePe ? "Pausar a Lively" : "Ligar a Lively")}
         </button>
@@ -182,8 +220,8 @@ export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (i
     const quando = lido.no_ar ? "no ar agora" : lido.agendada_para ? `${dataHora(lido.agendada_para, conta.tz)} · ${falta(lido.agendada_para)}` : "sem horário marcado";
     return (
       <Modal fechar={fechar}>
-        <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 14 }}>Acompanhar esta live?</div>
-        <div style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: 4, padding: "14px 16px", marginBottom: 16 }}>
+        <div style={{ fontFamily: "var(--titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-.02em", marginBottom: 14 }}>Acompanhar esta live?</div>
+        <div style={{ background: "var(--s2)", border: "1px solid var(--line)", borderRadius: "var(--r1)", padding: "14px 16px", marginBottom: 16 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", textWrap: "pretty" }}>{nomeLive(lido.titulo)}</div>
           <div className="mono" style={{ fontSize: 12, color: "var(--ink3)", marginTop: 5 }}>{lido.canal} · {quando}</div>
         </div>
@@ -197,7 +235,7 @@ export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (i
         {erro && <div style={{ marginTop: 12 }}><Erro texto={erro} /></div>}
         <div style={{ display: "flex", gap: 9, justifyContent: "flex-end", marginTop: 22 }}>
           <button type="button" style={btnCancelar} onClick={() => { setLido(null); setErro(""); }}>Outro link</button>
-          <button type="button" disabled={enviando} style={{ ...btnAcao(!enviando, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
+          <button aria-busy={enviando || undefined} type="button" disabled={enviando} style={{ ...btnAcao(!enviando, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
             {enviando ? "Marcando…" : "Acompanhar esta live"}
           </button>
         </div>
@@ -210,19 +248,19 @@ export function LinkModal({ fechar, marcada }: { fechar: () => void; marcada: (i
       <form onSubmit={ler}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginBottom: 20 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginBottom: 4 }}>Acompanhar uma live pelo link</div>
+            <div style={{ fontFamily: "var(--titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-.02em", marginBottom: 4 }}>Acompanhar uma live pelo link</div>
             <div style={{ fontSize: 13.5, color: "var(--ink3)", textWrap: "pretty" }}>Para uma live de um canal que não está na lista, ou que a agenda não mostrou.</div>
           </div>
-          <button type="button" className={u.closeBtn} style={{ width: 30, height: 30, borderRadius: 4, fontSize: 16 }} onClick={fechar} aria-label="Fechar">×</button>
+          <button type="button" className={u.closeBtn} style={{ width: 30, height: 30, borderRadius: "var(--r1)", fontSize: 16 }} onClick={fechar} aria-label="Fechar">×</button>
         </div>
         <label htmlFor="link" style={{ display: "block", fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--ink3)", marginBottom: 8 }}>Link da live</label>
         <input id="link" autoFocus value={link} onChange={e => { setLink(e.target.value); setErro(""); }} placeholder="https://www.youtube.com/watch?v=…"
-          className={u.input} style={{ background: "var(--surface)", borderRadius: 4, padding: "13px 15px" }} />
+          className={u.input} style={{ background: "var(--surface)", borderRadius: "var(--r1)", padding: "13px 15px" }} />
         <div className="mono" style={{ fontSize: 11.5, color: "var(--ink3)", marginTop: 8 }}>agendada ou já no ar</div>
         {erro && <div style={{ marginTop: 12 }}><Erro texto={erro} /></div>}
         <div style={{ display: "flex", gap: 9, justifyContent: "flex-end", marginTop: 22 }}>
           <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-          <button type="submit" disabled={!ok} style={{ ...btnAcao(ok, "var(--red)"), color: "#FFFFFF" }}>
+          <button aria-busy={enviando || undefined} type="submit" disabled={!ok} style={{ ...btnAcao(ok, "var(--red)"), color: "#FFFFFF" }}>
             {enviando ? "Lendo o link…" : "Ler o link"}
           </button>
         </div>

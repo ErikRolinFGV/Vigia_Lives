@@ -2,6 +2,7 @@
 // da API (agregados); cota, custo, autores e texto de chat não chegam aqui.
 // Mostra as mesmas seções da página da live (pages/live/Pilares.tsx), sem as
 // palavras e os emojis do chat e sem a Fama.
+import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useApi } from "../api/client";
 import type { RelatorioPublico } from "../api/types";
@@ -9,16 +10,19 @@ import { CanalAvatar } from "../components/CanalFoto";
 import { Logo, ThemeToggle } from "../components/basicos";
 import { dataCurta, dataLonga, duracao, nomeLive, pct } from "../lib/format";
 import { useSessao } from "../state/sessao";
-import { Carregando } from "../components/Carregando";
+import { EsqDocumento } from "../components/Esqueleto";
 import { RelatorioVista } from "../components/RelatorioVista";
 import { SecoesLive } from "./live/Pilares";
 
-const card = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 6, padding: "20px 22px" } as const;
+const card = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "var(--r2)", padding: "20px 22px" } as const;
 
 export function Publico() {
   const { canal = "", slug = "" } = useParams();
   const { conta } = useSessao();
   const { dados: r, erro } = useApi<RelatorioPublico>(`/r/${canal}/${slug}`);
+  useEffect(() => {
+    if (r) document.title = `${nomeLive(r.titulo)} · ${r.canal.nome}`;
+  }, [r]);
 
   const casca = (filho: React.ReactNode) => (
     <div style={{ minHeight: "100vh", background: "var(--bg)", display: "flex", justifyContent: "center", padding: "0 24px 72px" }}>
@@ -28,8 +32,8 @@ export function Publico() {
       </div>
     </div>
   );
-  if (erro) return casca(<div style={{ ...card, marginTop: 40, textAlign: "center" }}><div style={{ fontSize: 18, fontWeight: 700, marginBottom: 6 }}>Relatório indisponível</div><div style={{ color: "var(--ink3)" }}>{erro.message}</div></div>);
-  if (!r) return casca(<Carregando texto="Carregando o relatório…" />);
+  if (erro) return casca(<div className="view-in" style={{ ...card, marginTop: 40, textAlign: "center" }}><div style={{ fontFamily: "var(--titulo)", fontSize: 19, fontWeight: 700, marginBottom: 6 }}>Relatório indisponível</div><div style={{ color: "var(--ink3)" }}>{erro.message}</div></div>);
+  if (!r) return casca(<div style={{ paddingTop: 18 }}><EsqDocumento /></div>);
 
   const tz = conta.tz;
   const p = r.pilares;
@@ -41,7 +45,7 @@ export function Publico() {
       <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "18px 0 6px" }}>
         <CanalAvatar id={r.canal.handle || r.canal.nome} nome={r.canal.nome} foto={r.canal.foto} size={56} />
         <div>
-          <div style={{ fontFamily: "var(--fonte)", fontSize: 22, fontWeight: 600, letterSpacing: "-.02em" }}>{r.canal.nome}</div>
+          <div style={{ fontFamily: "var(--titulo)", fontSize: 22, fontWeight: 700, letterSpacing: "-.02em" }}>{r.canal.nome}</div>
           <div className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>{r.canal.handle} · relatório de transmissão</div>
         </div>
       </div>
@@ -49,7 +53,7 @@ export function Publico() {
       {r.relatorio ? <RelatorioVista r={r.relatorio} publico /> : (
         <>
           <div>
-            <h1 style={{ fontFamily: "var(--fonte)", fontSize: "clamp(24px,3vw,32px)", lineHeight: 1.18, fontWeight: 600, letterSpacing: "-.025em", margin: "0 0 10px", textWrap: "pretty" }}>{nomeLive(r.titulo, 3)}</h1>
+            <h1 style={{ fontFamily: "var(--titulo)", fontSize: "clamp(24px,3vw,32px)", lineHeight: 1.18, fontWeight: 700, letterSpacing: "-.025em", margin: "0 0 10px", textWrap: "pretty" }}>{nomeLive(r.titulo, 3)}</h1>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
               <span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>{dataLonga(r.inicio, tz)}{r.duracao_s ? ` · ${duracao(r.duracao_s)} no ar` : ""}</span>
               {r.acompanhada != null && (

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ChangeEvent } from "react";
 import { api } from "../api/client";
+import { avisar } from "./Avisos";
 
 // Cor de fundo das iniciais: estável por canal, tirada das cores de série.
 const PALETA = ["var(--aud)", "var(--msg)", "var(--part)", "var(--ink2)"];
@@ -17,7 +18,7 @@ export function CanalAvatar({ id, nome, foto, size = 60 }: { id: string; nome: s
   }
   const k = String(id).split("").reduce((a, ch) => a + ch.charCodeAt(0), 0) % PALETA.length;
   return (
-    <span style={{ width: size, height: size, borderRadius: "50%", background: PALETA[k], color: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--fonte)", fontWeight: 600, fontSize: Math.round(size * 0.35), letterSpacing: "-.02em" }}>
+    <span style={{ width: size, height: size, borderRadius: "50%", background: PALETA[k], color: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--titulo)", fontWeight: 700, fontSize: Math.round(size * 0.35), letterSpacing: "-.02em" }}>
       {iniciais(nome)}
     </span>
   );
@@ -35,6 +36,7 @@ export function useTrocarFoto(canalId: string, depois: () => void) {
     try {
       await api(`/canais/${canalId}/foto`, { method: "PUT", body: fd });
       setErro("");
+      avisar("Foto do canal trocada.");
       depois();
     } catch (err) {
       setErro((err as Error).message);

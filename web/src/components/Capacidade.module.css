@@ -8,6 +8,13 @@
 :global(html[data-tema="escuro"]) .capacidade { --c-usado: #D6D6D6; --c-suas: #6F82F0; --c-outras: #E9B865; --c-agenda: #707070; }
 
 .barra { position: relative; display: flex; gap: 2px; height: 12px; border-radius: 99px; background: var(--track); overflow: hidden; }
+/* ao abrir, a barra se enche da esquerda para a direita: uma capa da cor do trilho encolhe para a direita */
+.barra::after {
+  /* parada (sem animação, ou "reduzir movimento"), a capa fica encolhida: a barra aparece inteira */
+  content: ""; position: absolute; inset: 0; z-index: 2; background: var(--track); transform-origin: right center;
+  transform: scaleX(0); animation: descobrir .9s var(--ease) .1s both; pointer-events: none;
+}
+@keyframes descobrir { from { transform: scaleX(1) } to { transform: scaleX(0) } }
 .barra i { display: block; height: 100%; flex: 0 0 auto; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
 
 .usado { background: var(--c-usado); }
@@ -32,17 +39,17 @@
 
 /* o painel do dia (Agenda e live marcada) */
 .topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 14px; }
-.grande { font-size: 30px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.grande { font-family: var(--titulo); font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .sub { font-size: 13px; color: var(--ink3); }
 .status { font-size: 14px; font-weight: 600; color: var(--ink2); margin-left: 6px; }
 .vermelho { color: var(--redInk) !important; }
-.aviso { margin-top: 14px; font-size: 13px; color: var(--redInk); background: var(--redT); border: 1px solid var(--redLine); border-radius: 4px; padding: 8px 12px; text-wrap: pretty; }
+.aviso { margin-top: 14px; font-size: 13px; color: var(--redInk); background: var(--redT); border: 1px solid var(--redLine); border-radius: var(--r1); padding: 8px 12px; text-wrap: pretty; }
 .unidades { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 
 /* no pé do menu lateral */
 .menu {
-  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 4px;
-  color: var(--ink2); font-size: 13px; text-decoration: none;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: var(--r1);
+  color: var(--ink2); font-size: 13px; text-decoration: none; transition: background var(--t1) ease, color var(--t1) ease;
 }
 .menu:hover { background: var(--s3); color: var(--ink); text-decoration: none; }
 .menuTopo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

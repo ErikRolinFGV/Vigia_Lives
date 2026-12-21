@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
-import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Link, Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { api } from "../api/client";
 import { useSessao } from "../state/sessao";
 import { useSaude } from "../state/saude";
@@ -13,8 +13,11 @@ import { CapacidadeMenu } from "./Capacidade";
 import { CreditosMenu } from "./Creditos";
 import s from "./layout.module.css";
 import { BarraCarregando } from "./Carregando";
+import { BuscaRapida } from "./BuscaRapida";
+import { useDeslizante, usePresenca } from "../lib/movimento";
 import { useApi } from "../api/client";
 import type { Plano } from "../api/types";
+import { Avisos } from "./Avisos";
 
 export type Crumb = {
   label: string;
@@ -90,18 +93,62 @@ function Item({ to, icone, rotulo, ativo, conta }: { to: string; icone: string; 
   return (
     <Link to={to} className={`${s.item} ${ativo ? s.on : ""}`} aria-current={ativo ? "page" : undefined} data-tour={icone}>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>{ICONE[icone]}</svg>{rotulo}
-      {!!conta && <span className={s.conta} aria-label={`${conta} ${conta === 1 ? "live sendo acompanhada" : "lives sendo acompanhadas"}`}>{conta}</span>}
+      {/* a chave muda com o número: o selo dá um salto quando entra ou sai uma live */}
+      {!!conta && <span key={conta} className={s.conta} aria-label={`${conta} ${conta === 1 ? "live sendo acompanhada" : "lives sendo acompanhadas"}`}>{conta}</span>}
     </Link>
   );
 }
+
+/** Página nova começa do topo; voltar (ou avançar) devolve a rolagem de antes. */
+function useRolagem() {
+  const loc = useLocation();
+  const tipo = useNavigationType();
+  const posicoes = useRef(new Map<string, number>());
+  useEffect(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  }, []);
+  useLayoutEffect(() => {
+    const chave = loc.key;
+    const mapa = posicoes.current;
+    let tentativas = 0;
+    let t: number | undefined;
+    if (tipo === "POP" && mapa.has(chave)) {
+      // a página pode crescer depois (dados que chegam): tenta por até 1 s
+      const alvo = mapa.get(chave)!;
+      const tentar = () => {
+        const cabe = document.documentElement.scrollHeight - window.innerHeight >= alvo - 2;
+        window.scrollTo(0, alvo);
+        if (!cabe && ++tentativas < 20) t = window.setTimeout(tentar, 50);
+      };
+      tentar();
+    } else if (!loc.hash) {
+      window.scrollTo(0, 0);
+    }
+    return () => { window.clearTimeout(t); mapa.set(chave, window.scrollY); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.pathname, loc.key]);
+}
+
+// nome de cada seção na aba do navegador
+const SECOES: Record<string, string> = {
+  inicio: "Início", canais: "Canais", agenda: "Agenda", acervo: "Acervo", relatorios: "Relatórios",
+  guia: "Guia", registro: "Sistema", comparar: "Comparar", lives: "Live",
+};
 
 export function AppLayout() {
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   const [tutorial, setTutorial] = useState(false);
   const [conta, setConta] = useState(false);
-  const [busca, setBusca] = useState("");
-  const nav = useNavigate();
+  const painelConta = usePresenca(conta, 200);
   const { pathname } = useLocation();
+  const topo = useRef<HTMLElement>(null);
+  useRolagem();
+  // a aba diz onde se está: "Acervo · Lively", "Bayern × Werder Bremen · Lively"
+  useEffect(() => {
+    const aqui = crumbs[crumbs.length - 1]?.label || SECOES[pathname.split("/")[2] ?? ""];
+    document.title = aqui ? `${aqui} · Lively` : "Lively";
+  }, [crumbs, pathname]);
+  useEffect(() => () => { document.title = "Lively"; }, []);
   const { admin, acesso, marcarTutorial } = useSessao();
   const [servico, setServico] = useState(false);
   const saude = useSaude();
@@ -122,23 +169,26 @@ export function AppLayout() {
 
   const em = (p: string) => pathname.startsWith(p);
   const naLive = em("/yt/lives") || em("/yt/canais/");
-  const pesquisar = (e: FormEvent) => {
-    e.preventDefault();
-    nav(`/yt/acervo${busca.trim() ? `?q=${encodeURIComponent(busca.trim())}` : ""}`);
-  };
+  // o realce do item aberto desliza até o item novo, em vez de pular
+  const { caixa: menu, marcador } = useDeslizante<HTMLElement, HTMLSpanElement>('[aria-current="page"]', [pathname, temFama, admin]);
+
+  // a barra azul ganha sombra quando a página rola por baixo dela
+  useEffect(() => {
+    const rolar = () => topo.current?.toggleAttribute("data-rolou", window.scrollY > 2);
+    rolar();
+    window.addEventListener("scroll", rolar, { passive: true });
+    return () => window.removeEventListener("scroll", rolar);
+  }, []);
 
   return (
     <ShellCtx.Provider value={{ setCrumbs, abrirTutorial: () => setTutorial(true), abrirServico: () => setServico(true) }}>
       <div className={s.app}>
-        <header className={s.topo} data-imprimir="nao">
+        <header className={s.topo} ref={topo} data-imprimir="nao">
           <Link to="/yt/inicio" className={s.marca} aria-label="Lively, início">
             <img src="/logo-azul.svg" alt="" width={51} height={28} />
             <span className={s.wordmark}>live<span style={{ color: "#F0B54A" }}>ly</span></span>
           </Link>
-          <form className={s.busca} onSubmit={pesquisar} role="search">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><circle cx="7" cy="7" r="5" fill="none" stroke="#616161" strokeWidth="1.5" /><path d="M11 11l3.5 3.5" stroke="#616161" strokeWidth="1.5" strokeLinecap="round" /></svg>
-            <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Pesquisar lives" aria-label="Pesquisar lives" />
-          </form>
+          <BuscaRapida admin={admin} fama={temFama} />
           <div className={s.direita} data-tour="conta">
             {admin && <SeloRegistro />}
             <ThemeToggle />
@@ -149,7 +199,8 @@ export function AppLayout() {
         <BarraCarregando />
 
         <div className={s.corpo} data-imprimir-corpo>
-          <nav className={s.menu} aria-label="Principal" data-imprimir="nao">
+          <nav className={s.menu} ref={menu} aria-label="Principal" data-imprimir="nao">
+            <span className={s.marcador} ref={marcador} aria-hidden />
             <Item to="/yt/inicio" icone="inicio" rotulo="Início" ativo={em("/yt/inicio")} conta={nColetas} />
             <Item to="/yt/canais" icone="canais" rotulo="Canais" ativo={em("/yt/canais") || em("/yt/lives")} />
             <Item to="/yt/agenda" icone="agenda" rotulo="Agenda" ativo={em("/yt/agenda")} />
@@ -163,8 +214,9 @@ export function AppLayout() {
               {temFama && <CreditosMenu />}
               {/* o estado do serviço: o admin liga e pausa; os outros só veem */}
               <button type="button" className={s.servico} disabled={!saude || transicao || !admin} onClick={() => setServico(true)}>
-                <span className={s.ponto} style={dePe && !v?.parando
-                  ? { background: "#3347C9", animation: nColetas ? "pulseDot 2.4s ease-in-out infinite" : undefined }
+                {/* acompanhando: o ponto solta uma onda azul; ligando ou pausando: pisca */}
+                <span className={`${s.ponto} ${dePe && !v?.parando && nColetas ? "ao-vivo" : ""}`} style={dePe && !v?.parando
+                  ? { background: "#3347C9", ["--onda" as string]: "rgba(51,71,201,.45)" }
                   : { background: "var(--latao)", animation: transicao ? "pulseDot 1.2s ease-in-out infinite" : undefined }} />
                 {saude ? rotulo : "…"}
               </button>
@@ -194,10 +246,11 @@ export function AppLayout() {
           </main>
         </div>
 
-        {conta && <ContaDrawer fechar={() => setConta(false)} />}
+        {painelConta.montado && <ContaDrawer saindo={painelConta.saindo} fechar={() => setConta(false)} />}
         {tutorial && <Tutorial passos={passosDoTutorial(temFama)} fechar={fecharTutorial} />}
         {servico && <ServicoModal saude={saude} fechar={() => setServico(false)} />}
         <Fama />
+        <Avisos />
       </div>
     </ShellCtx.Provider>
   );

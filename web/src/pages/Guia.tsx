@@ -13,6 +13,8 @@ import { dataCurta } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
 import g from "./guia.module.css";
+import { usePolegar } from "../components/Segmentos";
+import { useRevelar } from "../lib/movimento";
 
 function Bloco({ b }: { b: BlocoGuia }) {
   if (b.tipo === "texto") return <p className={g.texto}>{b.texto}</p>;
@@ -85,8 +87,11 @@ export function Guia() {
   const ids = secoes.map(x => x.id).join(",");
 
   // o índice fica preso logo abaixo da barra azul: a seção para logo abaixo dele
-  const indice = useRef<HTMLElement>(null);
   const [ativa, setAtiva] = useState("");
+  // o realce azul desliza de um item do índice para o outro
+  const chips = usePolegar<HTMLElement>('[aria-current="location"]', [ativa, ids], "cheio");
+  const indice = chips.caixa;
+  const pagina = useRevelar<HTMLDivElement>([ids]);
   const clicou = useRef(false);   // rolando por um clique: o botão aceso fica o do clique
   const folga = () => TOPO + (indice.current?.offsetHeight ?? 0) + 12;
   const ir = (id: string, suave = true) => {
@@ -131,7 +136,7 @@ export function Guia() {
   }, [ids]);
 
   return (
-    <div className={s.pagina}>
+    <div className={s.pagina} ref={pagina}>
       <div className={s.titulo}>
         <h1>Guia</h1>
         <div className={s.acoes}>
@@ -147,6 +152,7 @@ export function Guia() {
         </div>
       </div>
       <nav ref={indice} className={g.indice} aria-label="Seções do Guia">
+        {chips.polegar}
         {secoes.map(x => (
           <a key={x.id} href={`#${x.id}`} aria-current={x.id === ativa ? "location" : undefined}
             className={x.destaque ? g.destaqueChip : ""} onClick={e => { e.preventDefault(); ir(x.id); }}>

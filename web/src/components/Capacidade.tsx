@@ -11,6 +11,7 @@ import type { Cabe, CotaDia } from "../api/types";
 import { hora, n } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./Capacidade.module.css";
+import { Contador } from "./Contador";
 
 const PACIFICO = "America/Los_Angeles";
 const fmtDia = new Intl.DateTimeFormat("en-CA", { timeZone: PACIFICO, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -142,7 +143,7 @@ export function PainelCapacidade({ d, tz, admin }: { d: CotaDia; tz: string; adm
           <b className={`${s.grande} ${s.vermelho}`}>Acabou às {hora(st.quando, tz)}</b>
           <span className={s.sub}>volta às {renovaAs(tz)}</span>
         </> : <>
-          <b className={`${s.grande} ${vermelho ? s.vermelho : ""}`}>{pctDia(p.total, p.limite)}</b>
+          <b className={`${s.grande} ${vermelho ? s.vermelho : ""}`}><Contador valor={p.total} formato={u => pctDia(u, p.limite)} /></b>
           <span className={s.sub}>da capacidade</span>
           <span className={`${s.status} ${vermelho ? s.vermelho : ""}`}>
             {st.tipo === "passa" ? (st.quando ? `Não cabe: acaba por volta das ${horaAprox(st.quando, tz)}` : "Não cabe") : st.tipo === "limite" ? "Cabe, no limite" : "Cabe com folga"}

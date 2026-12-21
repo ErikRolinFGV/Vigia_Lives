@@ -10,7 +10,6 @@ import { useCrumbs } from "../components/AppLayout";
 import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
 import { Dica } from "../components/Dica";
-import { Carregando } from "../components/Carregando";
 import { PainelCapacidade, diaCapacidade, pctDia, rotuloDia, situacaoDia, usoDaLive } from "../components/Capacidade";
 import { chipDa } from "../lib/estados";
 import { textoDa } from "../lib/guia";
@@ -18,6 +17,9 @@ import { falta, hora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
 import a from "./agenda.module.css";
+import { usePolegar } from "../components/Segmentos";
+import { EsqLinhas, Osso } from "../components/Esqueleto";
+import { Vazio } from "../components/Vazio";
 
 const noAr = (l: ItemAgenda) => l.estado === "no_ar" || l.ao_vivo;
 
@@ -71,6 +73,7 @@ export function Agenda() {
   // a capacidade de hoje acabou: nada de hoje cabe mais, marcada ou não
   const deHoje = porDia.get(hoje);
   const acabouHoje = !!deHoje && situacaoDia(deHoje).tipo === "acabou";
+  const abas = usePolegar<HTMLDivElement>('[aria-selected="true"]', [sel?.dia, dias.length]);
 
   return (
     <div className={s.pagina}>
@@ -92,7 +95,8 @@ export function Agenda() {
           <h2>Capacidade do dia</h2>
           <Dica texto={textoDa("capacidade")} guia="capacidade"><span className={a.info} aria-label="O que é a capacidade">ⓘ</span></Dica>
           {dias.length > 1 && (
-            <div className={a.abas} role="tablist" aria-label="Dia da capacidade">
+            <div className={a.abas} ref={abas.caixa} role="tablist" aria-label="Dia da capacidade">
+              {abas.polegar}
               {dias.map(d => (
                 <button key={d.dia} type="button" role="tab" aria-selected={d.dia === sel?.dia} className={a.aba} onClick={() => setDia(d.dia)}>
                   {rotuloDia(d.dia, hoje)}
@@ -103,15 +107,15 @@ export function Agenda() {
           )}
         </div>
         <div className={s.corpo}>
-          {sel ? <PainelCapacidade d={sel} tz={conta.tz} admin={admin} /> : agenda.erro ? <span className={s.sub}>Não deu para ler a capacidade.</span> : <Carregando texto="Carregando a capacidade…" />}
+          {sel ? <PainelCapacidade d={sel} tz={conta.tz} admin={admin} /> : agenda.erro ? <span className={s.sub}>Não deu para ler a capacidade.</span> : <div className="esqueleto" style={{ display: "flex", flexDirection: "column", gap: 10 }}><Osso w={220} h={14} /><Osso h={12} /><Osso w="60%" h={11} /></div>}
         </div>
       </section>
 
       <section className={s.cartao}>
-        {!dados && !agenda.erro ? <Carregando texto="Carregando a agenda…" /> : grupos.length === 0 ? (
-          <div className={s.vazio}>
+        {!dados && !agenda.erro ? <EsqLinhas n={5} acao /> : grupos.length === 0 ? (
+          <Vazio icone="agenda">
             {canal ? "Nenhuma live deste canal na agenda." : <>Nenhuma live na agenda. As lives dos canais que você acompanha aparecem aqui; acompanhe um em <Link to="/yt/canais">Canais</Link>.</>}
-          </div>
+          </Vazio>
         ) : grupos.map(([k, lives]) => {
           const d = porDia.get(k);
           const cap = d && capacidadeDoGrupo(d, conta.tz);

@@ -3,31 +3,33 @@
 .estreito { width: 100%; max-width: 820px; }
 .medio { width: 100%; max-width: 880px; }
 .carregando { padding: 48px 0; color: var(--ink3); font-size: 14px; }
-.erro { background: var(--redT); border: 1px solid var(--redLine); border-radius: 6px; padding: 16px 18px; margin-top: 24px; font-size: 14px; }
+.erro { background: var(--redT); border: 1px solid var(--redLine); border-radius: var(--r2); padding: 16px 18px; margin-top: 24px; font-size: 14px; }
 
 .titulo {
-  font-family: var(--fonte); font-size: clamp(24px, 3vw, 32px); line-height: 1.18; font-weight: 600;
+  font-family: var(--titulo); font-size: clamp(24px, 3vw, 32px); line-height: 1.18; font-weight: 700;
   letter-spacing: -.025em; margin: 0; max-width: 60ch; text-wrap: pretty;
 }
-.num { font-family: var(--fonte); font-weight: 600; color: var(--ink3); margin-right: .35em; }
+.num { font-family: var(--titulo); font-weight: 600; color: var(--ink4); margin-right: .35em; }
 
 /* estados (perdida, agendada, ao vivo) */
 .selo { display: flex; align-items: center; gap: 7px; border: 1px solid; border-radius: 99px; padding: 5px 12px; margin-bottom: 14px; width: fit-content; }
 .seloTxt { font-size: 12px; font-weight: 700; letter-spacing: .08em; }
-.h1 { font-family: var(--fonte); line-height: 1.15; font-weight: 600; letter-spacing: -.025em; margin: 0 0 12px; text-wrap: pretty; }
-.cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 22px 24px; margin-bottom: 16px; }
+.h1 { font-family: var(--titulo); line-height: 1.15; font-weight: 700; letter-spacing: -.025em; margin: 0 0 12px; text-wrap: pretty; }
+.cartao { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: 22px 24px; margin-bottom: 16px; }
 .rotulo { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
 .kv { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; }
 .kv + .kv { border-top: 1px solid var(--div); padding-top: 11px; }
 .kv > span { color: var(--ink2); }
 .kvMono { font-family: var(--fonte); font-size: 13.5px; font-variant-numeric: tabular-nums; }
-.grande { font-family: var(--fonte); font-size: 31px; line-height: 1; font-weight: 700; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
-.trilho { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
+.grande { font-family: var(--titulo); font-size: 31px; line-height: 1; font-weight: 700; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.trilho { height: 8px; background: var(--track); border-radius: var(--r1); overflow: hidden; }
 .botao {
-  font-size: 14px; font-weight: 600; color: var(--ink2); border: 1px solid var(--line2); border-radius: 4px; padding: 9px 15px;
-  cursor: pointer; background: none; text-decoration: none; white-space: nowrap; transition: border-color .18s ease, background .18s ease;
+  font-size: 14px; font-weight: 600; color: var(--ink2); border: 1px solid var(--line2); border-radius: var(--r1); padding: 9px 15px;
+  cursor: pointer; background: none; text-decoration: none; white-space: nowrap;
+  transition: border-color var(--t1) ease, background var(--t1) ease, box-shadow var(--t2) var(--ease), transform var(--t1) var(--ease);
 }
-.botao:hover { border-color: var(--lineH); background: var(--surface); }
+.botao:hover { border-color: var(--lineH); background: var(--surface); box-shadow: var(--cardShadow); text-decoration: none; }
+.botao:active { transform: scale(.97); }
 
 /* topo da live coletada */
 .topo { padding: 28px 0 16px; }
@@ -35,19 +37,28 @@
 .meta { font-size: 13px; color: var(--ink3); }
 .acoesTopo { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .botaoPri {
-  font-size: 13px; font-weight: 600; color: var(--onAccent); background: var(--accent); border: 1px solid var(--accent); border-radius: 4px;
-  padding: 6px 12px; cursor: pointer; white-space: nowrap; transition: background .15s ease;
+  font-size: 13px; font-weight: 600; color: var(--onAccent); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--r1);
+  padding: 6px 12px; cursor: pointer; white-space: nowrap;
+  transition: background var(--t1) ease, box-shadow var(--t2) var(--ease), transform var(--t1) var(--ease);
 }
+.botaoPri:hover { box-shadow: 0 6px 16px -4px rgba(51, 71, 201, .5); }
+.botaoPri:active { transform: scale(.97); }
 .botaoPri:hover { background: var(--accentH); }
 .acoesTopo .botao { font-size: 13px; padding: 6px 12px; }
 .menuWrap { position: relative; }
 .menuFundo { position: fixed; inset: 0; z-index: 20; }
+/* o menu desce do botão, do canto direito */
 .menu {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 21; min-width: 180px; padding: 4px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--hoverShadow);
-  display: flex; flex-direction: column;
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 21; min-width: 180px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: var(--popShadow);
+  display: flex; flex-direction: column; transform-origin: top right; animation: descer var(--t2) var(--ease) both;
 }
-.menu button { text-align: left; background: none; border: 0; padding: 8px 12px; border-radius: 4px; font-size: 14px; cursor: pointer; color: var(--ink); }
+.menu > * { animation: surgir .24s var(--ease) both; }
+.menu > :nth-child(2) { animation-delay: 25ms; }
+.menu > :nth-child(3) { animation-delay: 50ms; }
+.menu > :nth-child(4) { animation-delay: 75ms; }
+.menu > :nth-child(n+5) { animation-delay: 100ms; }
+.menu button { text-align: left; background: none; border: 0; padding: 8px 12px; border-radius: var(--r1); font-size: 14px; cursor: pointer; color: var(--ink); transition: background var(--t1) ease; }
 .menu button:hover, .menu button:focus-visible { background: var(--s3); }
 
 /* botao do relatorio da Fama */
@@ -64,5 +75,5 @@
   letter-spacing: 0; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line2); color: var(--ink3); white-space: nowrap;
 }
 .seloColeta[data-parcial="true"] { background: var(--ambT); border-color: var(--ambLine); color: var(--ambInk); }
-.menu a { text-align: left; padding: 8px 12px; border-radius: 4px; font-size: 14px; color: var(--ink); text-decoration: none; }
+.menu a { text-align: left; padding: 8px 12px; border-radius: var(--r1); font-size: 14px; color: var(--ink); text-decoration: none; transition: background var(--t1) ease; }
 .menu a:hover, .menu a:focus-visible { background: var(--s3); }

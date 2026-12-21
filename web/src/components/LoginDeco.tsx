@@ -62,7 +62,7 @@ function linha(vals: number[], W: number, H: number, max: number, min = 0) {
 
 const fmt = (v: number) => v.toLocaleString("pt-BR");
 const lab: CSSProperties = { fontFamily: "var(--fonte)", fontSize: 10.5, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--ink4)" };
-const panel: CSSProperties = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 6 };
+const panel: CSSProperties = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "var(--r2)" };
 
 export function useLarguraJanela() {
   const [, render] = useReducer(x => x + 1, 0);
@@ -164,7 +164,7 @@ export function LoginDeco({ embutido = false, rodape }: { embutido?: boolean; ro
     <div key={key} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.25fr)", alignItems: "center", gap: 14, padding: "12px 14px", borderTop: key === "e" ? "none" : "1px solid var(--line)" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
         <div style={lab}>{titulo}</div>
-        <span style={{ fontFamily: "var(--fonte)", fontSize: 20, fontWeight: 700, letterSpacing: "-.02em", color: "var(--ink)", fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{valor}</span>
+        <span style={{ fontFamily: "var(--titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-.02em", color: "var(--ink)", fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{valor}</span>
         <span style={{ fontSize: 11, color: "var(--ink4)" }}>{sub}</span>
       </div>
       {svg}

@@ -8,7 +8,7 @@ b.vermelho { color: var(--redInk) !important; }
 
 /* no pé do menu lateral, embaixo da capacidade */
 .menu {
-  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border: 0; border-radius: 4px; background: none;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border: 0; border-radius: var(--r1); background: none;
   color: var(--ink2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; width: 100%;
 }
 .menu:hover { background: var(--s3); color: var(--ink); }

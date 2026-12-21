@@ -11,12 +11,15 @@ import { SerieChart, type Marca } from "../../components/charts";
 import { BarraH, useHoverSync } from "../../components/blocos";
 import { Carregando } from "../../components/Carregando";
 import { Dica } from "../../components/Dica";
+import { Contador } from "../../components/Contador";
+import { useDeslizante, useRevelar } from "../../lib/movimento";
 import { passoTicks, px, type Geo } from "../../lib/chart";
 import { DEFINICAO } from "../../lib/ficha";
 import { brl, compacto, duracao, hhmm, hora, n, nomeLive, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
 import s from "./pilares.module.css";
 import { useRelatorio, useTemFama } from "./useRelatorio";
+import { EsqSecoes } from "../../components/Esqueleto";
 
 const GEO = 26;
 /** Onde a seção para ao rolar até ela: abaixo da barra do topo e do menu (igual ao scroll-margin-top do .bloco). */
@@ -48,7 +51,7 @@ export function useRelogio(inicio: string | null) {
 export function PaginaPilares({ live, serie, ajustar }: { live: LiveDetalhe; serie: Serie | null; ajustar?: () => void }) {
   const p = useApi<Pilares>(`/lives/${encodeURIComponent(live.id)}/pilares`);
   if (p.erro) return <div className={s.erro}>{p.erro.message}</div>;
-  if (!p.dados) return <Carregando texto="Carregando os números da live…" />;
+  if (!p.dados) return <EsqSecoes />;
   return <Conteudo live={live} serie={serie} p={p.dados} ajustar={ajustar} />;
 }
 
@@ -92,8 +95,10 @@ export function SecoesLive({ p, serie, comFama, interno = false, ajustar, coleta
     ...(p.mudou ? [{ id: "mudou", nome: "Quando a live mudou" }] : []),
   ];
   const folga = useFolga(secoes.map(x => x.id).join(","));
+  // as seções abaixo da tela entram subindo quando a rolagem chega nelas
+  const pagina = useRevelar<HTMLDivElement>([p.id]);
   return (
-    <div className={s.pagina}>
+    <div className={s.pagina} ref={pagina}>
       <Faixa p={p} relogio={relogio} />
       <Menu secoes={secoes} />
       <Audiencia p={p} serie={temSerie ? serie : null} relogio={relogio} />
@@ -165,16 +170,16 @@ function Faixa({ p, relogio }: { p: Pilares; relogio: (t: number) => string }) {
   const a = p.audiencia, c = p.conversa, v = p.visualizacoes;
   const views = v.h24 ?? v.ultima;
   const itens: { k: string; v: ReactNode; cor: string; def: string }[] = [
-    { k: "Pico de espectadores", v: compacto(a.pico), cor: "var(--aud)",
+    { k: "Pico de espectadores", v: <Contador valor={a.pico} formato={compacto} />, cor: "var(--aud)",
       def: a.pico_t != null ? DEFINICAO.pico.replace(".", `, às ${relogio(a.pico_t)}.`) : DEFINICAO.pico },
-    { k: "Média de espectadores", v: compacto(a.media), cor: "var(--aud)", def: DEFINICAO.media },
+    { k: "Média de espectadores", v: <Contador valor={a.media} formato={compacto} />, cor: "var(--aud)", def: DEFINICAO.media },
     ...(c ? [
-      { k: "Escreveram no chat", v: compacto(c.pessoas), cor: "var(--msg)", def: DEFINICAO.pessoas },
-      { k: "Mensagens por minuto", v: n(c.mpm, 0), cor: "var(--msg)", def: DEFINICAO.mpm },
+      { k: "Escreveram no chat", v: <Contador valor={c.pessoas} formato={compacto} />, cor: "var(--msg)", def: DEFINICAO.pessoas },
+      { k: "Mensagens por minuto", v: <Contador valor={c.mpm} formato={x => n(x, 0)} />, cor: "var(--msg)", def: DEFINICAO.mpm },
     ] : []),
     ...(views != null ? [{
       k: v.h24 != null ? (v.h24_lida_em ? `Visualizações em ${diaMes(v.h24_lida_em)}` : "Visualizações em 24 h") : "Visualizações até agora",
-      v: compacto(views), cor: "var(--ink3)",
+      v: <Contador valor={views} formato={compacto} />, cor: "var(--ink3)",
       def: v.h24 == null ? "Visualizações do vídeo na leitura mais recente. A de 24 horas depois do fim ainda não chegou."
         : v.h24_lida_em ? `Visualizações do vídeo lidas em ${diaMes(v.h24_lida_em)}: a leitura de 24 horas depois do fim saiu atrasada.`
         : DEFINICAO.views24,
@@ -182,7 +187,7 @@ function Faixa({ p, relogio }: { p: Pilares; relogio: (t: number) => string }) {
   ];
   return (
     <div className={s.faixaCaixa}>
-      <div className={s.faixaNum} style={{ ["--n" as string]: itens.length, ["--n3" as string]: itens.length === 4 ? 2 : Math.min(itens.length, 3) }}>
+      <div className={`${s.faixaNum} cascata`} style={{ ["--n" as string]: itens.length, ["--n3" as string]: itens.length === 4 ? 2 : Math.min(itens.length, 3) }}>
         {itens.map(x => (
           <Dica key={x.k} bloco texto={x.def} className={s.num6}>
             <span className={s.num6k}><i style={{ background: x.cor }} /><span>{x.k}</span></span>
@@ -219,6 +224,8 @@ function Menu({ secoes }: { secoes: Secao[] }) {
     window.addEventListener("scroll", rolou, { passive: true });
     return () => { window.removeEventListener("scroll", rolou); if (quadro) cancelAnimationFrame(quadro); };
   }, [ids]);
+  // o sublinhado da seção ativa desliza de um botão para o outro
+  const { caixa, marcador } = useDeslizante<HTMLElement, HTMLSpanElement>('[data-ativa="true"]', [ativa, ids]);
   if (secoes.length < 2) return null;
   const ir = (id: string) => {
     setAtiva(id);
@@ -226,7 +233,8 @@ function Menu({ secoes }: { secoes: Secao[] }) {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   return (
-    <nav className={s.menu} aria-label="Seções da live">
+    <nav className={s.menu} ref={caixa} aria-label="Seções da live">
+      <span className={`deslizante ${s.sublinhado}`} ref={marcador} aria-hidden />
       {secoes.map(x => (
         <button key={x.id} type="button" data-ativa={x.id === ativa} onClick={() => ir(x.id)}>{x.nome}</button>
       ))}

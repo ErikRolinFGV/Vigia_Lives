@@ -1,20 +1,25 @@
 .cab { padding: 12px 16px; border-bottom: 1px solid var(--div); }
-.cab h2 { margin: 0; font-size: 15px; font-weight: 600; }
-.novo { margin-left: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--marcaInk); background: var(--marcaT); border-radius: 99px; padding: 2px 8px; vertical-align: 1px; }
+.cab h2 { margin: 0; font-family: var(--titulo); font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; }
+.novo { animation: pop .5s var(--mola) .3s both; display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--marcaInk); background: var(--marcaT); border-radius: 99px; padding: 2px 8px; vertical-align: 1px; }
 .topoAcoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .topoAcoes button, .topoAcoes select { font-size: 13px; padding: 6px 12px; height: auto; }
-.aviso { background: var(--marcaT); color: var(--marcaInk); border-radius: 6px; padding: 8px 12px; font-size: 13.5px; overflow-wrap: anywhere; }
+.aviso { background: var(--marcaT); color: var(--marcaInk); border-radius: var(--r2); padding: 8px 12px; font-size: 13.5px; overflow-wrap: anywhere; }
 
 .compararLinha { display: flex; }
 /* aberto dentro de "Como ela se saiu": ocupa a largura toda da seção */
-.comparar { flex: 1 1 100%; background: var(--s2); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.comparar { flex: 1 1 100%; background: var(--s2); border: 1px solid var(--line); border-radius: var(--r2); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .compTitulo { margin: 0; font-size: 15px; font-weight: 600; }
 .opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
-.opcao { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+.opcao {
+  display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: var(--r2); padding: 8px 12px; font-size: 14px; cursor: pointer;
+  transition: border-color var(--t2) ease, background var(--t2) ease, color var(--t2) ease, transform var(--t1) var(--ease);
+}
+.opcao:hover { border-color: var(--lineH); }
+.opcao:active { transform: scale(.98); }
 .opcao[data-on="true"] { border-color: var(--marca); background: var(--marcaT); color: var(--marcaInk); }
 .opcao input { accent-color: var(--marca); margin: 0; }
 .escolher { display: flex; flex-direction: column; gap: 8px; }
-.escolherLista { max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.escolherLista { max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r2); }
 .escolherItem { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--div); cursor: pointer; font-size: 13.5px; }
 .escolherItem:last-child { border-bottom: 0; }
 .escolherItem[data-sel="true"] { background: var(--marcaT); }

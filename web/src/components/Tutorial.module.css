@@ -1,54 +1,79 @@
 /* Tutorial: o app escurecido de fundo, um recorte no que está sendo explicado e o cartão com a seta. */
 .camada { position: fixed; inset: 0; z-index: 100; }
-.escuro { position: absolute; inset: 0; background: rgba(12, 16, 40, .55); animation: aparecer .2s ease; }
+.camada[data-saindo] { animation: sumirTour .18s ease-in both; pointer-events: none; }
+/* o escuro é a sombra do recorte; sem alvo, o recorte é um ponto no meio da tela */
 .recorte {
-  position: absolute; border-radius: 6px; pointer-events: none;
+  position: absolute; border-radius: var(--r2); pointer-events: none;
   box-shadow: 0 0 0 2px #F0B54A, 0 0 0 200vmax rgba(12, 16, 40, .55);
-  transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease;
+  transition: left .45s var(--ease), top .45s var(--ease), width .45s var(--ease), height .45s var(--ease), box-shadow .3s ease;
+  animation: aparecer .22s ease both;
 }
+.recorte[data-vazio] { box-shadow: 0 0 0 2px transparent, 0 0 0 200vmax rgba(12, 16, 40, .55); }
+/* o anel que pisca em volta do alvo quando o recorte chega */
+.anel { position: absolute; border-radius: var(--r2); pointer-events: none; animation: anel 1.2s ease-out .42s 2 both; }
 
 .cartao {
   position: absolute; width: min(340px, calc(100vw - 24px)); padding: 18px 20px 14px;
   background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .24); animation: aparecer .2s ease;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .24);
+  animation: entra .32s var(--ease) .12s both;
+  transition: left .45s var(--ease), top .45s var(--ease);
 }
-.centro { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 24px)); padding: 26px 26px 16px; }
+.cartao[data-lado="direita"] { --ex: -12px; }
+.cartao[data-lado="esquerda"] { --ex: 12px; }
+.cartao[data-lado="abaixo"] { --ey: -12px; }
+.cartao[data-lado="acima"] { --ey: 12px; }
+.centro {
+  left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 24px)); padding: 26px 26px 16px;
+  animation: entraCentro .4s var(--ease) both;
+}
+/* o texto de cada passo entra pelo lado para onde o tour andou */
+.miolo { animation: troca .3s var(--ease) both; }
 
 /* a seta é um quadrado girado; só as duas bordas de fora aparecem */
 .seta { position: absolute; width: 12px; height: 12px; background: var(--surface); border: 1px solid var(--line); transform: rotate(45deg); }
+.seta { transition: top .45s var(--ease), left .45s var(--ease); }
 .cartao[data-lado="direita"] .seta { left: -7px; margin-top: -6px; border-top-color: transparent; border-right-color: transparent; }
 .cartao[data-lado="esquerda"] .seta { right: -7px; margin-top: -6px; border-bottom-color: transparent; border-left-color: transparent; }
 .cartao[data-lado="abaixo"] .seta { top: -7px; margin-left: -6px; border-right-color: transparent; border-bottom-color: transparent; }
 .cartao[data-lado="acima"] .seta { bottom: -7px; margin-left: -6px; border-top-color: transparent; border-left-color: transparent; }
 
 .fechar {
-  position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: 4px; background: none;
+  position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: var(--r1); background: none;
   color: var(--ink3); font-size: 20px; line-height: 1; cursor: pointer;
 }
-.fechar:hover { background: var(--s3); color: var(--ink); }
+.fechar { transition: background var(--t1) ease, color var(--t1) ease, transform var(--t2) var(--ease); }
+.fechar:hover { background: var(--s3); color: var(--ink); transform: rotate(90deg); }
 
-.logo { width: 52px; height: 52px; border-radius: 50%; background: var(--marca); display: grid; place-items: center; overflow: hidden; margin-bottom: 14px; }
+.logo { width: 52px; height: 52px; border-radius: 50%; background: var(--marca); display: grid; place-items: center; overflow: hidden; margin-bottom: 14px; animation: logoTour .6s var(--mola) .15s both; }
 .logo img { width: 62px; height: auto; display: block; }
 
-.titulo { margin: 0 0 6px; padding-right: 26px; font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; }
+.titulo { margin: 0 0 6px; padding-right: 26px; font-family: var(--titulo); font-size: 16.5px; font-weight: 700; letter-spacing: -.01em; }
 .centro .titulo { font-size: 19px; }
 .texto { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink2); text-wrap: pretty; }
 .nota { margin: 10px 0 0; padding-left: 10px; border-left: 2px solid #F0B54A; font-size: 13px; line-height: 1.45; color: var(--ink3); text-wrap: pretty; }
 
 .rodape { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
 .pontos { flex: 1; display: flex; gap: 5px; align-items: center; }
-.pontos i { width: 6px; height: 6px; border-radius: 3px; background: var(--line2); transition: width .2s ease, background .2s ease; }
+.pontos i { width: 6px; height: 6px; border-radius: 3px; background: var(--line2); transition: width .3s var(--ease), background .3s ease; }
 .pontos i[data-on] { width: 16px; background: var(--marca); }
 
-.secundario, .primario { font-size: 13.5px; font-weight: 600; border-radius: 4px; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
+.secundario, .primario { font-size: 13.5px; font-weight: 600; border-radius: var(--r1); padding: 7px 14px; cursor: pointer; white-space: nowrap; transition: background var(--t1) ease, border-color var(--t1) ease, transform var(--t1) var(--ease); }
+.secundario:active, .primario:active { transform: scale(.97); }
 .secundario { color: var(--ink2); background: none; border: 1px solid var(--line2); }
 .secundario:hover { border-color: var(--lineH); }
 .primario { color: var(--onAccent); background: var(--accent); border: 1px solid var(--accent); }
 .primario:hover { background: var(--accentH); }
 
 @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sumirTour { to { opacity: 0; } }
+@keyframes anel { from { box-shadow: 0 0 0 0 rgba(240, 181, 74, .6); } to { box-shadow: 0 0 0 12px rgba(240, 181, 74, 0); } }
+@keyframes entra { from { opacity: 0; transform: translate(var(--ex, 0), var(--ey, 0)) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes entraCentro { from { opacity: 0; transform: translate(-50%, -46%) scale(.96); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes troca { from { opacity: 0; transform: translateX(var(--dx, 12px)); } to { opacity: 1; transform: none; } }
+@keyframes logoTour { from { opacity: 0; transform: scale(.6) rotate(-12deg); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .recorte { transition: none; }
-  .cartao, .escuro { animation: none; }
+  .recorte, .cartao, .seta { transition: none; }
+  .cartao, .centro, .recorte, .anel, .miolo, .logo, .camada[data-saindo] { animation: none; }
 }

@@ -18,6 +18,7 @@ import { MarcarMudanca } from "../../components/MarcarMudanca";
 import { useRelatorio, useTemFama } from "./useRelatorio";
 import { Dica } from "../../components/Dica";
 import { definicao } from "../../lib/guia";
+import { EsqLive, EsqSecoes } from "../../components/Esqueleto";
 
 export function useLive(id: string) {
   const live = useApi<LiveDetalhe>(`/lives/${id}`);
@@ -42,7 +43,7 @@ export function LivePagina() {
   useCrumbsLive(l);
 
   if (live.erro) return <div className={st.pagina}><div className={st.conteudo}><div className={st.erro}>{live.erro.message}</div></div></div>;
-  if (!l) return <div className={st.pagina}><div className={st.conteudo}><Carregando texto="Carregando a live…" /></div></div>;
+  if (!l) return <div className={st.pagina}><div className={st.conteudo}><EsqLive /></div></div>;
 
   if (l.estado === "agendada" || l.estado === "fora_do_link") return <Agendada live={l} reler={live.recarregar} />;
   if (l.estado === "perdida" || l.estado === "privada") return <Perdida live={l} reler={live.recarregar} />;
@@ -222,7 +223,7 @@ function LiveColetada({ live, serie, carregandoSerie, reler }: { live: LiveDetal
         <AvisoDescartada live={live} mudou={reler} />
         <HistoriaLive live={live} ajustar={marcar} />
 
-        {carregandoSerie && live.tem_serie && !serie ? <Carregando texto="Carregando os números da live…" /> : <PaginaPilares live={live} serie={serie} ajustar={marcar} />}
+        {carregandoSerie && live.tem_serie && !serie ? <EsqSecoes /> : <PaginaPilares live={live} serie={serie} ajustar={marcar} />}
       </div>
 
       {entrega === "exportar" && <ExportarModal live={live} fechar={() => setEntrega(null)} />}

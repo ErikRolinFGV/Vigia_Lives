@@ -33,7 +33,7 @@ function Verificado() {
 }
 
 function Fechar({ fechar }: { fechar: () => void }) {
-  return <button type="button" className={u.closeBtn} style={{ width: 30, height: 30, borderRadius: 4, fontSize: 16 }} onClick={fechar} aria-label="Fechar">×</button>;
+  return <button type="button" className={u.closeBtn} style={{ width: 30, height: 30, borderRadius: "var(--r1)", fontSize: 16 }} onClick={fechar} aria-label="Fechar">×</button>;
 }
 
 function meta(c: CanalSugestao) {
@@ -171,7 +171,7 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
           <button type="button" style={btnCancelar} onClick={() => { setEtapa("buscar"); setErro(""); setTimeout(() => campo.current?.focus(), 0); }}>Voltar</button>
           {c.situacao === "acompanha"
             ? <button type="button" style={btnAcao(true)} onClick={() => { fechar(); nav(`/yt/canais/${c.id}`); }}>Abrir canal</button>
-            : <button type="button" disabled={!pode} style={btnAcao(pode)} onClick={acompanhar}>{enviando ? "Lendo a agenda…" : "Sim, acompanhar"}</button>}
+            : <button aria-busy={enviando || undefined} type="button" disabled={!pode} style={btnAcao(pode)} onClick={acompanhar}>{enviando ? "Lendo a agenda…" : "Sim, acompanhar"}</button>}
         </div>
       </Modal>
     );
@@ -190,7 +190,7 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
           placeholder="Nome do canal, @handle ou link" aria-label="Canal do YouTube" autoComplete="off" spellCheck={false}
           role="combobox" aria-expanded={itens.length > 0} aria-controls="sugestoes-canal" aria-autocomplete="list"
           aria-activedescendant={itens.length ? `sugestao-${Math.min(ativo, itens.length - 1)}` : undefined}
-          className={u.input} style={{ background: "var(--surface)", borderRadius: 4, padding: "13px 15px" }} />
+          className={u.input} style={{ background: "var(--surface)", borderRadius: "var(--r1)", padding: "13px 15px" }} />
 
         {mostrarLista && (
           <div className={s.lista} id="sugestoes-canal" role="listbox" aria-label="Canais encontrados" aria-busy={buscando}>
@@ -216,7 +216,7 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
 
         <div className={s.botoes}>
           <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-          <button type="submit" disabled={!q || lendo} style={btnAcao(!!q && !lendo)}>{lendo ? "Procurando o canal…" : "Continuar"}</button>
+          <button aria-busy={lendo || undefined} type="submit" disabled={!q || lendo} style={btnAcao(!!q && !lendo)}>{lendo ? "Procurando o canal…" : "Continuar"}</button>
         </div>
       </form>
     </Modal>

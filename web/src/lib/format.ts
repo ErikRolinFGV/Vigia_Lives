@@ -73,6 +73,17 @@ export function dataCurta(iso: string | null | undefined, tz: string): string {
   return `${p.d}/${p.m}/${p.a}`;
 }
 
+/** "hoje 16:00", "ontem 14:45" ou "08/09/2026": para listas curtas, como a busca do topo */
+export function quandoFoi(iso: string | null | undefined, tz: string): string {
+  if (!iso) return "—";
+  const p = partes(iso, tz);
+  const dia = (x: { d: string; m: string; a: string }) => `${x.a}-${x.m}-${x.d}`;
+  const agora = Date.now();
+  if (dia(p) === dia(partes(new Date(agora).toISOString(), tz))) return `hoje ${p.h}:${p.min}`;
+  if (dia(p) === dia(partes(new Date(agora - 86_400_000).toISOString(), tz))) return `ontem ${p.h}:${p.min}`;
+  return `${p.d}/${p.m}/${p.a}`;
+}
+
 /** "08 set 2026" */
 export function dataLonga(iso: string | null | undefined, tz: string): string {
   if (!iso) return "—";

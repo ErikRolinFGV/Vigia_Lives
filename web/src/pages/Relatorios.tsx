@@ -15,6 +15,9 @@ import { dataCurta, dataHora, nomeLive } from "../lib/format";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
 import r from "./Relatorios.module.css";
+import { avisar } from "../components/Avisos";
+import { EsqDocumento, EsqLinhas } from "../components/Esqueleto";
+import { Vazio } from "../components/Vazio";
 
 export function Relatorios() {
   useCrumbs([]);
@@ -35,7 +38,7 @@ export function Relatorios() {
             <div className={s.rolar}>
               <table className={s.tabela}>
                 <thead><tr><th>Mês</th><th>Canais</th><th className={s.n}>Lives</th><th>Chegou em</th></tr></thead>
-                <tbody>
+                <tbody className="cascata">
                   {meses.dados.relatorios.map(x => (
                     <tr key={x.mes} className={s.linha} onClick={() => nav(`/yt/relatorios/mes/${x.mes}`)}>
                       <td className={s.nome}>{x.rotulo.charAt(0).toUpperCase() + x.rotulo.slice(1)}{!x.visto && <span className={r.novo}>novo</span>}</td>
@@ -51,13 +54,13 @@ export function Relatorios() {
       )}
       <section className={s.cartao}>
         {meses.dados && <div className={r.cab}><h2>De uma live</h2></div>}
-        {semPlano ? <div className={s.vazio}>Os relatórios da Fama fazem parte do plano Empresarial.</div>
-          : !lista.dados ? (lista.erro ? <div className={s.vazio}>{lista.erro.message}</div> : <Carregando texto="Carregando os relatórios…" />)
-          : lista.dados.relatorios.length === 0 ? <div className={s.vazio}>Nenhum relatório ainda. Gere um na página de uma live.</div> : (
+        {semPlano ? <Vazio icone="doc">Os relatórios da Fama fazem parte do plano Empresarial.</Vazio>
+          : !lista.dados ? (lista.erro ? <div className={s.vazio}>{lista.erro.message}</div> : <EsqLinhas n={4} />)
+          : lista.dados.relatorios.length === 0 ? <Vazio icone="doc">Nenhum relatório ainda. Gere um na página de uma live.</Vazio> : (
             <div className={s.rolar}>
               <table className={s.tabela}>
                 <thead><tr><th>Live</th><th>Canal</th><th>Data da live</th><th>Gerado em</th><th className={s.n}>Versões</th></tr></thead>
-                <tbody>
+                <tbody className="cascata">
                   {lista.dados.relatorios.map(x => (
                     <tr key={x.id} className={s.linha} onClick={() => nav(`/yt/relatorios/${x.id}`)}>
                       <td className={s.nome}>{x.nome}</td><td>{x.canal}</td><td className="tnum">{x.data}</td>
@@ -153,11 +156,11 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
 }
 
 export function RelatorioMesPagina() {
-  useCrumbs([]);
   const { mes = "" } = useParams();
   const rel = useApi<RelatorioMes>(`/relatorios-mes/${mes}`);
+  useCrumbs(rel.dados ? [{ label: `Relatório de ${rel.dados.rotulo}` }] : []);
   if (rel.erro) return <div className={s.pagina}><section className={s.cartao}><div className={s.vazio}>{rel.erro.message}</div></section></div>;
-  if (!rel.dados) return <div className={s.pagina}><Carregando texto="Carregando o relatório…" /></div>;
+  if (!rel.dados) return <div className={s.pagina}><EsqDocumento /></div>;
   const acoes = (
     <div className={r.topoAcoes} data-imprimir="nao">
       <button type="button" className="botao-claro" onClick={() => window.print()}>Baixar PDF</button>
@@ -167,16 +170,16 @@ export function RelatorioMesPagina() {
 }
 
 export function RelatorioPagina() {
-  useCrumbs([]);
   const { id = "" } = useParams();
   const nav = useNavigate();
   const { conta } = useSessao();
   const rel = useApi<Relatorio>(`/relatorios/${id}`);
+  useCrumbs(rel.dados ? [{ label: `Relatório · ${rel.dados.cab.nome}` }] : []);
   const [gerando, setGerando] = useState(false);
   const [aviso, setAviso] = useState("");
 
   if (rel.erro) return <div className={s.pagina}><section className={s.cartao}><div className={s.vazio}>{rel.erro.message}</div></section></div>;
-  if (!rel.dados) return <div className={s.pagina}><Carregando texto="Carregando o relatório…" /></div>;
+  if (!rel.dados) return <div className={s.pagina}><EsqDocumento /></div>;
   const x = rel.dados;
 
   const gerarNovo = async () => {
@@ -192,7 +195,7 @@ export function RelatorioPagina() {
     try {
       const p = await api<Publicacao>(`/relatorios/${x.id}/publicar`, { method: "POST" });
       const url = location.origin + p.caminho;
-      try { await navigator.clipboard.writeText(url); setAviso(`Link publicado e copiado: ${url}`); } catch { setAviso(`Link publicado: ${url}`); }
+      try { await navigator.clipboard.writeText(url); avisar("Link publicado e copiado."); } catch { setAviso(`Link publicado: ${url}`); }
     } catch (e) { setAviso((e as Error).message); }
   };
 
@@ -205,7 +208,7 @@ export function RelatorioPagina() {
       )}
       <button type="button" className="botao-claro" onClick={() => window.print()}>Baixar PDF</button>
       <button type="button" className="botao-claro" onClick={publicar}>Publicar link</button>
-      <button type="button" className="botao-escuro" disabled={gerando} onClick={gerarNovo}>{gerando ? "Gerando…" : "Gerar um novo"}</button>
+      <button aria-busy={gerando || undefined} type="button" className="botao-escuro" disabled={gerando} onClick={gerarNovo}>{gerando ? "Gerando…" : "Gerar um novo"}</button>
     </div>
   );
 

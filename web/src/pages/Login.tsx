@@ -106,7 +106,7 @@ export function Login() {
             onChange={e => { setSenha(e.target.value); setErro(""); }} />
         </div>
         {erro && <Erro texto={erro} />}
-        <button type="submit" className={u.btnPrimary} style={{ marginTop: 2 }} disabled={enviando}>
+        <button aria-busy={enviando || undefined} type="submit" className={u.btnPrimary} style={{ marginTop: 2 }} disabled={enviando}>
           {enviando ? "Entrando…" : "Entrar"}
         </button>
       </form>
