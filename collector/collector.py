@@ -386,10 +386,21 @@ def coletar(con, info, limite_minutos=None):
 
         time.sleep(0.5)
 
-    # ---------------------------------------------------------- encerramento
+    encerrar(con, info, t0, segundos_cobertos, total_msgs, total_doacoes)
+
+
+def encerrar(con, info, t0, segundos_cobertos, total_msgs=0, total_doacoes=0):
+    """
+    Fecha a coleta. A leitura final do YouTube e acessoria: em 19 e 20/12 a
+    cota acabou no meio da live, essa leitura caiu com ErroCota e o processo
+    morreu antes dos momentos, da cobertura e das leituras de depois da
+    live. E o servico nao conserta, porque a coleta ja tinha fim gravado.
+    """
+    video_id = info["video_id"]
     fim = db.agora()
     db.upsert_live(con, video_id, info["canal_id"], coleta_fim=fim)
-    final = sincronizar_live(con, video_id)
+    con.commit()
+    final = _tentar("leitura final da live", lambda: sincronizar_live(con, video_id))
     if final:
         con.execute(
             """INSERT OR REPLACE INTO estatistica_final
@@ -410,13 +421,15 @@ def coletar(con, info, limite_minutos=None):
         db.upsert_live(con, video_id, info["canal_id"], cobertura_pct=round(cobertura, 2))
         log(f"cobertura da coleta: {cobertura:.1f}%")
 
-    db.consolidar_autores(con, video_id)
+    _tentar("autores", lambda: db.consolidar_autores(con, video_id))
     con.commit()
     _tentar("momentos", lambda: log(f"{report.pos_coleta(con, video_id)} momentos detectados"))
 
     _tentar("inscritos depois", lambda: publico.registrar_canal(con, info["canal_id"], video_id, "depois"))
-    if final and final["fim_real"]:
-        publico.agendar_pos_live(con, video_id, final["fim_real"])
+    # sem a leitura final vale o fim que o banco ja tem; live que seguia no
+    # ar quando a cota acabou o servico agenda quando o fim aparecer
+    fim_live = (final or {}).get("fim_real") or db.get_live(con, video_id)["fim_real"]
+    if fim_live and publico.agendar_pos_live(con, video_id, fim_live):
         log("leituras de depois da live agendadas: +1 h ate +7 d")
 
     gasto = con.execute(

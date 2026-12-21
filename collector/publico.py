@@ -15,7 +15,7 @@ Custo: videos.list, channels.list, commentThreads.list e playlistItems.list
 custam 1 unidade; search.list custa 100.
 """
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 try:  # instalado como pacote
     from . import config, db, yt
@@ -32,6 +32,8 @@ POS_LIVE = [("+1 h", timedelta(hours=1)), ("+6 h", timedelta(hours=6)),
 # Comentarios mais curtidos (commentThreads.list): cortados em 04/12/2026,
 # junto com a tela que os mostrava (decisao dos pilares com o Erik)
 COMENTARIOS_EM = ()
+# folga para agendar uma leitura que acabou de passar da hora
+ATRASO_MAX = timedelta(minutes=30)
 
 
 def _int(v):
@@ -183,18 +185,46 @@ def _mesmo_idioma(snip, idioma):
 # ---------------------------------------------------------------- depois da live
 
 def agendar_pos_live(con, video_id, fim_iso):
-    """Marca as leituras de views e comentarios depois do fim da live."""
+    """
+    Marca as leituras de views e comentarios depois do fim da live. Leitura
+    cuja hora ja passou fica de fora: feita agora, um "+1 h" seria a leitura
+    de dias depois. Devolve quantas agendou.
+    """
     fim = yt.parse_ts(fim_iso)
     if not fim:
-        return
+        return 0
+    piso = datetime.now(timezone.utc) - ATRASO_MAX
+    n = 0
     for rotulo, delta in POS_LIVE:
+        if fim + delta < piso:
+            continue
         quando = (fim + delta).isoformat(timespec="seconds")
         con.execute("INSERT OR IGNORE INTO pos_live_job (video_id, tipo, rotulo, executar_em) VALUES (?,?,?,?)",
                     (video_id, "video", rotulo, quando))
         if rotulo in COMENTARIOS_EM:
             con.execute("INSERT OR IGNORE INTO pos_live_job (video_id, tipo, rotulo, executar_em) VALUES (?,?,?,?)",
                         (video_id, "comentarios", rotulo, quando))
+        n += 1
     con.commit()
+    return n
+
+
+def agendar_faltantes(con):
+    """
+    Coleta que fechou com a live ainda no ar (a cota acabou no meio, 20/12)
+    nao sabia o fim e nao agendou as leituras de depois. Quando o fim
+    aparece no banco, agenda o que ainda esta no horario. Coleta parada pela
+    interface segue como antes: sem leituras de depois.
+    """
+    desde = (datetime.now(timezone.utc) - POS_LIVE[-1][1] - ATRASO_MAX).isoformat(timespec="seconds")
+    faltam = con.execute(
+        """SELECT l.video_id, l.fim_real FROM live l
+           WHERE l.coleta_inicio IS NOT NULL AND l.coleta_fim IS NOT NULL
+             AND l.fim_real IS NOT NULL AND l.fim_real >= ?
+             AND l.parar_pedido_em IS NULL
+             AND NOT EXISTS (SELECT 1 FROM pos_live_job j WHERE j.video_id = l.video_id)""",
+        (desde,)).fetchall()
+    return sum(agendar_pos_live(con, l["video_id"], l["fim_real"]) for l in faltam)
 
 
 def rodar_jobs(con, limite=20):

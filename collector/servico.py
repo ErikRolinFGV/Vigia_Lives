@@ -236,6 +236,7 @@ def ciclo(con, iniciado_em):
     ler_avulsas(con)
     subir_coletores(con)
     fechar_orfas(con)
+    publico.agendar_faltantes(con)
     n = publico.rodar_jobs(con)
     if n:
         log(f"{n} leitura(s) de depois da live feitas")
