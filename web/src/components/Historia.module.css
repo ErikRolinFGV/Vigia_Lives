@@ -1,13 +1,13 @@
 /* História da live (20/12/2026): o que esta página é, os links em volta numa
    linha do tempo e, embaixo, o que aconteceu em ordem. Substitui a caixa de
    links com legenda de cores, que nem o Erik conseguia ler. */
-.caixa { background: var(--s2); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px 12px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+.caixa { background: var(--s2); border: 1px solid var(--line); border-radius: var(--r2); padding: 14px 16px 12px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
 
 .cab { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-.cab h2 { font-size: 14px; font-weight: 700; margin: 0; color: var(--ink); }
+.cab h2 { font-family: var(--titulo); font-size: 14.5px; font-weight: 700; margin: 0; color: var(--ink); }
 .cabAcoes { margin-left: auto; display: flex; gap: 7px; flex-wrap: wrap; }
 .pilula {
-  font-size: 12.5px; font-weight: 600; color: var(--ink2); border: 1px solid var(--line2); border-radius: 4px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink2); border: 1px solid var(--line2); border-radius: var(--r1);
   padding: 5px 11px; background: var(--surface); text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 .pilula:hover { color: var(--ink); text-decoration: none; background: var(--s3); }
@@ -24,12 +24,10 @@
 .papel { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; font-weight: 700; color: var(--ink3); }
 .papel[data-este] { color: var(--ink); }
 .sit { font-size: 12px; color: var(--ink3); text-wrap: pretty; }
-.outra .sit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trilho { position: relative; height: 26px; background: var(--s3); border-radius: 4px; }
-.outra .trilho { height: 20px; }
+.trilho { position: relative; height: 26px; background: var(--s3); border-radius: var(--r1); }
 
 .bloco {
-  position: absolute; top: 2px; bottom: 2px; border-radius: 4px; overflow: hidden; display: flex; align-items: center;
+  position: absolute; top: 2px; bottom: 2px; border-radius: var(--r1); overflow: hidden; display: flex; align-items: center;
   padding: 0 6px; font-size: 11.5px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap;
   border: 1px solid var(--line2); background: color-mix(in srgb, var(--ink3) 16%, var(--s3));
 }
@@ -37,7 +35,8 @@
 /* o mesmo conteúdo desta página, em qualquer link */
 .bloco[data-meu] { border-color: var(--aud); background: color-mix(in srgb, var(--aud) 26%, var(--s3)); }
 .bloco[data-atual] { outline: 2px solid var(--ink); outline-offset: 1px; }
-.outra .bloco { color: var(--ink2); font-weight: 500; }
+/* a parte que começa no acontecimento em destaque */
+.bloco[data-foco] { border-color: var(--aud); box-shadow: inset 0 0 0 1px var(--aud), 0 0 0 3px color-mix(in srgb, var(--aud) 30%, transparent); z-index: 1; }
 /* sem acompanhar: riscado por baixo, a parte acompanhada cobre por cima */
 .bloco[data-sem] { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink3) 30%, transparent) 0 4px, transparent 4px 8px); }
 .bloco[data-sem][data-meu] { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--aud) 30%, transparent) 0 4px, transparent 4px 8px); }
@@ -47,12 +46,30 @@
 .semRotulo { position: absolute; top: 50%; transform: translateY(-50%); font-size: 10.5px; font-weight: 600; color: var(--ink3); white-space: nowrap; pointer-events: none; }
 
 .agora { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--red); z-index: 1; }
+
+/* os acontecimentos como pontos, com as cores da lista; o do mouse ganha a linha guia */
+.marcos { position: relative; height: 16px; }
+.marcos::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line2); }
+.marco {
+  position: absolute; top: 50%; width: 11px; height: 11px; padding: 0; border-radius: 50%; cursor: pointer;
+  transform: translate(-50%, -50%); border: 2px solid var(--s2); background: var(--ink3); z-index: 1;
+  transition: transform .12s ease;
+}
+.marco[data-tipo="link"], .marco[data-tipo="parte"] { background: var(--aud); }
+.marco[data-tipo="mesmo"] { background: var(--s2); box-shadow: inset 0 0 0 2px var(--aud); }
+.marco[data-tipo="lively"] { background: var(--ok); }
+.marco[data-tipo="pausa"] { background: var(--red); }
+.marco[data-tipo="fim"] { background: var(--ink); }
+.marco[data-foco] { transform: translate(-50%, -50%) scale(1.45); z-index: 3; }
+.marco:focus-visible { outline: 2px solid var(--aud); outline-offset: 2px; }
+.guia { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px solid var(--ink); z-index: 2; pointer-events: none; }
 .eixo { position: relative; height: 14px; }
 .eixo span { position: absolute; transform: translateX(-50%); font-size: 10.5px; color: var(--ink4); font-variant-numeric: tabular-nums; }
+.eixo .eixoFoco { color: var(--ink); font-weight: 700; font-size: 11.5px; }
 
 /* o que aconteceu */
-.eventos { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--div); display: flex; flex-direction: column; gap: 5px; }
-.eventos li { display: grid; grid-template-columns: 44px 12px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 13px; color: var(--ink2); }
+.eventos { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--div); display: flex; flex-direction: column; gap: 1px; }
+.eventos li { display: grid; grid-template-columns: 44px 12px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 13px; color: var(--ink2); padding: 2px 6px; margin: 0 -6px; border-radius: var(--r1); }
 .eventos time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); text-align: right; }
 .eventos li[data-tipo="outra"], .eventos li[data-tipo="outra"] time { color: var(--ink3); font-weight: 400; }
 .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); transform: translateY(-1px); }
@@ -62,7 +79,15 @@
 .eventos li[data-tipo="pausa"] .ponto { background: var(--red); }
 .eventos li[data-tipo="fim"] .ponto { background: var(--ink); }
 .eventos li[data-tipo="pausa"] { color: var(--ink); }
+.eventos li[tabindex] { cursor: pointer; outline: none; }
+.eventos li[data-foco] { background: color-mix(in srgb, var(--aud) 14%, transparent); }
+.eventos li[data-foco] time { color: var(--ink); }
 .abrir { margin-left: 6px; font-size: 12.5px; font-weight: 600; }
+
+/* as outras lives do canal no mesmo horário: contexto, numa linha no fim */
+.mesmoTempo { margin: 0; padding-top: 10px; border-top: 1px solid var(--div); font-size: 13px; color: var(--ink3); text-wrap: pretty; }
+.mesmoTempo[data-so] { padding-top: 0; border-top: 0; }
+.mesmoTempo a { color: var(--ink2); }
 
 @media (max-width: 760px) {
   .linha { grid-template-columns: 1fr; gap: 3px; }
