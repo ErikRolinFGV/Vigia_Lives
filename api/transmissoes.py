@@ -73,7 +73,10 @@ def estado(l):
         return "agendada"
     detectada, fim = _ts(l["detectada_em"]), _ts(l["fim_real"])
     privada = _ts(l["privada_visto"]) if "privada_visto" in l.keys() else None
-    if privada and _ts(l["inicio_real"]) and privada >= _ts(l["inicio_real"]):
+    desde = _ts(l["privada_desde"]) if "privada_desde" in l.keys() else None
+    # privada durante a transmissao. A que so ficou privada depois de acabar foi
+    # ao ar aberta (21/12: a entrevista da CazeTV, privada 4 h depois do fim)
+    if privada and _ts(l["inicio_real"]) and privada >= _ts(l["inicio_real"]) and not (desde and fim and desde > fim):
         return "privada"
     sem_coleta = "perdida" if vai_coletar(l) else "nao_escolhida"
     if l["status"] == "ao_vivo":
@@ -257,9 +260,9 @@ def lives_do_canal(con, canal_id):
            WHERE l.canal_id = ?""", (canal_id,)).fetchall()
     # o que o servico viu na pagina do video (link privado, indisponivel): muda sem mudar a live
     privada, sumida = {}, {}
-    for r in con.execute("SELECT video_id, motivo, visto_em, voltou_em FROM main.sumida"):
+    for r in con.execute("SELECT video_id, motivo, desde, visto_em, voltou_em FROM main.sumida"):
         if r["motivo"] == "privada":
-            privada[r["video_id"]] = max(filter(None, [privada.get(r["video_id"]), r["visto_em"]]), default=None)
+            privada[r["video_id"]] = (r["desde"], r["visto_em"])
         if r["voltou_em"] is None:
             sumida[r["video_id"]] = r["motivo"]
     divisoes = {r[0]: (r[1], r[2]) for r in con.execute("SELECT video_id, cortes, nomes FROM divisao")}
@@ -279,7 +282,8 @@ def lives_do_canal(con, canal_id):
                 _partes_prontas.pop(v, None)
         for x in partes:
             d = dict(x)
-            d["privada_visto"], d["sumida_motivo"] = privada.get(v), sumida.get(v)
+            d["privada_desde"], d["privada_visto"] = privada.get(v, (None, None))
+            d["sumida_motivo"] = sumida.get(v)
             d["_descarte"] = descarte_de(desc, d)
             e = estado(d)
             if e is None:
