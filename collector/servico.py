@@ -8,10 +8,11 @@ Tambem sobe e para pela interface (POST /api/operacao/servico/ligar|desligar):
 desligar grava um pedido no banco, e o servico sai sozinho em poucos segundos.
 
 A cada ciclo:
-  1. grava o batimento (a interface so diz "coleta de pe" se ele existir)
+  1. grava o batimento (a interface so diz "coleta de pe" se ele existir) e,
+     uma vez por dia, copia o banco para data/backups (as 7 mais novas)
   2. le a agenda de cada canal acompanhado: a cada 5 min, ou a cada ciclo se
-     uma live esta para comecar (aba /streams e de graca; a confirmacao em
-     lote com videos.list custa 1 unidade)
+     uma live esta para comecar (aba /streams e de graca; a confirmacao com
+     videos.list custa 1 unidade, num lote so para os canais do ciclo)
   3. sobe um coletor para cada live no ar sem coletor (todas, ou so as
      escolhidas, conforme o modo de coleta do canal)
   4. fecha coletas cujo processo morreu, para a live nao ficar "no ar"
@@ -22,19 +23,23 @@ A cada ciclo:
      ciclo perto do horario, a cada 5 min no ar, a cada 30 min longe dele
 
 Cada coletor e um processo separado (python -m collector.collector):
-se um deles cair, o servico e as outras coletas seguem.
+se um deles cair, o servico e as outras coletas seguem. A audiencia das
+coletas abertas e lida pelo servico, numa thread, num lote so por minuto
+(ler_audiencias); o coletor le o chat e so le a audiencia se o lote faltar.
 """
 import argparse
 import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
 try:  # instalado como pacote
-    from . import config, db, processo, publico, registro, report, acompanhamento, yt
+    from . import backup, config, db, processo, publico, registro, report, acompanhamento, yt
 except ImportError:  # rodando o arquivo direto
+    import backup
     import config
     import db
     import processo
@@ -122,17 +127,26 @@ def _live_quente(con, canal_id):
 
 
 def ler_agendas(con):
-    for c in con.execute("SELECT canal_id, nome, agenda_lida_em, uploads_lidos_em FROM canal "
-                         "WHERE acompanhado = 1 AND removido_em IS NULL").fetchall():
-        if _velho(c["agenda_lida_em"], AGENDA_CADA) or _live_quente(con, c["canal_id"]):
-            try:
-                n = acompanhamento.sincronizar_agenda(con, c["canal_id"], avisar=log)
-                if n:
-                    log(f"agenda de {c['nome']}: {n} transmissões")
-            except yt.ErroCota:
-                raise
-            except Exception as e:
-                log.erro(f"agenda de {c['nome']} falhou, tento no próximo ciclo", e)
+    canais = con.execute("SELECT canal_id, nome, agenda_lida_em, uploads_lidos_em FROM canal "
+                         "WHERE acompanhado = 1 AND removido_em IS NULL").fetchall()
+    nome = {c["canal_id"]: c["nome"] for c in canais}
+    vencidos = [c["canal_id"] for c in canais
+                if _velho(c["agenda_lida_em"], AGENDA_CADA) or _live_quente(con, c["canal_id"])]
+    if vencidos:
+        # os canais vencidos no mesmo ciclo dividem um videos.list (1 unidade por 50 ids)
+        try:
+            feitos = acompanhamento.sincronizar_agendas(
+                con, vencidos, avisar=log,
+                falhou=lambda c, e: log.erro(f"agenda de {nome[c]} falhou, tento no próximo ciclo", e))
+        except yt.ErroCota:
+            raise
+        except Exception as e:
+            log.erro("agenda dos canais falhou, tento no próximo ciclo", e)
+            feitos = {}
+        for c, n in feitos.items():
+            if n:
+                log(f"agenda de {nome[c]}: {n} transmissões")
+    for c in canais:
         if _velho(c["uploads_lidos_em"], UPLOADS_CADA):
             try:
                 publico.registrar_uploads(con, c["canal_id"], max_paginas=2)
@@ -230,8 +244,88 @@ def fechar_orfas(con):
         _coletores.pop(l["video_id"], None)
 
 
+def ler_audiencias(con, rodada=0):
+    """
+    Audiencia de todas as coletas abertas num videos.list so (1 unidade para
+    ate 50 lives): cada coletor lia a sua a cada minuto, e com duas lives no ar
+    eram duas unidades (22/12: ~380 un./dia). Cada live ganha a sua linha em
+    coleta_log, que e de onde saem a cobertura e o custo da coleta; o custo da
+    chamada vai para uma live por vez (`rodada`), para dividir por igual.
+    So entram coletas com o coletor vivo: a de um coletor que caiu o servico
+    fecha (fechar_orfas), e a leitura nao pode parecer coleta.
+    """
+    abertas = [r["video_id"] for r in con.execute(
+        """SELECT video_id, coletor_pid FROM live WHERE coleta_inicio IS NOT NULL AND coleta_fim IS NULL
+           AND status = 'ao_vivo' ORDER BY video_id""").fetchall()
+        if r["coletor_pid"] and processo.vivo(r["coletor_pid"])]
+    if not abertas:
+        return 0
+    k = rodada % len(abertas)
+    abertas = abertas[k:] + abertas[:k]
+    n = 0
+    for item in yt.videos(con, abertas, part=config.PARTES_VIDEO, por_video=True):
+        publico.gravar_audiencia(con, publico.gravar_leitura_live(con, item, registrar=True))
+        n += 1
+    return n
+
+
+def _audiencias():
+    """Thread: um lote de audiencia a cada INTERVALO_AUDIENCIA, sem esperar o resto do ciclo."""
+    con = db.conectar()
+    rodada = 0
+    while not _parar:
+        t = time.monotonic()
+        espera = config.INTERVALO_AUDIENCIA
+        try:
+            ler_audiencias(con, rodada)
+        except yt.ErroCota:
+            # o ciclo principal ja avisa; os coletores, sem leitura recente, leem
+            # sozinhos, recebem a cota esgotada e fecham a coleta, como antes
+            espera = 15 * 60
+        except Exception as e:
+            log.erro("audiência em lote falhou; os coletores leem sozinhos se faltar", e)
+        rodada += 1
+        while not _parar and time.monotonic() - t < espera:
+            time.sleep(1)
+
+
+BACKUP_CADA = timedelta(hours=23)
+BACKUPS_MANTER = 7
+_backup_rodando = False
+
+
+def _backup():
+    global _backup_rodando
+    try:
+        destino = backup.copiar(backup.PASTA / f"lives-{datetime.now().date().isoformat()}.db")
+        backup.limpar(BACKUPS_MANTER)
+        log(f"cópia do banco feita: {destino.name} ({destino.stat().st_size / 1e6:.0f} MB)")
+    except Exception as e:
+        log.erro("a cópia diária do banco falhou, tento no próximo ciclo", e)
+    finally:
+        _backup_rodando = False
+
+
+def copiar_banco():
+    """
+    Uma copia do banco por dia (collector/backup.py), as 7 mais novas, sem
+    parar o ciclo: no PC nao havia copia automatica desde 07/12. A conta e
+    pela idade da ultima copia, e nao pela hora, porque o PC nem sempre esta
+    ligado de madrugada.
+    """
+    global _backup_rodando
+    if _backup_rodando:
+        return
+    copias = sorted(backup.PASTA.glob("lives-????-??-??.db"))
+    if copias and time.time() - copias[-1].stat().st_mtime < BACKUP_CADA.total_seconds():
+        return
+    _backup_rodando = True
+    threading.Thread(target=_backup, name="copia-do-banco", daemon=True).start()
+
+
 def ciclo(con, iniciado_em):
     batimento(con, iniciado_em)
+    copiar_banco()
     ler_agendas(con)
     ler_avulsas(con)
     subir_coletores(con)
@@ -251,6 +345,7 @@ def main():
         sys.exit("YT_API_KEY nao configurada. Veja o README e crie o arquivo .env")
     signal.signal(signal.SIGINT, _sinal)
     log.capturar_quedas()
+    processo.sem_economia()
 
     con = db.conectar()
     iniciado = db.agora()
@@ -258,6 +353,7 @@ def main():
     con.execute("UPDATE servico_batimento SET parar_pedido_em = NULL WHERE id = 1")
     con.commit()
     log(f"de pé. Ciclo de {a.ciclo}s. Ctrl+C para parar.")
+    threading.Thread(target=_audiencias, name="audiencia-em-lote", daemon=True).start()
     while not _parar:
         try:
             ciclo(con, iniciado)

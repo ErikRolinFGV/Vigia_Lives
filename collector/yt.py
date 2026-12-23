@@ -85,6 +85,10 @@ def chamar(con, metodo, params, video_id=None, tentativas=3,
     metodo: 'videos.list', 'liveChatMessages.list', ...
     Devolve o JSON decodificado. Registra custo, status e itens em coleta_log.
 
+    video_id pode ser uma lista (lote de lives): uma linha por live, com o
+    custo na primeira. A cobertura de cada coleta e o custo por live saem
+    dessas linhas, entao o lote nao pode sumir com elas.
+
     Erro de API: tenta `tentativas` vezes e levanta ErroAPI.
     Erro de rede: insiste com espera crescente por ate `paciencia_seg`
     (padrao config.PACIENCIA_REDE) e levanta ErroRede. Chamada que falha
@@ -134,7 +138,7 @@ def chamar(con, metodo, params, video_id=None, tentativas=3,
         # chamada que nao chegou ao servidor nao consome cota: registrar
         # custo 0 mantem o quota.py fiel numa live com internet instavel
         _log(con, video_id, metodo, 0 if foi_rede else custo, status, itens,
-             params.get("pageToken"), erro)
+             params.get("pageToken"), erro, dados)
         con.commit()
 
         if dados is not None:
@@ -159,13 +163,22 @@ def chamar(con, metodo, params, video_id=None, tentativas=3,
         time.sleep(max(2 ** tentativa_api, 8 if ritmo else 0))
 
 
-def _log(con, video_id, metodo, custo, status, itens, page_token, erro):
-    con.execute(
+def _log(con, video_id, metodo, custo, status, itens, page_token, erro, dados=None):
+    if isinstance(video_id, (list, tuple)):
+        # lote: cada live ganha a sua linha (itens = se ela voltou), o custo vai na primeira
+        voltaram = {i.get("id") for i in dados.get("items", [])} if dados is not None else None
+        agora = db.agora()
+        linhas = [(v, metodo, agora, custo if k == 0 else 0, status,
+                   itens if voltaram is None else int(v in voltaram), page_token, erro)
+                  for k, v in enumerate(video_id)]
+    else:
+        linhas = [(video_id, metodo, db.agora(), custo, status, itens, page_token, erro)]
+    con.executemany(
         """INSERT INTO coleta_log
              (video_id, metodo, chamado_em, custo_unidades, http_status,
               itens_recebidos, page_token, erro)
            VALUES (?,?,?,?,?,?,?,?)""",
-        (video_id, metodo, db.agora(), custo, status, itens, page_token, erro),
+        linhas,
     )
     # commit ja: sem isso o INSERT deixava a transacao aberta durante as
     # proximas chamadas de rede, e o banco ficava travado para os outros
@@ -183,15 +196,18 @@ def video(con, video_id, part="snippet,liveStreamingDetails,statistics"):
     return itens[0] if itens else None
 
 
-def videos(con, ids, part="snippet,liveStreamingDetails,statistics"):
+def videos(con, ids, part="snippet,liveStreamingDetails,statistics", por_video=False):
     """
     1 unidade para ate 50 ids: o custo do videos.list e por chamada, nao
     por video. Ler a agenda de um canal em lote custa o mesmo que ler uma
-    live so.
+    live so. por_video=True registra uma linha de coleta_log por id (o
+    custo na do primeiro): e o que a audiencia das coletas abertas usa.
     """
     saida = []
     for i in range(0, len(ids), 50):
-        d = chamar(con, "videos.list", {"part": part, "id": ",".join(ids[i:i + 50])})
+        lote = list(ids[i:i + 50])
+        d = chamar(con, "videos.list", {"part": part, "id": ",".join(lote)},
+                   video_id=lote if por_video else None)
         saida += d.get("items", [])
     return saida
 

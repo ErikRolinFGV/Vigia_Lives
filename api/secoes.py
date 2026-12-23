@@ -12,7 +12,9 @@ import json
 import math
 import re
 import statistics
+import time
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 
 from collector import yt
 
@@ -678,3 +680,66 @@ SECOES = {
     "momentos": momentos, "conversa": conversa, "moderacao": moderacao, "pessoas": pessoas,
     "apoio": apoio, "comunidade": comunidade, "video": video, "depois": depois, "comparacao": comparacao,
 }
+
+
+# ---------------------------------------------------------------- prontas
+
+# Secoes pesadas de coleta encerrada, guardadas prontas: com o dado parado, cada
+# abertura refazia a conta (Palmeiras x Toluca, 65 mil mensagens: 1,3 s em
+# Conversa, 0,5 s em Momentos). 22/12/2026. Fora daqui de proposito: Apoio (o
+# cambio do dia pode faltar numa leitura e chegar na seguinte), Video (le o canal,
+# que muda depois), Comparacao (depende das outras lives) e as que ja sao rapidas.
+GUARDAR = ("momentos", "conversa", "moderacao", "pessoas")
+# o coletor grava o fim da coleta antes dos inscritos, da estatistica final e dos
+# autores (collector.encerrar): so guarda a secao depois disto
+ASSENTAR = timedelta(minutes=10)
+_prontas: dict[tuple[str, str, str], tuple[tuple, dict]] = {}
+# ultima anonimizacao de autor (db.expurgar_identidades): nome vencido nao pode
+# voltar de uma secao guardada. Lida no maximo uma vez por minuto (~60 ms).
+_anon = {"lido": -1e9, "valor": None}
+
+
+def _anonimizacao(con):
+    if time.monotonic() - _anon["lido"] > 60:
+        _anon["valor"] = con.execute("SELECT MAX(anonimizado_em) FROM main.autor_identidade").fetchone()[0]
+        _anon["lido"] = time.monotonic()
+    return _anon["valor"]
+
+
+def _assentada(con, video_id):
+    l = con.execute("SELECT coleta_fim FROM main.live WHERE video_id=?", (video_id.split("~")[0],)).fetchone()
+    fim = yt.parse_ts(l["coleta_fim"]) if l and l["coleta_fim"] else None
+    return fim is not None and datetime.now(timezone.utc) - fim >= ASSENTAR
+
+
+def ler(con, video_id, nome, versao):
+    """
+    A secao `nome`, como SECOES[nome] devolve, guardada para coleta encerrada
+    enquanto nada que ela le mudar (a assinatura da ficha: fim, leituras de
+    depois, divisao, momentos, enquetes; mais a anonimizacao e, em Pessoas, a
+    live seguinte do canal, de onde sai "quem voltou").
+    """
+    f = SECOES[nome]
+    if nome not in GUARDAR or not _assentada(con, video_id):
+        return f(con, video_id, versao)
+    from . import ficha  # ficha importa este modulo
+    extra = None
+    if nome == "pessoas":
+        l = _live(con, video_id)
+        prox = con.execute(
+            """SELECT video_id FROM live WHERE canal_id=? AND coleta_inicio IS NOT NULL
+               AND inicio_real > ? AND video_id != ? ORDER BY inicio_real LIMIT 1""",
+            (l["canal_id"], l["inicio_real"] or "", video_id.split("~")[0])).fetchone()
+        if prox and not _assentada(con, prox["video_id"]):
+            return f(con, video_id, versao)
+        extra = prox["video_id"] if prox else None
+    ass = (ficha._assinatura(con, video_id), _anonimizacao(con), extra)
+    chave = (video_id, nome, versao)
+    hit = _prontas.get(chave)
+    if hit and hit[0] == ass:
+        return hit[1]
+    out = f(con, video_id, versao)
+    if len(_prontas) > 600:
+        _prontas.clear()
+    _prontas[chave] = (ass, out)
+    return out

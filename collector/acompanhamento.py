@@ -226,6 +226,40 @@ def sincronizar_agenda(con, canal_id, paginas=4, avisar=None):
 
     Devolve quantas transmissoes foram atualizadas.
     """
+    return sincronizar_agendas(con, [canal_id], paginas, avisar)[canal_id]
+
+
+def sincronizar_agendas(con, canais, paginas=4, avisar=None, falhou=None):
+    """
+    A agenda de varios canais com um videos.list so: o lote de 50 ids custa
+    1 unidade, e cada canal pagava o seu a cada 5 min (22/12: ~430 un./dia a
+    mais). `falhou(canal_id, erro)`, se vier, recebe o canal que deu erro e os
+    outros seguem; sem ele, o erro sobe. Cota esgotada sempre sobe.
+
+    Devolve {canal_id: transmissoes atualizadas} dos canais que deram certo.
+    """
+    def _cada(canais, f):
+        out = {}
+        for c in canais:
+            try:
+                out[c] = f(c)
+            except yt.ErroCota:
+                raise
+            except Exception as e:
+                if falhou is None:
+                    raise
+                falhou(c, e)
+        return out
+
+    pedidos = _cada(canais, lambda c: _ids_da_agenda(con, c, paginas))
+    todos = list(dict.fromkeys(v for ids in pedidos.values() for v in ids))
+    por_id = {i["id"]: i for i in yt.videos(con, todos)} if todos else {}
+    return _cada(pedidos, lambda c: _gravar_agenda(
+        con, c, pedidos[c], [por_id[v] for v in pedidos[c] if v in por_id], avisar))
+
+
+def _ids_da_agenda(con, canal_id, paginas):
+    """Os ids que a agenda do canal rele: os da aba /streams e os que o banco acha que nao acabaram."""
     c = con.execute("SELECT handle, foto_url FROM canal WHERE canal_id=?", (canal_id,)).fetchone()
     if c is None or not c["handle"] or not c["foto_url"]:
         completar_canal(con, canal_id)   # canais de antes da v2 nao tem @handle nem foto
@@ -244,14 +278,17 @@ def sincronizar_agenda(con, canal_id, paginas=4, avisar=None):
                OR (l.status = 'encerrada' AND s.voltou_em IS NULL AND s.visto_em >= ?
                    AND s.motivo IN ({",".join("?" * len(SAIU))})))""",
         (canal_id, volta, *SAIU))]
-    ids = list(dict.fromkeys(ids + pendentes))
+    return list(dict.fromkeys(ids + pendentes))
+
+
+def _gravar_agenda(con, canal_id, ids, itens, avisar=None):
+    """Grava o que o videos.list devolveu dos ids da agenda do canal."""
     if not ids:
         _marcar_lida(con, canal_id)
         return 0
 
     agora = db.agora()
     n = 0
-    itens = yt.videos(con, ids)
     _registrar_faltas(f"agenda {canal_id}", ids, itens, avisar)
     itens += _conferir_sumidas(con, ids, itens, avisar)
     for item in itens:

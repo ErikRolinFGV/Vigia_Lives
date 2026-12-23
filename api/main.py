@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from collector import config, db, registro
+from collector import config, db, processo, registro
 
 from . import acessos, escopo
 from .routers import acesso, canais, comparar, fama, lives, marcados, operacao, relatorio, relatorios
@@ -121,15 +121,21 @@ def _aquecer():
     plano. Sem isso, a primeira abertura do Acervo (ou do Comparar) depois
     de reiniciar esperava o calculo inteiro: 4,6 s com 42 lives em 01/12.
     Depois, as paginas das 20 lives mais recentes (api/pilares.py): o tom e
-    as palavras percorrem o chat inteiro, ate 5 s numa live grande.
+    as palavras percorrem o chat inteiro, ate 5 s numa live grande. E as
+    secoes guardadas delas (api/secoes.py, GUARDAR), ate 1,3 s cada.
     """
-    from . import ficha, pilares
+    from . import ficha, pilares, secoes, trechos
     try:
         con = db.conectar(multithread=True)
         try:
             fs = ficha.todas(con)
-            for f in sorted(fs, key=lambda x: x["inicio"] or "", reverse=True)[:20]:
-                pilares.calcular(con, f["id"])
+            recentes = [f["id"] for f in sorted(fs, key=lambda x: x["inicio"] or "", reverse=True)[:20]]
+            for v in recentes:
+                pilares.calcular(con, v)
+            for v in recentes:
+                trechos.preparar(con, v)
+                for nome in secoes.GUARDAR:
+                    secoes.ler(con, v, nome, "interna")
         finally:
             con.close()
     except Exception:  # noqa: BLE001 - aquecer e so otimizacao: a rota calcula se faltar
@@ -160,6 +166,7 @@ def main():
     p.add_argument("--porta", type=int, default=int(os.environ.get("LIVELY_PORTA", "8000")))
     p.add_argument("--reload", action="store_true", help="recarrega ao editar o codigo")
     a = p.parse_args()
+    processo.sem_economia()  # ligada pela tarefa do Windows, rodava 5x mais devagar
     threading.Thread(target=_aquecer, name="aquecer-fichas", daemon=True).start()
     threading.Thread(target=_relatorios_do_mes, name="relatorio-do-mes", daemon=True).start()
     uvicorn.run("api.main:app", host=a.host, port=a.porta, reload=a.reload)

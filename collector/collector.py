@@ -24,10 +24,11 @@ import time
 from datetime import datetime, timezone
 
 try:  # instalado como pacote
-    from . import config, db, publico, registro, report, yt
+    from . import config, db, processo, publico, registro, report, yt
 except ImportError:  # rodando o arquivo direto
     import config
     import db
+    import processo
     import publico
     import registro
     import report
@@ -62,55 +63,13 @@ def sincronizar_live(con, video_id, registrar=False):
     item = yt.video(con, video_id, part=config.PARTES_VIDEO)
     if not item:
         return None
-    if registrar:
-        publico.registrar_video(con, item, "durante")
-    snip = item.get("snippet", {})
-    lsd = item.get("liveStreamingDetails", {})
-    stats = item.get("statistics", {})
+    return publico.gravar_leitura_live(con, item, registrar)
 
-    canal_id = snip.get("channelId")
-    db.upsert_canal(con, canal_id, snip.get("channelTitle"))
 
-    inicio = lsd.get("actualStartTime")
-    fim = lsd.get("actualEndTime")
-    status = "encerrada" if fim else ("ao_vivo" if inicio else "agendada")
-
-    duracao = None
-    if inicio and fim:
-        duracao = int((yt.parse_ts(fim) - yt.parse_ts(inicio)).total_seconds())
-
-    # O titulo da transmissao e o que ela tinha quando a coleta comecou. Se o
-    # canal renomeia no meio (a CazeTV reaproveitou o link de um jogo para
-    # outro) ou depois ("JOGO COMPLETO: ..."), a troca fica no historico do
-    # video (video_snapshot) e vira trecho/mudanca, nao some com o original.
-    ja = con.execute("SELECT titulo, coleta_inicio FROM live WHERE video_id=?", (video_id,)).fetchone()
-    manter = ja is not None and ja["coleta_inicio"] and ja["titulo"]
-    db.upsert_live(
-        con, video_id, canal_id,
-        titulo=None if manter else snip.get("title"),
-        live_chat_id=lsd.get("activeLiveChatId"),
-        agendada_para=lsd.get("scheduledStartTime"),
-        inicio_real=inicio,
-        fim_real=fim,
-        duracao_segundos=duracao,
-        status=status,
-    )
-    con.commit()
-    return {
-        "video_id": video_id,
-        "canal_id": canal_id,
-        "titulo": snip.get("title"),
-        "live_chat_id": lsd.get("activeLiveChatId"),
-        "inicio_real": inicio,
-        "fim_real": fim,
-        "status": status,
-        "espectadores": int(lsd["concurrentViewers"])
-        if lsd.get("concurrentViewers") else None,
-        "views": int(stats["viewCount"]) if stats.get("viewCount") else None,
-        "likes": int(stats["likeCount"]) if stats.get("likeCount") else None,
-        "categoria": snip.get("categoryId"),
-        "idioma": (snip.get("defaultAudioLanguage") or "pt")[:2],
-    }
+def _live_no_banco(con, video_id):
+    """O que a leitura em lote do servico gravou: fim e chat da live, sem chamar o YouTube."""
+    l = con.execute("SELECT fim_real, live_chat_id FROM live WHERE video_id=?", (video_id,)).fetchone()
+    return {"fim_real": l["fim_real"], "live_chat_id": l["live_chat_id"]} if l else None
 
 
 def esperar_live(con, canal_id, intervalo=120):
@@ -171,6 +130,23 @@ def _parada_pedida(con, video_id):
 
 
 # ------------------------------------------------------------------ chat
+
+def proxima_janela(janela, itens, piso=0.0):
+    """
+    Janela adaptativa do chat. Pagina quase cheia: metade. Pagina com folga
+    (o que viria na janela 5 s maior ainda cabe com sobra): +5 s, ate
+    JANELA_MAX. O pageToken traz tudo desde a ultima leitura, entao a janela
+    maior troca atraso por cota, nao mensagem por cota. `piso` e o
+    pollingIntervalMillis do YouTube.
+    """
+    if itens >= config.SATURACAO:
+        nova = max(config.JANELA_MIN, janela // 2)
+    elif itens * (janela + 5) / janela < config.PAGINA_FOLGADA:
+        nova = min(config.JANELA_MAX, janela + 5)
+    else:
+        nova = janela
+    return max(nova, piso)
+
 
 def _extrair(item, video_id, inicio_dt, con):
     snip = item.get("snippet", {})
@@ -288,34 +264,33 @@ def coletar(con, info, limite_minutos=None):
             buscas_concorrencia += 1
             proxima_concorrencia = agora_s + config.INTERVALO_CONCORRENCIA
 
-        # ---- audiencia (videos.list, 1 unidade)
+        # ---- audiencia (videos.list, 1 unidade). O servico le todas as
+        # coletas abertas num lote so; o coletor so le sozinho quando o lote
+        # nao trouxe esta live ha um tempo (servico parado, live fora do lote)
         if agora_s >= proxima_audiencia:
-            try:
-                atual = sincronizar_live(con, video_id, registrar=True)
-            except yt.ErroCota as e:
-                log.erro(f"cota do YouTube esgotada, coleta encerrada: {e}")
-                break
-            except (yt.ErroRede, yt.ErroAPI) as e:
-                # nunca derrubar a coleta por uma leitura de audiencia:
-                # perder um ponto da curva e barato, perder o chat nao e
-                log.aviso(f"falha ao ler audiencia, seguindo ({e})")
-                atual = None
+            if publico.audiencia_recente(con, video_id, config.AUDIENCIA_ORFA):
+                atual = _live_no_banco(con, video_id)
+            else:
+                try:
+                    atual = sincronizar_live(con, video_id, registrar=True)
+                except yt.ErroCota as e:
+                    log.erro(f"cota do YouTube esgotada, coleta encerrada: {e}")
+                    break
+                except (yt.ErroRede, yt.ErroAPI) as e:
+                    # nunca derrubar a coleta por uma leitura de audiencia:
+                    # perder um ponto da curva e barato, perder o chat nao e
+                    log.aviso(f"falha ao ler audiencia, seguindo ({e})")
+                    atual = None
+                if atual:
+                    publico.gravar_audiencia(con, atual)
+                    if atual["espectadores"] is not None:
+                        log(f"espectadores: {atual['espectadores']:,}".replace(",", "."))
             if atual:
-                off = None
-                if inicio_dt:
-                    off = int((datetime.now(timezone.utc) - inicio_dt).total_seconds())
-                db.inserir_snapshot(
-                    con, video_id, off, atual["espectadores"],
-                    atual["views"], atual["likes"],
-                )
-                con.commit()
                 if atual["fim_real"]:
                     log("a live encerrou")
                     break
                 if atual["live_chat_id"] and atual["live_chat_id"] != chat_id:
                     chat_id = atual["live_chat_id"]
-                if atual["espectadores"] is not None:
-                    log(f"espectadores: {atual['espectadores']:,}".replace(",", "."))
             proxima_audiencia = agora_s + config.INTERVALO_AUDIENCIA
 
         # ---- chat (liveChatMessages.list, 5 unidades)
@@ -367,13 +342,8 @@ def coletar(con, info, limite_minutos=None):
                     segundos_cobertos += gap
             ultimo_poll = agora_s
 
-            # janela adaptativa
             anterior = janela
-            if len(itens) >= config.SATURACAO:
-                janela = max(config.JANELA_MIN, janela // 2)
-            elif len(itens) == 0:
-                janela = min(config.JANELA_MAX, janela + 5)
-            janela = max(janela, piso)
+            janela = proxima_janela(janela, len(itens), piso)
             if janela != anterior:
                 log(f"janela ajustada: {anterior}s -> {janela}s "
                     f"(pagina com {len(itens)} itens)")
@@ -454,6 +424,7 @@ def main():
         sys.exit("informe --video VIDEO_ID ou --canal @handle")
     log.video_id = args.video
     log.capturar_quedas()
+    processo.sem_economia()
 
     con = db.conectar()
     n = db.expurgar_identidades(con)

@@ -746,7 +746,7 @@ def secao(video_id: str, secao: str, versao: str = "interna", con: sqlite3.Conne
         raise HTTPException(404, f"seção desconhecida: {secao}")
     if versao not in ("interna", "publica"):
         raise HTTPException(422, "versao é 'interna' ou 'publica'")
-    return f(con, video_id, versao)
+    return secoes.ler(con, video_id, secao, versao)
 
 
 @router.post("/lives/{video_id}/encerrar", status_code=202)

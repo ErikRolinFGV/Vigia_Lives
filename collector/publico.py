@@ -74,6 +74,81 @@ def registrar_video(con, item, fase, rotulo=None):
     con.commit()
 
 
+def gravar_leitura_live(con, item, registrar=False):
+    """
+    Grava no banco o estado da live lido num item do videos.list (partes de
+    config.PARTES_VIDEO) e devolve o resumo. E o mesmo caminho para a leitura
+    do coletor (uma live) e para a do servico (as coletas abertas num lote).
+    Com registrar=True a leitura vira um video_snapshot, que e de onde saem as
+    mudancas de titulo e thumbnail durante a live.
+    """
+    video_id = item["id"]
+    if registrar:
+        registrar_video(con, item, "durante")
+    snip = item.get("snippet", {})
+    lsd = item.get("liveStreamingDetails", {})
+    stats = item.get("statistics", {})
+
+    canal_id = snip.get("channelId")
+    db.upsert_canal(con, canal_id, snip.get("channelTitle"))
+
+    inicio = lsd.get("actualStartTime")
+    fim = lsd.get("actualEndTime")
+    status = "encerrada" if fim else ("ao_vivo" if inicio else "agendada")
+
+    duracao = None
+    if inicio and fim:
+        duracao = int((yt.parse_ts(fim) - yt.parse_ts(inicio)).total_seconds())
+
+    # O titulo da transmissao e o que ela tinha quando a coleta comecou. Se o
+    # canal renomeia no meio (a CazeTV reaproveitou o link de um jogo para
+    # outro) ou depois ("JOGO COMPLETO: ..."), a troca fica no historico do
+    # video (video_snapshot) e vira trecho/mudanca, nao some com o original.
+    ja = con.execute("SELECT titulo, coleta_inicio FROM live WHERE video_id=?", (video_id,)).fetchone()
+    manter = ja is not None and ja["coleta_inicio"] and ja["titulo"]
+    db.upsert_live(
+        con, video_id, canal_id,
+        titulo=None if manter else snip.get("title"),
+        live_chat_id=lsd.get("activeLiveChatId"),
+        agendada_para=lsd.get("scheduledStartTime"),
+        inicio_real=inicio,
+        fim_real=fim,
+        duracao_segundos=duracao,
+        status=status,
+    )
+    con.commit()
+    return {
+        "video_id": video_id,
+        "canal_id": canal_id,
+        "titulo": snip.get("title"),
+        "live_chat_id": lsd.get("activeLiveChatId"),
+        "inicio_real": inicio,
+        "fim_real": fim,
+        "status": status,
+        "espectadores": int(lsd["concurrentViewers"])
+        if lsd.get("concurrentViewers") else None,
+        "views": int(stats["viewCount"]) if stats.get("viewCount") else None,
+        "likes": int(stats["likeCount"]) if stats.get("likeCount") else None,
+        "categoria": snip.get("categoryId"),
+        "idioma": (snip.get("defaultAudioLanguage") or "pt")[:2],
+    }
+
+
+def gravar_audiencia(con, info):
+    """Um ponto da curva de audiencia, a partir do resumo de gravar_leitura_live."""
+    inicio = yt.parse_ts(info["inicio_real"]) if info.get("inicio_real") else None
+    off = int((datetime.now(timezone.utc) - inicio).total_seconds()) if inicio else None
+    db.inserir_snapshot(con, info["video_id"], off, info["espectadores"], info["views"], info["likes"])
+    con.commit()
+
+
+def audiencia_recente(con, video_id, segundos):
+    """A curva desta live ganhou um ponto nos ultimos `segundos`?"""
+    desde = (datetime.now(timezone.utc) - timedelta(seconds=segundos)).isoformat(timespec="seconds")
+    return con.execute("SELECT 1 FROM snapshot_audiencia WHERE video_id=? AND coletado_em >= ? LIMIT 1",
+                       (video_id, desde)).fetchone() is not None
+
+
 def ler_video(con, video_id, fase, rotulo=None):
     item = yt.video(con, video_id, part=config.PARTES_VIDEO)
     if item:

@@ -91,10 +91,17 @@ JANELA_MIN = 5
 JANELA_PADRAO = 20
 JANELA_MAX = 60
 SATURACAO = 1800          # itens numa pagina que indicam janela larga demais
+# pagina com menos itens que isto (contando a janela maior) tem folga: a janela
+# cresce ate JANELA_MAX. Antes so crescia com pagina vazia, e o chat movimentado
+# ficava preso em 20 s trazendo ~4 mensagens de 2.000 (22/12: ~1.100 un./dia)
+PAGINA_FOLGADA = 900
 MAX_RESULTS = 2000
 
-# Polling de concurrentViewers. videos.list custa 1 unidade.
+# Polling de concurrentViewers. videos.list custa 1 unidade. O servico le as
+# coletas abertas num lote so (servico.ler_audiencias); o coletor so le sozinho
+# se o lote nao trouxe a live ha mais de AUDIENCIA_ORFA segundos
 INTERVALO_AUDIENCIA = 60
+AUDIENCIA_ORFA = 150
 
 # Retencao de dado pessoal em autor_identidade, em dias.
 RETENCAO_IDENTIDADE_DIAS = 90
