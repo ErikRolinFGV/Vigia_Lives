@@ -20,6 +20,12 @@ except ImportError:  # rodando o arquivo direto
     import gemeas
     import yt
 
+# o que a pagina do video diz quando a live saiu do ar de vez (yt.estado_pela_pagina)
+SAIU = ("fora_do_ar", "privada", "indisponivel")
+# live dada como encerrada por ter sumido segue no lote da agenda (sem custo
+# a mais) por este tempo: se o canal reabrir o video, o status volta
+SUMIDA_VOLTA = timedelta(hours=24)
+
 
 def _foto(snippet):
     th = (snippet or {}).get("thumbnails") or {}
@@ -143,6 +149,16 @@ def _conferir_sumidas(con, pedidos, itens, avisar=None):
             avisar(f"ATENÇÃO: o YouTube não devolveu a live marcada {l['video_id']} ({l['titulo']}): {texto}")
         if estado in ("privada", "indisponivel"):
             _seguir_gemea(con, l, avisar)
+        # sumiu de vez com a live "no ar" no banco: vira encerrada, como as
+        # soltas. Antes ficava ao_vivo e o servico subia, a cada ciclo, um
+        # coletor que nao achava o video (21/12: a entrevista da CazeTV que
+        # ficou privada gastou ~70 un./h a toa). Se voltar, a agenda a rele
+        # (SUMIDA_VOLTA) e gravar_live devolve o status.
+        if estado in SAIU and l["status"] == "ao_vivo":
+            con.execute("UPDATE live SET status='encerrada' WHERE video_id=? AND status='ao_vivo'", (l["video_id"],))
+            con.commit()
+            if avisar:
+                avisar(f"live marcada {l['video_id']} ({l['titulo']}) dada como encerrada: {texto}")
     _encerrar_soltas(con, [v for v in faltam if v not in {l["video_id"] for l in marcadas}], agora)
     return achados
 
@@ -171,7 +187,7 @@ def _encerrar_soltas(con, faltam, agora):
                          desde=CASE WHEN sumida.voltou_em IS NULL THEN sumida.desde ELSE excluded.desde END,
                          voltou_em=NULL""",
                     (l["video_id"], estado or "sem_resposta", agora, agora))
-        if estado in ("fora_do_ar", "privada", "indisponivel"):
+        if estado in SAIU:
             con.execute("UPDATE live SET status = 'encerrada' WHERE video_id = ? AND status = 'ao_vivo'", (l["video_id"],))
         con.commit()
 
@@ -221,9 +237,13 @@ def sincronizar_agenda(con, canal_id, paginas=4, avisar=None):
         "SELECT video_id FROM live WHERE canal_id=? AND status='encerrada'", (canal_id,))}
     ids = [v for v in yt.ids_da_pagina(canal_id, "streams", paginas=paginas, parar_em=encerradas)
            if v not in encerradas]
+    volta = (datetime.now(timezone.utc) - SUMIDA_VOLTA).isoformat(timespec="seconds")
     pendentes = [r[0] for r in con.execute(
-        "SELECT video_id FROM live WHERE canal_id=? AND status IN ('agendada','ao_vivo')",
-        (canal_id,))]
+        f"""SELECT l.video_id FROM live l LEFT JOIN sumida s ON s.video_id = l.video_id
+            WHERE l.canal_id=? AND (l.status IN ('agendada','ao_vivo')
+               OR (l.status = 'encerrada' AND s.voltou_em IS NULL AND s.visto_em >= ?
+                   AND s.motivo IN ({",".join("?" * len(SAIU))})))""",
+        (canal_id, volta, *SAIU))]
     ids = list(dict.fromkeys(ids + pendentes))
     if not ids:
         _marcar_lida(con, canal_id)
