@@ -20,13 +20,6 @@ keywords = ["youtube", "live", "chat", "analytics", "audiencia"]
 dependencies = []
 
 [project.optional-dependencies]
-# Instale so quando for construir o dashboard:
-#   pip install -e ".[dashboard]"
-dashboard = [
-    "streamlit>=1.30",
-    "pandas>=2.0",
-    "plotly>=5.18",
-]
 # API da plataforma v2 (o coletor continua so com a biblioteca padrao):
 #   pip install -e ".[api]"
 api = [
@@ -50,9 +43,6 @@ dev = [
 [project.scripts]
 lives-coletar = "collector.collector:main"
 lives-report  = "collector.report:main"
-lives-quota   = "collector.quota:main"
-lives-agenda  = "collector.agenda:main"
-lives-demo    = "collector.seed_demo:main"
 lives-api     = "api.main:main"
 lives-servico = "collector.servico:main"
 

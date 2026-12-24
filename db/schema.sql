@@ -172,35 +172,6 @@ CREATE TABLE estatistica_final (
 );
 
 -- -------------------------------------------------------------
--- 5. ANALYTICS SOB OAUTH  |  so existe se a Caze TV conceder acesso
--- -------------------------------------------------------------
-
--- Curva de retencao: audienceWatchRatio por fatia relativa do video
-CREATE TABLE analytics_retencao (
-    video_id            TEXT NOT NULL REFERENCES live(video_id),
-    fracao_video        REAL NOT NULL,             -- 0.0 a 1.0
-    watch_ratio         REAL,
-    retencao_relativa   REAL,
-    coletado_em         TEXT NOT NULL,
-    PRIMARY KEY (video_id, fracao_video)
-);
-
--- Tabela larga e generica: uma linha por (video, tipo de corte, valor do corte).
--- Evita criar uma tabela nova a cada dimensao que a Caze TV pedir.
-CREATE TABLE analytics_dimensao (
-    video_id            TEXT NOT NULL REFERENCES live(video_id),
-    dimensao            TEXT NOT NULL,             -- trafficSourceType, deviceType,
-                                                   -- country, ageGroup, gender
-    valor               TEXT NOT NULL,             -- SUBSCRIBER, MOBILE, BR, age25-34...
-    views               INTEGER,
-    minutos_assistidos  REAL,
-    duracao_media_seg   REAL,
-    pct_do_total        REAL,
-    coletado_em         TEXT NOT NULL,
-    PRIMARY KEY (video_id, dimensao, valor)
-);
-
--- -------------------------------------------------------------
 -- 6. CAMADA DE ANALISE  |  saida de LLM e heuristicas
 -- -------------------------------------------------------------
 

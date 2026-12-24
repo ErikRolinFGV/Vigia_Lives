@@ -13,11 +13,16 @@ Os numeros que tambem aparecem no Acervo e no Comparar saem da ficha
 (api/ficha.py), para a mesma live dizer o mesmo numero em toda tela. A
 escolha dos momentos e a mesma do relatorio da Fama.
 """
+import hashlib
+import json
+import sqlite3
 import time
+import zlib
 from contextlib import closing
 from datetime import timedelta
+from pathlib import Path
 
-from collector import db, yt
+from collector import config, db, yt
 
 from . import ficha, secoes, trechos
 from .transmissoes import LIMIAR_PARCIAL, coleta_aberta, serie as serie_live
@@ -207,19 +212,133 @@ def calcular(con, video_id, publica=False):
     """
     `publica`: a projecao do link publico, sem palavras nem emojis do chat
     (so agregados, como o resto da pagina publica).
+
+    A pagina fica na memoria e, com a coleta assentada, tambem no banco
+    (pagina_pronta): reiniciar a API nao a faz ser recalculada.
     """
     ass = ficha._assinatura(con, video_id)
+    banco = _assinatura_banco(con, video_id, ass)
+    chave = banco or ass
     hit = _cache.get((video_id, publica))
-    if hit and (hit[0] == ass or (time.monotonic() - hit[2] < VALE_NO_AR and coleta_aberta(con, video_id))):
+    if hit and (hit[0] == chave or (time.monotonic() - hit[2] < VALE_NO_AR and coleta_aberta(con, video_id))):
         return hit[1]
-    out = _calcular(con, video_id, publica)
+    out = None
+    if banco:
+        out, velha = _do_banco(con, video_id, publica, banco)
+        if velha:
+            # a live mudou depois de ir ao banco (mensagens apagadas, por
+            # exemplo): a ficha da memoria pode ser de antes da mudanca
+            ficha.esquecer(video_id)
+    if out is None:
+        out, sem_cambio = _calcular(con, video_id, publica)
+        if banco and not sem_cambio:
+            _guardar(video_id, publica, banco, out)
     if len(_cache) > 300:
         _cache.clear()
-    _cache[(video_id, publica)] = (ass, out, time.monotonic())
+    _cache[(video_id, publica)] = (chave, out, time.monotonic())
     return out
 
 
+# O codigo que faz a pagina: editado, as paginas do banco deixam de valer e
+# sao refeitas (na abertura, ou pela API ao subir: guardar_todas).
+_FONTES = [Path(__file__).with_name(f"{m}.py") for m in
+           ("pilares", "secoes", "ficha", "dossie", "transmissoes", "trechos", "texto", "cambio")] + \
+          [config.RAIZ / "collector" / f"{m}.py" for m in ("report", "gemeas", "yt")]
+CODIGO = hashlib.sha1(b"".join(p.read_bytes() for p in _FONTES)).hexdigest()[:12]
+
+
+def _assinatura_banco(con, video_id, ass):
+    """
+    Tudo o que a pagina le, para ela poder ir ao banco; None enquanto nao
+    pode. Alem da ficha (`ass`): o codigo, as mensagens da live, o descarte
+    (o botao de comparar) e a live seguinte do canal, de onde sai "quem
+    voltou". Pagina so vai ao banco com a coleta assentada (fechada ha
+    secoes.ASSENTAR), e com a live seguinte tambem assentada, senao "quem
+    voltou" mudaria depois.
+    """
+    if not secoes._assentada(con, video_id):
+        return None
+    v, n = trechos.separar(video_id)
+    l = con.execute("SELECT * FROM main.live WHERE video_id = ?", (v,)).fetchone()
+    if l is None:
+        return None
+    inicio = l["inicio_real"]
+    if n is not None:
+        ts = trechos.trechos(con, l)
+        t = next((x for x in ts if x["n"] == n), None)
+        if t is None:
+            return None
+        inicio = trechos.linha_trecho(l, t, len(ts))["inicio_real"]
+    prox = secoes.proxima_coletada(con, l["canal_id"], inicio, v)
+    if prox and not secoes._assentada(con, prox["video_id"]):
+        return None
+    msgs = con.execute("SELECT COUNT(*) FROM main.mensagem WHERE video_id = ?", (v,)).fetchone()[0]
+    desc = [tuple(r) for r in con.execute("SELECT id, motivo, em FROM descarte WHERE id IN (?, ?) ORDER BY id", (video_id, v))]
+    return "|".join((CODIGO, ass, str(msgs), prox["video_id"] if prox else "-", json.dumps(desc)))
+
+
+def _do_banco(con, video_id, publica, banco):
+    """(pagina, havia uma de antes): a de antes e de uma assinatura que ja nao vale."""
+    r = con.execute("SELECT assinatura, dados FROM pagina_pronta WHERE video_id = ? AND publica = ?",
+                    (video_id, int(publica))).fetchone()
+    if r is None:
+        return None, False
+    if r["assinatura"] != banco:
+        return None, True
+    return json.loads(zlib.decompress(r["dados"]).decode("utf-8")), False
+
+
+def _guardar(video_id, publica, banco, out):
+    """
+    Conexao propria e espera curta: quem pediu a pagina pode estar no meio de
+    uma escrita (o relatorio do mes), e o banco cheio de trabalho so faz a
+    pagina ser calculada de novo na proxima vez, nao derruba nada.
+    """
+    try:
+        with closing(sqlite3.connect(config.CAMINHO_DB, timeout=1)) as c:
+            c.execute("INSERT OR REPLACE INTO pagina_pronta (video_id, publica, assinatura, dados, feita_em) "
+                      "VALUES (?, ?, ?, ?, ?)",
+                      (video_id, int(publica), banco,
+                       zlib.compress(json.dumps(out, ensure_ascii=False).encode("utf-8"), 6), db.agora()))
+            c.commit()
+    except sqlite3.Error:
+        pass
+
+
+def guardar_todas(con, pausa=0.1):
+    """
+    Poe no banco a pagina de cada live coletada que ainda nao esta la (ou
+    esta de um codigo antigo), sem passar pela memoria. A API chama ao subir,
+    em segundo plano, depois das 20 mais recentes; `pausa` entre uma e outra
+    deixa as requisicoes passarem. Devolve quantas calculou.
+    """
+    n = 0
+    ids = [f["id"] for f in ficha.todas(con)]
+    # o link inteiro de um video dividido em partes tambem abre (a parte leva
+    # a ele), e e a pagina mais pesada: 2,2 s no Palmeiras x Toluca
+    ids += sorted({x.split(trechos.SEP)[0] for x in ids if trechos.SEP in x} - set(ids))
+    for v in ids:
+        # a visao de um trecho abre uma transacao que congela o que esta
+        # conexao enxerga do banco; sem fechar, ela nao veria as paginas que
+        # acabou de guardar (por outra conexao) nem o que o coletor grava
+        if con.in_transaction:
+            con.commit()
+        banco = _assinatura_banco(con, v, ficha._assinatura(con, v))
+        if not banco:
+            continue
+        r = con.execute("SELECT assinatura FROM pagina_pronta WHERE video_id = ? AND publica = 0", (v,)).fetchone()
+        if r and r["assinatura"] == banco:
+            continue
+        out, sem_cambio = _calcular(con, v, False)
+        if not sem_cambio:
+            _guardar(v, False, banco, out)
+        n += 1
+        time.sleep(pausa)
+    return n
+
+
 def _calcular(con, video_id, publica):
+    """(pagina, apoios sem cambio): a pagina com Super Chat sem cambio nao vai ao banco."""
     # as fichas de todas as lives, uma vez so: a pagina le a desta, o botao de
     # comparar e as partes do mesmo link
     todas = ficha.todas(con)
@@ -266,7 +385,7 @@ def _calcular(con, video_id, publica):
 
     acomp = v.get("acompanhada")
     tem_chat = bool(pes.get("disponivel") and conv.get("disponivel"))
-    return {
+    return ({
         "id": video_id,
         "inicio": l["inicio_real"],
         "audiencia": {
@@ -312,4 +431,4 @@ def _calcular(con, video_id, publica):
             "minutos": len(s["t"]) if s else None,
             "minutos_sem_leitura": sum(1 for x in s["esp"] if x is None) if s else None,
         },
-    }
+    }, apo.get("sem_cambio") or 0)

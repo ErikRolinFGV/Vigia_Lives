@@ -136,7 +136,7 @@ def chamar(con, metodo, params, video_id=None, tentativas=3,
             erro = f"{type(e).__name__}: {e}"[:500]
 
         # chamada que nao chegou ao servidor nao consome cota: registrar
-        # custo 0 mantem o quota.py fiel numa live com internet instavel
+        # custo 0 mantem a capacidade medida fiel numa live com internet instavel
         _log(con, video_id, metodo, 0 if foi_rede else custo, status, itens,
              params.get("pageToken"), erro, dados)
         con.commit()
@@ -219,24 +219,6 @@ def canal(con, canal_id):
     )
     itens = d.get("items", [])
     return itens[0] if itens else None
-
-
-def comentarios(con, video_id, n=20):
-    """
-    Comentarios mais relevantes do video gravado (o YouTube ordena por
-    curtidas e respostas). 1 unidade. Devolve [] se os comentarios estao
-    desativados.
-    """
-    try:
-        d = chamar(con, "commentThreads.list",
-                   {"part": "snippet", "videoId": video_id, "order": "relevance",
-                    "maxResults": min(n, 100), "textFormat": "plainText"},
-                   video_id=video_id)
-    except ErroAPI as e:
-        if "commentsDisabled" in str(e) or "disabled comments" in str(e):
-            return []
-        raise
-    return d.get("items", [])
 
 
 def uploads(con, canal_id, ate=None, max_paginas=1):
@@ -346,12 +328,6 @@ def estado_pela_pagina(video_id):
     if m and m.group(1) in ("ERROR", "UNPLAYABLE"):
         return "indisponivel"
     return None
-
-
-def no_ar_pela_pagina(video_id):
-    """True/False pela pagina do video ("isLiveNow"); None se ela nao diz."""
-    e = estado_pela_pagina(video_id)
-    return {"no_ar": True, "fora_do_ar": False}.get(e)
 
 
 def ids_da_pagina(canal, aba="streams", paginas=1, parar_em=frozenset()):

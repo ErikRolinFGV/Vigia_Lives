@@ -60,6 +60,17 @@ GRUPOS = {"audiencia": "Audiência", "conversa": "Conversa", "apoio": "Apoio", "
 _cache: dict[str, tuple[str, dict]] = {}
 
 
+def esquecer(video_id):
+    """
+    Tira da memoria a ficha do video e das partes dele. A assinatura nao conta
+    as mensagens (seria uma contagem por live a cada abertura do Acervo): quem
+    descobre que a live mudou depois de assentada (api/pilares.py) chama isto.
+    """
+    v = video_id.split("~")[0]
+    for k in [k for k in _cache if k == v or k.startswith(v + "~")]:
+        _cache.pop(k, None)
+
+
 def definicoes():
     return [{"chave": k, "grupo": g, "rotulo": r, "formato": f, "escopo": e, "descricao": d}
             for k, g, r, f, e, d in METRICAS]

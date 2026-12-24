@@ -185,7 +185,7 @@ def _q(v):
 
 # tabelas que a requisicao de um trecho troca por visoes TEMP (preparar)
 VISOES = ("live", "mensagem", "snapshot_audiencia", "momento", "enquete", "coleta_log", "concorrencia",
-          "canal_snapshot", "video_snapshot", "comentario_top", "estatistica_final", "pos_live_job")
+          "canal_snapshot", "video_snapshot", "estatistica_final", "pos_live_job")
 
 
 def preparar(con, tid):
@@ -253,7 +253,7 @@ def preparar(con, tid):
     # video inteiro (secoes devolvem video_inteiro=True).
     visao("canal_snapshot", "1", {"video_id": T})
     visao("video_snapshot", f"fase != 'durante' OR ({janela('coletado_em')})", {"video_id": T})
-    for tab in ("comentario_top", "estatistica_final", "pos_live_job"):
+    for tab in ("estatistica_final", "pos_live_job"):
         visao(tab, "1", {"video_id": T})
     return tid
 

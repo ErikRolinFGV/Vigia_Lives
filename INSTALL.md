@@ -135,7 +135,6 @@ Se disser `lives-monitor-0.0.0` ou `UNKNOWN`, volte ao passo 3.
 Nenhum e necessario agora. Instale so quando a etapa chegar:
 
 ```
-pip install -e ".[dashboard]"   # streamlit, pandas, plotly — quando for construir o painel
 pip install -e ".[llm]"         # cliente de LLM — quando a camada 1 entrar
 pip install -e ".[dev]"         # pytest e ruff — para testes e lint
 ```
@@ -144,20 +143,14 @@ pip install -e ".[dev]"         # pytest e ruff — para testes e lint
 
 ## Passo 5 — Verificar sem gastar cota
 
-Antes de configurar chave nenhuma, prove que o pipeline inteiro funciona
-usando a live sintetica:
+Confira se a maquina esta pronta, sem gastar cota:
 
 ```
-lives-demo
-lives-report --video DEMO_SINTETICO
+python -m collector.checar --sem-cota
 ```
 
-Deve aparecer algo como `171 janelas agregadas | 9 momentos | 55 mensagens
-marcadas como spam` e o caminho de um relatorio em `reports/`. Abra esse
-arquivo: e exatamente o formato que sairia de uma live de verdade.
-
-O dado do `lives-demo` e **inventado**. Serve para validar o codigo, nunca
-para mostrar a cliente.
+Cada linha diz o que foi conferido; sai com erro se algo faltar. Depois do
+passo 6, rode sem `--sem-cota` para testar a chave (1 unidade).
 
 ---
 
@@ -191,11 +184,10 @@ Comece por um teste curto, para medir cota antes de comprometer o dia:
 
 ```
 lives-coletar --video VIDEO_ID --minutos 20
-lives-quota --dias 1
 ```
 
-Compare o numero do `lives-quota` com o painel do Google Cloud. Os dois
-precisam bater. E essa comparacao que transforma a arquitetura v0.1 de
+No fim, o coletor escreve quantas chamadas fez e quantas unidades de cota
+gastou. Compare com o painel do Google Cloud: os dois precisam bater. E essa comparacao que transforma a arquitetura v0.1 de
 hipotese em fato medido.
 
 Depois disso:
@@ -217,8 +209,6 @@ relatorio fica disponivel.
 |---|---|---|
 | `lives-coletar` | `python collector/collector.py` | coleta chat e audiencia de uma live |
 | `lives-report` | `python collector/report.py` | camada 0 de analise e relatorio |
-| `lives-quota` | `python collector/quota.py` | auditoria de consumo de cota |
-| `lives-demo` | `python collector/seed_demo.py` | gera live sintetica de teste |
 
 Os tres modos funcionam e produzem exatamente o mesmo resultado:
 
@@ -302,8 +292,8 @@ rodando durante a live.
 
 **A coleta para com erro de cota (HTTP 403)**  
 As 10.000 unidades do dia acabaram. A cota reseta a meia-noite no horario
-do Pacifico. Rode `lives-quota` para ver onde foram gastas e considere
-aumentar a janela em `collector/config.py`.
+do Pacifico. A tela de capacidade da Lively mostra onde foram gastas;
+considere aumentar a janela em `collector/config.py`.
 
 **Erro de conexao no meio da coleta**  
 O `yt.py` ja tenta de novo tres vezes com espera crescente. Quedas curtas

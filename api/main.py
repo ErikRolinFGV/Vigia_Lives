@@ -122,7 +122,10 @@ def _aquecer():
     de reiniciar esperava o calculo inteiro: 4,6 s com 42 lives em 01/12.
     Depois, as paginas das 20 lives mais recentes (api/pilares.py): o tom e
     as palavras percorrem o chat inteiro, ate 5 s numa live grande. E as
-    secoes guardadas delas (api/secoes.py, GUARDAR), ate 1,3 s cada.
+    secoes guardadas delas (api/secoes.py, GUARDAR), ate 1,3 s cada. Por
+    fim, a pagina de cada live encerrada que ainda nao esta no banco
+    (pilares.guardar_todas): na primeira vez, e depois de editar o codigo
+    da pagina, leva alguns minutos, devagar, para nao atrapalhar as telas.
     """
     from . import ficha, pilares, secoes, trechos
     try:
@@ -136,6 +139,9 @@ def _aquecer():
                 trechos.preparar(con, v)
                 for nome in secoes.GUARDAR:
                     secoes.ler(con, v, nome, "interna")
+            n = pilares.guardar_todas(con)
+            if n:
+                log(f"{n} páginas de live guardadas no banco")
         finally:
             con.close()
     except Exception:  # noqa: BLE001 - aquecer e so otimizacao: a rota calcula se faltar

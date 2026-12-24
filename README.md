@@ -155,7 +155,6 @@ serviços do systemd, nginx com HTTPS, contas, backup diário e a troca do PC pa
 | `web/` | interface em React + Vite + TypeScript, temas claro e escuro |
 | `deploy/` | serviços do systemd, nginx e script de instalação para servidor Linux ([guia](deploy/README.md)) |
 | `docs/` | plano da v2 e decisões tomadas, com o porquê de cada uma ([plano_v2.md](docs/plano_v2.md)) |
-| `design_handoff_vigia_pesquisa/` | protótipo e especificação de design |
 | `data/` | banco SQLite e log do serviço, `lively.log` (fora do git) |
 
 ## Decisões técnicas
@@ -186,8 +185,6 @@ O coletor original continua funcionando sozinho, sem a interface:
 lives-coletar --video VIDEO_ID            # coletar uma live no ar
 lives-coletar --canal @canal              # esperar a live do canal subir
 lives-report --video VIDEO_ID             # relatório da live coletada
-lives-quota --dias 7                      # auditoria de cota
 python -m collector.backup                # copia segura do banco, com a Lively ligada
 python -m collector.checar                # esta maquina esta pronta para a Lively?
-lives-demo && lives-report --video DEMO_SINTETICO   # testar sem chave nem live
 ```

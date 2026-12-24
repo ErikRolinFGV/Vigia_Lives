@@ -712,6 +712,14 @@ def _assentada(con, video_id):
     return fim is not None and datetime.now(timezone.utc) - fim >= ASSENTAR
 
 
+def proxima_coletada(con, canal_id, inicio, video_id):
+    """A live seguinte do canal com coleta: de onde Pessoas tira "quem voltou"."""
+    return con.execute(
+        """SELECT video_id FROM main.live WHERE canal_id=? AND coleta_inicio IS NOT NULL
+           AND inicio_real > ? AND video_id != ? ORDER BY inicio_real LIMIT 1""",
+        (canal_id, inicio or "", video_id.split("~")[0])).fetchone()
+
+
 def ler(con, video_id, nome, versao):
     """
     A secao `nome`, como SECOES[nome] devolve, guardada para coleta encerrada
@@ -726,10 +734,7 @@ def ler(con, video_id, nome, versao):
     extra = None
     if nome == "pessoas":
         l = _live(con, video_id)
-        prox = con.execute(
-            """SELECT video_id FROM live WHERE canal_id=? AND coleta_inicio IS NOT NULL
-               AND inicio_real > ? AND video_id != ? ORDER BY inicio_real LIMIT 1""",
-            (l["canal_id"], l["inicio_real"] or "", video_id.split("~")[0])).fetchone()
+        prox = proxima_coletada(con, l["canal_id"], l["inicio_real"], video_id)
         if prox and not _assentada(con, prox["video_id"]):
             return f(con, video_id, versao)
         extra = prox["video_id"] if prox else None

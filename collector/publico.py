@@ -5,14 +5,14 @@ sem OAuth, e que nao some quando a live acaba (ao contrario do chat).
   - video_snapshot: titulo, thumbnail e contadores, durante a live (para
     detectar mudancas) e depois dela (+1 h ... +7 d)
   - canal_snapshot: inscritos antes e depois
-  - comentario_top: comentarios mais relevantes do video gravado (parou
-    em 04/12/2026: gastava 6% da cota e mostrava texto de pessoas; a tabela
-    fica com o que ja foi lido)
   - video_publico: lives anteriores do canal, para comparacao
   - concorrencia: outras lives no ar no mesmo horario
 
-Custo: videos.list, channels.list, commentThreads.list e playlistItems.list
-custam 1 unidade; search.list custa 100.
+Os comentarios do video gravado sairam em 04/12/2026 (gastavam 6% da cota e
+mostravam texto de pessoas), e a tabela deles em 23/12.
+
+Custo: videos.list, channels.list e playlistItems.list custam 1 unidade;
+search.list custa 100.
 """
 import json
 from datetime import datetime, timedelta, timezone
@@ -171,25 +171,6 @@ def registrar_canal(con, canal_id, video_id, fase):
     return inscritos
 
 
-def registrar_comentarios(con, video_id, n=20):
-    """Comentarios mais relevantes. Autor vira pseudonimo; nome so em autor_identidade."""
-    itens = yt.comentarios(con, video_id, n)
-    for it in itens:
-        top = it.get("snippet", {}).get("topLevelComment", {})
-        s = top.get("snippet", {})
-        canal_autor = (s.get("authorChannelId") or {}).get("value")
-        autor_pid = db.registrar_identidade(con, canal_autor, s.get("authorDisplayName")) if canal_autor else None
-        con.execute(
-            """INSERT OR REPLACE INTO comentario_top
-                 (comentario_id, video_id, autor_pid, texto, likes, respostas, publicado_em, coletado_em)
-               VALUES (?,?,?,?,?,?,?,?)""",
-            (top.get("id") or it.get("id"), video_id, autor_pid, s.get("textOriginal") or s.get("textDisplay"),
-             _int(s.get("likeCount")), _int(it.get("snippet", {}).get("totalReplyCount")),
-             s.get("publishedAt"), db.agora()))
-    con.commit()
-    return len(itens)
-
-
 def registrar_uploads(con, canal_id, ate=None, max_paginas=1):
     """
     Lives do canal (acompanhadas ou nao), com contadores publicos de hoje. Com
@@ -321,22 +302,3 @@ def rodar_jobs(con, limite=20):
                         (str(e)[:300], j["video_id"], j["tipo"], j["rotulo"]))
         con.commit()
     return len(pendentes)
-
-
-def completar_coleta_antiga(con, video_id):
-    """
-    Para uma live coletada antes destes dados existirem: le hoje o que ainda
-    e publico (ficha do video, contadores, comentarios, lives anteriores,
-    inscritos; os comentarios sairam em 04/12/2026). O que so existia durante a live (mudancas de titulo,
-    concorrencia, views +1 h) continua sem dado, e a tela diz isso.
-    """
-    l = con.execute("SELECT canal_id, inicio_real FROM live WHERE video_id=?", (video_id,)).fetchone()
-    if not l:
-        return
-    ler_video(con, video_id, "avulsa", "hoje")
-    # volta uma semana antes da live: o bastante para algumas anteriores
-    ate = None
-    if l["inicio_real"]:
-        ate = (yt.parse_ts(l["inicio_real"]) - timedelta(days=7)).isoformat()
-    registrar_uploads(con, l["canal_id"], ate=ate, max_paginas=40)
-    registrar_canal(con, l["canal_id"], video_id, "avulsa")

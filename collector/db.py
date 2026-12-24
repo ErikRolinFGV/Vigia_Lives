@@ -213,12 +213,6 @@ def migrar(con):
         video_id TEXT NOT NULL, tipo TEXT NOT NULL, rotulo TEXT NOT NULL,
         executar_em TEXT NOT NULL, feito_em TEXT, erro TEXT,
         PRIMARY KEY (video_id, tipo, rotulo));
-    -- comentario do video gravado. Autor so por pseudonimo: o handle fica
-    -- em autor_identidade, como o de quem escreve no chat.
-    CREATE TABLE IF NOT EXISTS comentario_top (
-        comentario_id TEXT PRIMARY KEY, video_id TEXT NOT NULL,
-        autor_pid TEXT, texto TEXT, likes INTEGER, respostas INTEGER,
-        publicado_em TEXT, coletado_em TEXT NOT NULL);
     -- lives do canal lidas da playlist de uploads, acompanhadas ou nao
     CREATE TABLE IF NOT EXISTS video_publico (
         video_id TEXT PRIMARY KEY, canal_id TEXT NOT NULL, titulo TEXT,
@@ -358,6 +352,20 @@ def migrar(con):
         nome TEXT NOT NULL, descricao TEXT, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS momento_marcado_live ON momento_marcado (usuario, video_id, ini_s);
     """)
+    # a pagina pronta de uma live encerrada (api/pilares.py, 23/12/2026): volta
+    # sem recalcular depois que a API reinicia (2,1 s na live de 65 mil
+    # mensagens). JSON comprimido, so agregados (numeros, palavras e emojis mais
+    # usados), nenhum autor. A assinatura conta as mensagens: apagar o chat de
+    # uma live invalida a pagina dela, que e refeita sem ele (a regra dos 30
+    # dias, quando existir, pode tambem apagar as linhas das lives que limpar).
+    con.execute("""CREATE TABLE IF NOT EXISTS pagina_pronta (
+        video_id TEXT NOT NULL, publica INTEGER NOT NULL, assinatura TEXT NOT NULL,
+        dados BLOB NOT NULL, feita_em TEXT NOT NULL, PRIMARY KEY (video_id, publica))""")
+    # sobras apagadas em 23/12/2026: os comentarios do video gravado (sairam
+    # em 04/12) e as duas tabelas vazias do YouTube Analytics por OAuth, que
+    # nunca foram usadas (voltam com o "conectar canal", se ele vier)
+    for t in ("comentario_top", "analytics_retencao", "analytics_dimensao"):
+        con.execute(f"DROP TABLE IF EXISTS {t}")
     con.commit()
 
 
