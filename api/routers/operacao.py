@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from collector import config, db, processo, registro, yt
 
-from .. import fama
+from .. import fama, trechos
 from . import lives
 from ..deps import LIMITE_SLOTS, conexao, escopo
 from ..escopo import NOME_PLANO, Escopo
@@ -97,6 +97,16 @@ def _saude(con, e: Escopo | None = None):
     # visitante: so as coletas do espaco dele (o servico e o mesmo para todos)
     if e is not None:
         coletas = [c for c in coletas if e.live(c["id"], c["canal_id"])]
+    # video que carregou mais de uma transmissao (23/12: o link do esqui virou
+    # Roda de Bobo e depois Quadra Aberta): a coleta e a do trecho no ar, com o
+    # id, o titulo e o inicio dele, como na agenda. Sem isso a Inicio mostrava
+    # a mesma coleta duas vezes, uma com o titulo de quando ela abriu.
+    for c in coletas:
+        l = con.execute("SELECT * FROM main.live WHERE video_id = ?", (c["id"],)).fetchone()
+        ts = trechos.trechos(con, l) if l else []
+        if ts:
+            d = trechos.linha_trecho(l, ts[-1], len(ts))
+            c.update(id=d["video_id"], titulo=d["titulo"], desde=d["coleta_inicio"])
     ativas = len(coletas)
     return {
         "api": "ok",

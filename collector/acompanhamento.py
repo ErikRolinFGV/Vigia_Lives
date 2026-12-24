@@ -25,6 +25,11 @@ SAIU = ("fora_do_ar", "privada", "indisponivel")
 # live dada como encerrada por ter sumido segue no lote da agenda (sem custo
 # a mais) por este tempo: se o canal reabrir o video, o status volta
 SUMIDA_VOLTA = timedelta(hours=24)
+# agendada que passou do horario ha mais que isto sai do lote da agenda: o
+# canal apagou a transmissao e o YouTube nao a devolve mais (23/12: 8 da
+# CazeTV, a mais antiga de outubro, pedidas a cada leitura e passando o lote
+# de 50 ids). Se ela so mudou de dia, a aba /streams ainda a traz.
+AGENDADA_ESQUECE = timedelta(days=2)
 
 
 def _foto(snippet):
@@ -271,13 +276,16 @@ def _ids_da_agenda(con, canal_id, paginas):
         "SELECT video_id FROM live WHERE canal_id=? AND status='encerrada'", (canal_id,))}
     ids = [v for v in yt.ids_da_pagina(canal_id, "streams", paginas=paginas, parar_em=encerradas)
            if v not in encerradas]
-    volta = (datetime.now(timezone.utc) - SUMIDA_VOLTA).isoformat(timespec="seconds")
+    agora = datetime.now(timezone.utc)
+    volta = (agora - SUMIDA_VOLTA).isoformat(timespec="seconds")
+    esquecida = (agora - AGENDADA_ESQUECE).isoformat(timespec="seconds")
     pendentes = [r[0] for r in con.execute(
         f"""SELECT l.video_id FROM live l LEFT JOIN sumida s ON s.video_id = l.video_id
-            WHERE l.canal_id=? AND (l.status IN ('agendada','ao_vivo')
+            WHERE l.canal_id=? AND (l.status = 'ao_vivo'
+               OR (l.status = 'agendada' AND (l.agendada_para IS NULL OR l.agendada_para >= ?))
                OR (l.status = 'encerrada' AND s.voltou_em IS NULL AND s.visto_em >= ?
                    AND s.motivo IN ({",".join("?" * len(SAIU))})))""",
-        (canal_id, volta, *SAIU))]
+        (canal_id, esquecida, volta, *SAIU))]
     return list(dict.fromkeys(ids + pendentes))
 
 

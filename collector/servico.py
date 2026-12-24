@@ -167,12 +167,18 @@ def ler_avulsas(con):
     global _avulsas_lidas_em
     agora = _agora()
     linhas = con.execute(
-        "SELECT status, agendada_para FROM live WHERE avulsa = 1 AND status IN ('agendada','ao_vivo')").fetchall()
+        """SELECT status, agendada_para, coletar, parar_pedido_em FROM live
+           WHERE avulsa = 1 AND status IN ('agendada','ao_vivo')""").fetchall()
     if not linhas:
         return
-    marcadas = [yt.parse_ts(l["agendada_para"]) for l in linhas if l["status"] == "agendada" and l["agendada_para"]]
+    # a que ninguem coleta (tirada da coleta, ou encerrada pela interface com o
+    # video ainda no ar) so precisa saber quando acaba: entra no lote, mas nao
+    # apressa a leitura. 23/12: uma radio 24 h colada em 01/12 e encerrada em
+    # 02/12 fazia o lote a cada 5 min, 288 un./dia a toa.
+    em_uso = [l for l in linhas if l["coletar"] != 0 and l["parar_pedido_em"] is None]
+    marcadas = [yt.parse_ts(l["agendada_para"]) for l in em_uso if l["status"] == "agendada" and l["agendada_para"]]
     quente = any(t and agora - ATRASO_MAX <= t <= agora + JANELA_QUENTE for t in marcadas)
-    cada = timedelta(0) if quente else AGENDA_CADA if any(l["status"] == "ao_vivo" for l in linhas) else AVULSAS_LONGE
+    cada = timedelta(0) if quente else AGENDA_CADA if any(l["status"] == "ao_vivo" for l in em_uso) else AVULSAS_LONGE
     if _avulsas_lidas_em and agora - _avulsas_lidas_em < cada:
         return
     try:
