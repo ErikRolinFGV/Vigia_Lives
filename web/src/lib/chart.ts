@@ -27,6 +27,48 @@ export function nice(m: number) {
   return Math.ceil((m * 1.1) / e) * e;
 }
 
+/**
+ * Teto e passo do eixo Y: de 2 a 5 faixas de 1, 2, 2,5 ou 5 × 10^k. Com o
+ * teto de nice() dividido sempre em 4, o eixo das mensagens saía "0 2 4 5 7"
+ * (25/12/2026). `inteiro`: contagem, sem passo quebrado.
+ */
+export function escala(m: number, inteiro = true): { max: number; passo: number } {
+  if (!(m > 0)) return inteiro ? { max: 4, passo: 1 } : { max: 1, passo: 0.25 };
+  const alvo = m * 1.05;
+  const e = Math.pow(10, Math.floor(Math.log10(alvo / 5)));
+  for (const f of [1, 2, 2.5, 5, 10]) {
+    const passo = f * e;
+    if (inteiro && !Number.isInteger(passo)) continue;
+    const k = Math.ceil(alvo / passo - 1e-9);
+    if (k <= 5) return { max: k * passo, passo };
+  }
+  return { max: Math.max(1, Math.ceil(alvo)), passo: 1 };
+}
+
+/** As linhas do eixo Y de uma escala(): 0, passo, 2 × passo… até o teto. */
+export const linhasY = ({ max, passo }: { max: number; passo: number }) =>
+  Array.from({ length: Math.round(max / passo) + 1 }, (_, k) => k * passo);
+
+const PASSOS_MIN = [1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 240, 360];
+
+/**
+ * Rótulos do eixo de tempo em minutos redondos do próprio rótulo ("0:30",
+ * "18:00"), no máximo 8. Antes era uma janela a cada n/8 ("0:11, 0:22").
+ */
+export function ticksTempo(times: number[], rotulo: (t: number) => string): { i: number; label: string }[] {
+  if (!times.length) return [];
+  const span = (times[times.length - 1] - times[0]) / 60;
+  const passo = PASSOS_MIN.find(p => span / p <= 7) ?? 360;
+  const out: { i: number; label: string }[] = [];
+  times.forEach((t, i) => {
+    const label = rotulo(t);
+    const m = /^(\d+):(\d{2})$/.exec(label);
+    const min = m ? Number(m[1]) * 60 + Number(m[2]) : Math.round(t / 60);
+    if (min % passo === 0) out.push({ i, label });
+  });
+  return out;
+}
+
 /** Segmentos contínuos: um null quebra a linha (nunca interpolar). */
 export function pts(vals: (number | null)[], max: number, g: Geo): Pt[][] {
   const segs: Pt[][] = [];
@@ -63,5 +105,3 @@ export function indiceHover(fracX: number, n: number, geo: number) {
   return Math.max(0, Math.min(n - 1, Math.round(((fracX - L) / W) * (n - 1))));
 }
 
-/** Passo de rótulos de tempo para ~8 rótulos no eixo. */
-export const passoTicks = (n: number, alvo = 8) => Math.max(1, Math.round(n / alvo));

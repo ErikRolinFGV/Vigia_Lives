@@ -210,7 +210,7 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
             <div style={{ fontFamily: "var(--titulo)", fontSize: 16.5, fontWeight: 700, letterSpacing: "-.01em", marginBottom: 3 }}>{dePe ? "A Lively vai acompanhar" : "A Lively está em pausa"}</div>
             <div style={{ fontSize: 14, color: "var(--ink2)", textWrap: "pretty" }}>
               {dePe
-                ? "Não há nada a configurar nem a apertar. Quando a live entrar no ar, a Lively começa a acompanhar."
+                ? "Quando a live entrar no ar, a Lively começa a acompanhar."
                 : "A Lively volta a acompanhar quando sair da pausa."}
             </div>
           </div>
@@ -249,6 +249,35 @@ export function Agendada({ live, reler }: { live: LiveDetalhe; reler: () => void
             </div>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Sem estado na API: a live que a Lively só conheceu depois de acabar, ou a
+ * agendada que passou do horário e nunca foi ao ar. Não estão na lista do
+ * canal, mas a busca e os links antigos chegam nelas; antes caíam na página
+ * de live acompanhada, vazia (25/12/2026).
+ */
+export function NaoAcompanhada({ live }: { live: LiveDetalhe }) {
+  const { conta } = useSessao();
+  const foi = !!live.inicio;
+  return (
+    <div className={`${st.pagina} view-in`}>
+      <div className={st.estreito}>
+        <div style={{ padding: "36px 0 22px" }}>
+          <Selo texto={foi ? "NÃO ACOMPANHADA" : "NÃO FOI AO AR"} bg="transparent" bd="var(--line2)" ink="var(--ink3)" />
+          <div style={{ marginBottom: 12 }}><BotaoYouTube url={live.url} /></div>
+          <h1 className={st.h1} style={{ fontSize: "clamp(23px,2.8vw,30px)", lineHeight: 1.18, marginBottom: 10, maxWidth: "56ch" }}>{nomeLive(live.titulo, 3)}</h1>
+          <p style={{ margin: 0, fontSize: 16, color: "var(--ink2)", maxWidth: "58ch", textWrap: "pretty" }}>
+            {foi ? "Esta live não foi acompanhada, então não há chat, curva de audiência nem relatório." : "Esta live foi marcada no YouTube e não foi ao ar neste link."}
+          </p>
+        </div>
+        <div className={st.cartao} style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+          <div className={st.kv}><span>Canal</span><b>{live.canal.nome}</b></div>
+          <div className={st.kv}><span>{foi ? "Transmitida em" : "Início previsto"}</span><b className={st.kvMono}>{dataHora(live.inicio || live.agendada_para, conta.tz)}{foi && live.duracao_s ? ` · ${duracao(live.duracao_s)}` : ""}</b></div>
+        </div>
       </div>
     </div>
   );

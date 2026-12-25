@@ -13,7 +13,7 @@ import { Carregando } from "../../components/Carregando";
 import { Dica } from "../../components/Dica";
 import { Contador } from "../../components/Contador";
 import { useDeslizante, useRevelar } from "../../lib/movimento";
-import { passoTicks, px, type Geo } from "../../lib/chart";
+import { px, type Geo } from "../../lib/chart";
 import { DEFINICAO } from "../../lib/ficha";
 import { brl, compacto, duracao, hhmm, hora, n, nomeLive, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
@@ -181,14 +181,17 @@ function Faixa({ p, relogio }: { p: Pilares; relogio: (t: number) => string }) {
     { k: "Média de espectadores", v: <Contador valor={a.media} formato={compacto} />, cor: "var(--aud)", def: DEFINICAO.media },
     ...(c ? [
       { k: "Escreveram no chat", v: <Contador valor={c.pessoas} formato={compacto} />, cor: "var(--msg)", def: DEFINICAO.pessoas },
-      { k: "Mensagens por minuto", v: <Contador valor={c.mpm} formato={x => n(x, 0)} />, cor: "var(--msg)", def: DEFINICAO.mpm },
+      // abaixo de 10, com uma casa ("1,9", não "2"), como na tabela das partes (25/12/2026)
+      { k: "Mensagens por minuto", v: <Contador valor={c.mpm} formato={x => n(x, c.mpm != null && c.mpm < 10 ? 1 : 0)} />, cor: "var(--msg)", def: DEFINICAO.mpm },
     ] : []),
     ...(views != null ? [{
       k: v.h24 != null ? (v.h24_lida_em ? `Visualizações em ${diaMes(v.h24_lida_em)}` : "Visualizações em 24 h") : "Visualizações até agora",
       v: <Contador valor={views} formato={compacto} />, cor: "var(--ink3)",
-      def: v.h24 == null ? "Visualizações do vídeo na leitura mais recente. A de 24 horas depois do fim ainda não chegou."
+      def: (v.h24 == null ? "Visualizações do vídeo na leitura mais recente. A de 24 horas depois do fim ainda não chegou."
         : v.h24_lida_em ? `Visualizações do vídeo lidas em ${diaMes(v.h24_lida_em)}: a leitura de 24 horas depois do fim saiu atrasada.`
-        : DEFINICAO.views24,
+        : DEFINICAO.views24)
+        // parte de um link: o YouTube conta as views do vídeo todo, não de cada parte
+        + (v.video_inteiro ? " São do vídeo inteiro, com todas as partes do link." : ""),
     }] : []),
   ];
   return (
@@ -353,7 +356,7 @@ function Grafico({ sr, vals, tipo, cor, H, unidade, relogio, momentos, enquetes 
       <div className={s.leitura}>{i >= 0 ? <>{relogio(sr.t[i])} · <b>{v == null ? "sem leitura" : n(v)}</b> {v == null ? "" : unidade}</> : " "}</div>
       <div {...hover.area}>
         <SerieChart vals={vals} times={sr.t} H={H} tipo={tipo} cor={cor} fs={13} geo={GEO}
-          every={passoTicks(sr.t.length)} hoverIdx={i} marcas={linhas} extra={numeros} rotuloX={relogio} />
+          hoverIdx={i} marcas={linhas} extra={numeros} rotuloX={relogio} />
       </div>
       {(enquetes.some(e => e.t != null) || marcados.length > 0) && (
         <div className={s.legMarcas}>
@@ -416,7 +419,8 @@ function Conversa({ p, c, serie, relogio, marcados }: { p: Pilares; c: NonNullab
     <Bloco id="conversa" cor="var(--msg)" titulo="Conversa">
       <div className={s.linhaNumeros}>
         <Num k="Mensagens" v={n(c.mensagens)} />
-        <Num k="Por minuto" v={n(c.mpm, 0)} nota={c.mediana_mpm != null ? `mediana ${n(c.mediana_mpm)}` : undefined} />
+        {/* sem a "mediana" embaixo: termo técnico para quem lê (25/12/2026) */}
+        <Num k="Por minuto" v={c.mpm != null ? n(c.mpm, c.mpm < 10 ? 1 : 0) : "—"} />
         <Num k="Escreveram" v={n(c.pessoas)} />
         {c.perguntas_pct != null && <Num k="Perguntas" v={pct(c.perguntas_pct, 1)} />}
         {idiomas && <Num k="Idiomas" v={idiomas} largo />}
@@ -612,7 +616,14 @@ function Publico({ u }: { u: NonNullable<Pilares["publico"]> }) {
 function Depois({ p, relogio }: { p: Pilares; relogio: (t: number) => string }) {
   const v = p.visualizacoes;
   const max = Math.max(1, ...v.pontos.map(x => x.views));
-  const mudancas = v.mudancas.map(m => `${m.tipo === "thumbnail" ? "thumbnail trocada" : "título trocado"}${m.depois_da_live ? " depois da live" : m.t != null ? ` às ${relogio(m.t)}` : ""}`);
+  // as trocas do mesmo minuto juntas: "título e thumbnail trocados às 17:53", não uma lista corrida (25/12/2026)
+  const quando = new Map<string, Set<string>>();
+  for (const m of v.mudancas) {
+    const q = m.depois_da_live ? " depois da live" : m.t != null ? ` às ${relogio(m.t)}` : "";
+    quando.set(q, (quando.get(q) ?? new Set()).add(m.tipo === "thumbnail" ? "thumbnail" : "título"));
+  }
+  const mudancas = [...quando].map(([q, tipos]) =>
+    (tipos.size > 1 ? "título e thumbnail trocados" : tipos.has("thumbnail") ? "thumbnail trocada" : "título trocado") + q);
   return (
     <Bloco id="depois" cor="var(--ink3)" titulo="Depois da live" nota={v.video_inteiro ? "números do vídeo inteiro" : undefined}>
       <div className={s.corpo}>
@@ -684,11 +695,11 @@ function Mudou({ id, m, interno, ajustar }: { id: string; m: MudouPilar; interno
           <tbody>
             {m.partes.map(x => (
               <tr key={x.id} data-atual={x.atual || undefined}>
-                <td><span className={s.parteN}>{x.n}º</span>{nomeLive(x.titulo, 1)}</td>
+                <td><span className={s.parteN}>{x.n}ª</span>{nomeLive(x.titulo, 1)}</td>
                 <td className="tnum">{relogio(desde(x.inicio))}–{x.fim ? relogio(desde(x.fim)) : "fim"}</td>
                 <td className={s.nCol}>{x.duracao_s != null ? duracao(x.duracao_s) : "—"}</td>
-                <td className={s.nCol}>{x.pico != null ? compacto(x.pico) : "—"}</td>
-                <td className={s.nCol}>{x.media != null ? compacto(x.media) : "—"}</td>
+                <td className={s.nCol}>{x.pico != null ? n(x.pico) : "—"}</td>
+                <td className={s.nCol}>{x.media != null ? n(x.media) : "—"}</td>
                 <td className={s.nCol}>{x.mpm != null ? n(x.mpm, 1) : "—"}</td>
                 <td className={s.nCol}>
                   {x.atual ? <span className={s.estaPagina}>esta página</span>

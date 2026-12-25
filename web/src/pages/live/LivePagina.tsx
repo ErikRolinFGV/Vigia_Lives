@@ -4,10 +4,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApi } from "../../api/client";
 import type { LiveDetalhe, Serie } from "../../api/types";
 import { useCrumbs } from "../../components/AppLayout";
-import { TAG } from "../../lib/estados";
 import { apelido, dataHora, dataLonga, duracao, nomeLive, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
-import { Agendada, NaoEscolhida, Perdida } from "./Estados";
+import { Agendada, NaoAcompanhada, NaoEscolhida, Perdida } from "./Estados";
 import { AoVivo } from "./AoVivo";
 import { PaginaPilares } from "./Pilares";
 import { ExportarModal, PublicarModal } from "./Entregas";
@@ -31,7 +30,8 @@ export function useCrumbsLive(l: LiveDetalhe | null, replay = false) {
     { label: l.canal.nome, to: `/yt/canais/${l.canal.id}` },
     {
       label: apelido(l.titulo), num: l.numero ? `#${l.numero}` : undefined,
-      tag: replay ? { t: "replay", bg: "var(--s3)", bd: "var(--line2)", ink: "var(--ink2)" } : l.estado ? (l.estado === "agendada" && !l.coletar ? TAG.nao_escolhida : l.ao_vivo && (l.estado === "nao_escolhida" || l.estado === "perdida") ? { ...TAG.perdida, t: "no ar, sem acompanhar", dot: "var(--red)" } : TAG[l.estado]) : undefined,
+      // o estado já está no selo da página, logo abaixo: a trilha só marca o replay (25/12/2026)
+      tag: replay ? { t: "replay", bg: "var(--s3)", bd: "var(--line2)", ink: "var(--ink2)" } : undefined,
     },
   ] : []);
 }
@@ -49,6 +49,9 @@ export function LivePagina() {
   if (l.estado === "perdida" || l.estado === "privada") return <Perdida live={l} reler={live.recarregar} />;
   if (l.estado === "nao_escolhida") return <NaoEscolhida live={l} reler={live.recarregar} />;
   if (l.estado === "no_ar") return <AoVivo live={l} serie={serie.dados} reler={() => { live.recarregar(); serie.recarregar(); }} />;
+  // sem estado: o link inteiro de um vídeo dividido (a página junta as partes) ou a live que não foi acompanhada
+  const linkComPartes = !l.trecho && l.trechos.some(t => t.estado === "coletada" || t.estado === "parcial");
+  if (!l.estado && !linkComPartes) return <NaoAcompanhada live={l} />;
   return <LiveColetada live={l} serie={serie.dados} carregandoSerie={serie.carregando} reler={live.recarregar} />;
 }
 

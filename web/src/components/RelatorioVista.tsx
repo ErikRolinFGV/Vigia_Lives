@@ -9,7 +9,7 @@ import { Link, useLocation } from "react-router-dom";
 import type { Relatorio, TextoSecao } from "../api/types";
 import { SerieChart, type Marca } from "./charts";
 import { BarraH, useHoverSync } from "./blocos";
-import { passoTicks, px } from "../lib/chart";
+import { px } from "../lib/chart";
 import { DEFINICAO } from "../lib/ficha";
 import { Dica } from "./Dica";
 import { brl, duracao, hhmm, n, pct } from "../lib/format";
@@ -56,7 +56,7 @@ function Grafico({ r, vals, tipo, cor, marcas, unidade }: {
     <div>
       <div className={s.leitura}>{hover.idx >= 0 ? <>{hhmm(st.t[hover.idx])} · <b>{v == null ? "sem leitura" : n(v)}</b> {v == null ? "" : unidade}</> : " "}</div>
       <div {...hover.area}>
-        <SerieChart vals={vals} times={st.t} H={210} tipo={tipo} cor={cor} fs={13} geo={GEO} every={passoTicks(st.t.length)} hoverIdx={hover.idx} marcas={fn} />
+        <SerieChart vals={vals} times={st.t} H={210} tipo={tipo} cor={cor} fs={13} geo={GEO} hoverIdx={hover.idx} marcas={fn} />
       </div>
     </div>
   );
@@ -143,7 +143,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
           {vd && <span className={s.selo} data-tom={vd.tom}>{SETA[vd.tom]} {vd.rotulo}</span>}
           {comp && (
             <span className={s.heroGrupo}>
-              {posPico && <b>{posPico[0]}º de {posPico[1]} em pico</b>} contra {comp.grupo} · {comp.n} {comp.n === 1 ? "live" : "lives"}
+              {posPico && <b>{posPico[0]}º de {posPico[1]} em pico</b>} contra {comp.grupo} · {comp.n} {comp.n === 1 ? "outra live" : "outras lives"}
             </span>
           )}
           <span className={s.porFama}><img src="/logo.svg" alt="" />Análise da Fama</span>
@@ -302,10 +302,11 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
           <div className={s.secCab}><h2 className={s.secTitulo}>Público</h2>{naLive("publico")}</div>
           <div className={s.secCorpo}>
             <div className={s.coluna}>
-              <div className={s.mini}>
-                <div><span>Novos membros</span><b>{n(p.novos_membros)}</b></div>
-                <div><span>Apoio pago</span><b>{brl(p.apoio_brl)}</b></div>
-              </div>
+              {/* zero não é número a mostrar: a live sem apoio dizia "Apoio pago R$ 0,00" (25/12/2026) */}
+              {(!!p.novos_membros || !!p.apoio_brl) && <div className={s.mini}>
+                {!!p.novos_membros && <div><span>Novos membros</span><b>{n(p.novos_membros)}</b></div>}
+                {!!p.apoio_brl && <div><span>Apoio pago</span><b>{brl(p.apoio_brl)}</b></div>}
+              </div>}
               <span className={s.rotuloPeq}>Pessoas por quantidade de mensagens</span>
               {p.faixas.map(x => <BarraH key={x.faixa} rotulo={x.faixa} w={`${(x.n / maxFaixa) * 100}%`} valor={n(x.n)} cor="var(--part)" colRotulo={92} colValor={64} />)}
             </div>

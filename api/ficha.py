@@ -60,6 +60,9 @@ GRUPOS = {"audiencia": "Audiência", "conversa": "Conversa", "apoio": "Apoio", "
 _cache: dict[str, tuple[str, dict]] = {}
 
 
+# a ultima leitura de audiencia so e "ao fim" ate isto antes do fim da live
+AO_FIM_ATE_S = 600
+
 def esquecer(video_id):
     """
     Tira da memoria a ficha do video e das partes dele. A assinatura nao conta
@@ -132,6 +135,11 @@ def calcular(con, video_id, resumo):
     lidos = [(x, i) for i, x in enumerate(s["esp"]) if x is not None] if s else []
     pico_i = max(lidos)[1] if lidos else None
     fim_i = lidos[-1][1] if lidos else None
+    # a ultima leitura so e "o fim" se chegou perto do fim da live: na acompanhada
+    # em parte que parou no meio, e so onde a coleta parou (A Coruna x Real
+    # Madrid, 20/12: "no fim" 1.083.916, o proprio pico) (25/12/2026)
+    if fim_i is not None and m["duracao_s"] and m["duracao_s"] - s["t"][fim_i] > AO_FIM_ATE_S:
+        fim_i = None
     mod = secoes.moderacao(con, video_id, "publica")
     cat_id, cat = _categoria(con, video_id)
     pico = m["pico"]

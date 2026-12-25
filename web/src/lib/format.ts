@@ -24,24 +24,56 @@ export function duracao(s: number | null | undefined): string {
   return `${h}h${String(m).padStart(2, "0")}`;
 }
 
-// Siglas que o título traz em caixa alta e devem continuar assim.
-const SIGLAS = new Set(["FIFA", "CNN", "PSG", "LDU", "VAR", "RB", "UEFA", "CBF", "NBA", "NFL", "UFC", "EUA", "CPI", "STF", "PT", "PL"]);
+// O título do YouTube vem em caixa alta. As telas, os relatórios e a Fama o
+// escrevem do mesmo jeito: titulo_bonito() em api/texto.py segue estas regras
+// (mude os dois juntos).
+const SIGLAS = new Set(("FIFA UEFA CBF CNN PSG LDU VAR RB NBA NFL UFC EUA CPI STF TSE ONU OAB PIB PEC INSS IBGE PT PL ATP " +
+  "WTA TAFC GTA MMA ESPN WWE TV VOD NEC OFI CEO II III IV VII VIII").split(" "));
+const MINUSCULAS = new Set(("de da do das dos e em na no nas nos o a os as um uma com para pra pras por pela pelo " +
+  "pelas pelos ao aos à às sem é que vs di").split(" "));
+const GRAFIA: Record<string, string> = { "cazétv": "CazéTV", laliga: "LaLiga", youtube: "YouTube", tiktok: "TikTok" };
+// sem vogal, mas não são siglas
+const ABREVIATURAS = new Set(["dr", "sr", "sra", "jr", "vs", "km", "kg"]);
+const VOGAL = /[aeiouyáéíóúâêôãõàü]/;
+const PONTAS = /^([^\p{L}\p{N}_]*)(.*?)([^\p{L}\p{N}_]*)$/su;
+
+/** "BTS", "FC", "CR7"; "20h" e "Dr" não. */
+function sigla(low: string): boolean {
+  return SIGLAS.has(low.toUpperCase()) || (low.replace(/[^\p{L}]/gu, "").length >= 2 && /^[\p{L}\p{N}]+$/u.test(low)
+    && !VOGAL.test(low) && !ABREVIATURAS.has(low));
+}
+
+function palavra(w: string, maiuscula: boolean, aposSigla = false): string {
+  const [, pre, nucleo, pos] = w.match(PONTAS)!;
+  const low = nucleo.toLowerCase();
+  let r: string;
+  if (GRAFIA[low]) r = GRAFIA[low];
+  else if (sigla(low) || (low === "vi" && aposSigla)) r = nucleo.toUpperCase();  // "GTA VI", mas "Já Vi"
+  else if (MINUSCULAS.has(low) && !maiuscula && !pre) r = low;
+  else r = low.split("-").map(x => x && sigla(x) ? x.toUpperCase() : x.charAt(0).toUpperCase() + x.slice(1)).join("-");  // "Saint-Germain", "Athletico-PR"
+  return pre + r + pos;
+}
+
+/** "COPA DO MUNDO DE ESQUI | X" → "Copa do Mundo de Esqui | X", com siglas e marcas na grafia certa. */
+export function tituloBonito(t: string | null | undefined): string {
+  const ws = String(t ?? "").trim().replace(/\s+[xX]\s+/g, " × ").split(/\s+/).filter(Boolean);
+  let maiuscula = true, ant = "";
+  return ws.map(w => {
+    const r = w === "×" ? w : palavra(w, maiuscula, ant.length >= 2 && ant === ant.toUpperCase() && ant !== ant.toLowerCase());
+    ant = r.match(PONTAS)![2];
+    // depois de fim de frase, do "×" ou de um travessão, a palavra seguinte abre com maiúscula
+    maiuscula = ["×", "-", "–", "—", "·", "|"].includes(w) || "!?:.".includes(w.slice(-1));
+    return r;
+  }).join(" ");
+}
 
 /**
  * O título do YouTube é longo e cheio de qualificador; o que identifica a
- * transmissão para uma pessoa é o confronto ou a fase. Porte de apelido().
+ * transmissão para uma pessoa é o confronto ou a fase. Porte de nome_live().
  */
 export function apelido(t: string | null | undefined, max = 26): string {
   if (!t) return "—";
-  let s = String(t).split("|")[0].replace(/^\s*(AO VIVO|JOGO COMPLETO)\s*(\([^)]*\))?\s*:\s*/i, "").trim();
-  s = s.replace(/\s+X\s+/i, " × ");
-  const low = ["de", "da", "do", "das", "dos", "e"];
-  s = s.toLowerCase().split(/\s+/).map((w, i) => {
-    if (w === "×") return w;
-    if (SIGLAS.has(w.toUpperCase())) return w.toUpperCase();
-    if (i > 0 && low.includes(w)) return w;
-    return w.charAt(0).toUpperCase() + w.slice(1);
-  }).join(" ");
+  const s = tituloBonito(String(t).split("|")[0].replace(/^\s*(AO VIVO|JOGO COMPLETO)\s*(\([^)]*\))?\s*:\s*/i, ""));
   return s.length > max ? s.slice(0, max - 1).trim() + "…" : s;
 }
 
@@ -93,7 +125,7 @@ export function dataLonga(iso: string | null | undefined, tz: string): string {
   return `${p.d} ${meses[Number(p.m) - 1]} ${p.a}`;
 }
 
-/** "em 21 h", "em 1 d 07 h", "em 40 min" — contagem regressiva da agenda. */
+/** "em 21 h", "em 1 d 07 h", "em 40 min", "em 181 dias" — contagem regressiva da agenda. */
 export function falta(iso: string | null | undefined, agora = Date.now()): string {
   if (!iso) return "—";
   const s = (new Date(iso).getTime() - agora) / 1000;
@@ -101,17 +133,18 @@ export function falta(iso: string | null | undefined, agora = Date.now()): strin
   if (s < 3600) return `em ${Math.max(1, Math.round(s / 60))} min`;
   if (s < 86400) return `em ${Math.round(s / 3600)} h`;
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
-  return `em ${d} d ${String(h).padStart(2, "0")} h`;
+  // de 2 dias em diante as horas não dizem nada ("em 181 d 00 h", 25/12/2026)
+  return d >= 2 ? `em ${d} dias` : `em ${d} d ${String(h).padStart(2, "0")} h`;
 }
 
-/** "há 6 d 04 h", "há 12 min" */
+/** "há 12 min", "há 1 d 04 h", "há 17 dias" */
 export function ha(iso: string | null | undefined, agora = Date.now()): string {
   if (!iso) return "—";
   const s = (agora - new Date(iso).getTime()) / 1000;
   if (s < 3600) return `há ${Math.max(1, Math.round(s / 60))} min`;
   if (s < 86400) return `há ${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
-  return `há ${d} d ${String(h).padStart(2, "0")} h`;
+  return d >= 2 ? `há ${d} dias` : `há ${d} d ${String(h).padStart(2, "0")} h`;
 }
 
 /**

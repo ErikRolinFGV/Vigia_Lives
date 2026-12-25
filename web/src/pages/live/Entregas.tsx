@@ -1,7 +1,7 @@
 // Exportar (arquivo para o pesquisador) e Publicar (link para terceiros).
 import { useEffect, useState } from "react";
 import { api, useApi } from "../../api/client";
-import type { EstadoPublicacao, LiveDetalhe, Publicacao } from "../../api/types";
+import type { EstadoPublicacao, LiveDetalhe, Pilares, Publicacao } from "../../api/types";
 import { Modal } from "../../components/Modal";
 import { apelido, dataCurta, n, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
@@ -29,7 +29,7 @@ const modalEstilo = { background: "var(--modal)", border: "1px solid var(--modal
 type Fmt = "csv" | "json";
 
 export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () => void }) {
-  const { conta } = useSessao();
+  const { conta, admin } = useSessao();
   const [fmt, setFmt] = useState<Fmt>(live.tem_serie ? "csv" : "json");
   const [previa, setPrevia] = useState<{ texto: string; nota: string; nome: string } | null>(null);
   const url = `/api/lives/${live.id}/export.${fmt}`;
@@ -49,16 +49,17 @@ export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
   }, [url, fmt]);
 
   const formatos: { id: Fmt; ext: string; nome: string; desc: string; bloq?: string }[] = [
-    { id: "csv", ext: ".csv", nome: "Série minuto a minuto", desc: "Uma linha por janela de 60 s: tempo, espectadores, mensagens por minuto, participação e capacidade usada (em unidades da API). Para planilha ou BI. Janela sem resposta da API sai vazia, nunca interpolada.",
+    // custo em unidades da API é do sistema: só o arquivo do admin leva (25/12/2026)
+    { id: "csv", ext: ".csv", nome: "Série minuto a minuto", desc: `Uma linha por minuto: tempo, espectadores, mensagens e quantos de quem assistia escreveram${admin ? ", mais a capacidade usada (em unidades da API)" : ""}. Para planilha ou BI. Minuto sem leitura sai vazio, nunca estimado.`,
       bloq: live.tem_serie ? undefined : "Esta transmissão não tem série minuto a minuto no banco, então não há o que exportar neste formato." },
-    { id: "json", ext: ".json", nome: "Todos os números", desc: `Leva todos os campos agregados${live.momentos.length ? `, os ${live.momentos.length} momentos detectados` : ""}, as seções da página e o gasto da API por método. Para alimentar outro sistema.` },
+    { id: "json", ext: ".json", nome: "Todos os números", desc: `Os números da live, as seções da página e a série minuto a minuto${admin ? ", mais o gasto da API por método" : ""}. Para alimentar outro sistema.` },
   ];
 
   return (
     <Modal fechar={fechar} largura={760} estilo={modalEstilo}>
       <Topo titulo="Exportar dados da live" sub={`${live.canal.nome} · ${apelido(live.titulo)} · ${dataCurta(live.inicio, conta.tz)}`} fechar={fechar} />
       <div style={{ background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: "var(--r1)", padding: "14px 16px", margin: "16px 0", fontSize: 13.5, color: "var(--ink2)", textWrap: "pretty" }}>
-        O arquivo é para você, então leva tudo — inclusive a capacidade usada e o gasto da API por método. Diferente do link público, que é para terceiros e não expõe operação. Em nenhum formato vai texto de chat ou identificador de autor.
+        Em nenhum formato vai texto de chat ou identificador de autor.
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 16 }}>
         {formatos.map(f => {
@@ -102,6 +103,8 @@ export function ExportarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
 export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () => void }) {
   const { conta, nomeConta } = useSessao();
   const est = useApi<EstadoPublicacao>(`/lives/${live.id}/publicacao`);
+  // os números da página (já em cache): o detalhe conta outras coisas, como as mensagens da moderação (25/12/2026)
+  const p = useApi<Pilares>(`/lives/${encodeURIComponent(live.id)}/pilares`).dados;
   const [feito, setFeito] = useState<Publicacao | null>(null);
   const [msg, setMsg] = useState("");
   const pub = feito ?? est.dados?.publicada ?? null;
@@ -120,25 +123,25 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
     await api(`/lives/${live.id}/publicacao`, { method: "DELETE" });
     setFeito(null);
     est.recarregar();
-    avisar("Publicação revogada: o endereço passa a responder que o relatório não está mais público.");
+    avisar("Publicação revogada: o link saiu do ar.");
   };
 
+  const pico = p ? p.audiencia.pico : live.pico;
+  const pessoas = p?.conversa ? p.conversa.pessoas : live.pessoas;
+  const mensagens = p?.conversa ? p.conversa.mensagens : live.mensagens_live;
+  const momentos = p ? p.momentos.lista.length : live.momentos.length;
+  const acomp = pct(live.acompanhada ?? live.cobertura, 0);
   const inclui = [
-    live.pico != null && `Pico de ${n(live.pico)} e a curva de audiência minuto a minuto`,
-    `${n(live.pessoas)} pessoas distintas no chat e ${n(live.mensagens_live)} mensagens`,
-    live.momentos.length ? `Os ${live.momentos.length} momentos de reação, com link para o instante no vídeo` : "A constatação de que nenhum momento de reação passou do limiar",
-    `Quanto da live foi acompanhado: ${pct(live.acompanhada ?? live.cobertura)}`,
+    pico != null && `Pico de ${n(pico)} e a curva de audiência minuto a minuto`,
+    `${n(pessoas)} pessoas escreveram no chat, ${n(mensagens)} mensagens`,
+    momentos > 0 && `${momentos === 1 ? "O momento" : `Os ${momentos} momentos`} da live, com link para o instante no vídeo`,
+    `Quanto da live foi acompanhado: ${acomp}`,
     `${nomeConta} no rodapé, o nome da sua conta`,
   ].filter(Boolean) as string[];
-  const exclui = ["Capacidade usada e gasto da API por método", "Consulta de espectadores janela por janela", "Saúde da Lively e histórico de lives perdidas",
-    "Comparação com outras transmissões do canal", "Texto do chat e qualquer identificador de autor"];
-  const texto = `${live.canal.nome} — ${apelido(live.titulo)}, ${dataCurta(live.inicio, conta.tz)}\n\n${live.pico != null ? `Pico de ${n(live.pico)} pessoas assistindo, ` : ""}${n(live.pessoas)} pessoas no chat e ${n(live.mensagens_live)} mensagens.\nAcompanhada: ${pct(live.acompanhada ?? live.cobertura)} da transmissão.\nRelatório completo: ${url}`;
-  const passos = [
-    "Uma linha na tabela de publicações guarda a transmissão, o endereço e a data de emissão. O relatório não é duplicado: o link lê os mesmos dados da página da live.",
-    "A leitura pública passa por uma projeção que só devolve agregados. Capacidade, gastos e autores não existem nessa resposta — não é filtro de interface, é o que a consulta devolve.",
-    "A página é servida sem login e sem cookie de sessão. Quem tem o endereço vê; quem não tem, não descobre por listagem.",
-    "Revogar marca a publicação e o endereço passa a responder que o relatório não está mais público. Os dados da live continuam guardados.",
-  ];
+  // o que o link público não mostra, sem os itens de operação (capacidade, saúde, lives perdidas), que não são do cliente (25/12/2026)
+  const exclui = ["Os momentos que você marcou", "As palavras e os emojis mais usados no chat", "Comparação com outras transmissões do canal",
+    "Texto do chat e qualquer identificador de autor"];
+  const texto = `${live.canal.nome} — ${apelido(live.titulo, 80)}, ${dataCurta(live.inicio, conta.tz)}\n\n${pico != null ? `Pico de ${n(pico)} pessoas assistindo. ` : ""}${n(pessoas)} pessoas escreveram no chat, ${n(mensagens)} mensagens.\nAcompanhada: ${acomp} da transmissão.\nRelatório completo: ${url}`;
 
   return (
     <Modal fechar={fechar} largura={720} estilo={modalEstilo}>
@@ -150,8 +153,8 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
           {pub && <button type="button" className="botao-escuro" style={{ fontSize: 13.5, padding: "10px 15px", borderRadius: "var(--r1)" }} onClick={() => copiar(url, "Link copiado.")}>Copiar</button>}
         </div>
         <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 9, textWrap: "pretty" }}>
-          O endereço usa o nome da transmissão, não um código: <span className="mono">{est.dados?.proposta.slug}</span>, com o dia para diferenciar duas lives do mesmo canal.
-          {pub ? ` Publicado em ${dataCurta(pub.emitido_em, conta.tz)}.` : " Ainda não está no ar: só passa a responder depois de publicar."}
+          {pub ? `Publicado em ${dataCurta(pub.emitido_em, conta.tz)}. ` : "Só passa a responder depois de publicar. "}
+          Abre sem login para quem tiver o link; revogar tira do ar na hora.
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,280px),1fr))", gap: 12, marginBottom: 16 }}>
@@ -160,26 +163,16 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
           {inclui.map(i => <div key={i} style={{ display: "flex", gap: 9, fontSize: 13.5, marginBottom: 7 }}><span style={{ color: "var(--ok)" }}>✓</span><span style={{ color: "var(--ink2)" }}>{i}</span></div>)}
         </div>
         <div style={caixa}>
-          <div style={{ ...rot, marginBottom: 11 }}>Fica só na versão interna</div>
+          <div style={{ ...rot, marginBottom: 11 }}>Fica só aqui na Lively</div>
           {exclui.map(i => <div key={i} style={{ display: "flex", gap: 9, fontSize: 13.5, marginBottom: 7 }}><span style={{ color: "var(--ink4)" }}>—</span><span style={{ color: "var(--ink3)" }}>{i}</span></div>)}
         </div>
       </div>
-      <div style={{ ...caixa, borderColor: "var(--dosLine)", marginBottom: 16 }}>
+      <div style={{ ...caixa, borderColor: "var(--dosLine)", marginBottom: 18 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 11 }}>
           <div style={rot}>Texto pronto para enviar</div>
           <button type="button" onClick={() => copiar(texto, "Texto copiado.")} style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, background: "none", border: 0, cursor: "pointer", color: "var(--ink)" }}>Copiar texto</button>
         </div>
         <div style={{ background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: "var(--r1)", padding: "15px 16px", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-line" }}>{texto}</div>
-        <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 10 }}>Os números vêm dos mesmos dados da página da live, não são redigitados.</div>
-      </div>
-      <div style={{ ...caixa, marginBottom: 18 }}>
-        <div style={{ ...rot, marginBottom: 11 }}>O que acontece no backend</div>
-        {passos.map((p, i) => (
-          <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 9 }}>
-            <span style={{ width: 22, height: 22, flex: "0 0 22px", borderRadius: "var(--r1)", background: "var(--s3)", border: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, fontWeight: 700, color: "var(--ink2)" }}>{i + 1}</span>
-            <div style={{ fontSize: 13.5, color: "var(--ink2)", textWrap: "pretty" }}>{p}</div>
-          </div>
-        ))}
       </div>
       {msg && <div style={{ fontSize: 13, color: "var(--okInk)", marginBottom: 12 }}>{msg}</div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end", flexWrap: "wrap" }}>

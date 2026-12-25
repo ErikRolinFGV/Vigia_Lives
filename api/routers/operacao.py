@@ -206,7 +206,30 @@ def eventos(req: Request, nivel: str | None = None, origem: str | None = None, l
     linhas = con.execute(
         f"""SELECT e.*, l.titulo FROM evento e LEFT JOIN live l ON l.video_id = e.video_id
             {onde} ORDER BY e.ultimo_em DESC LIMIT ?""", (*args, max(1, min(limite, 1000)))).fetchall()
-    return {"eventos": [dict(r) for r in linhas], "guardados_dias": registro.GUARDAR.days}
+    return {"eventos": _juntar(dict(r) for r in linhas), "guardados_dias": registro.GUARDAR.days}
+
+
+def _juntar(eventos):
+    """
+    Os eventos gravados antes de 25/12/2026 traziam o JSON do YouTube na
+    mensagem e viravam uma linha a cada 15 min de cota esgotada: a leitura
+    passa o JSON para o detalhe e junta o mesmo evento repetido (dentro de
+    registro.JUNTAR um do outro) numa linha so, como o registro faz agora.
+    """
+    out, ultimo = [], {}
+    for e in eventos:  # do mais recente para o mais antigo
+        m = e["mensagem"]
+        if ": {" in m:
+            m, resto = m.split(": {", 1)
+            e["mensagem"], e["detalhe"] = m, e["detalhe"] or "{" + resto
+        chave = (e["nivel"], e["origem"], e["video_id"], e["mensagem"])
+        g = ultimo.get(chave)
+        if g and (yt.parse_ts(g["em"]) - yt.parse_ts(e["ultimo_em"])).total_seconds() <= registro.JUNTAR:
+            g["em"], g["repeticoes"] = e["em"], g["repeticoes"] + e["repeticoes"]
+            continue
+        ultimo[chave] = e
+        out.append(e)
+    return out
 
 
 # o nome de cada metodo da API em palavras, para o Sistema

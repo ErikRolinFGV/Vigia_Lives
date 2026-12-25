@@ -28,7 +28,9 @@ except ImportError:  # rodando o arquivo direto
     import config
 
 NIVEIS = ("aviso", "erro", "critico")
-JUNTAR = 10 * 60          # mesmo evento dentro disso: soma repeticao
+# mesmo evento dentro disso: soma repeticao. Era 10 min, e a cota esgotada,
+# que o servico tenta de novo a cada 15, virava uma linha por tentativa (25/12/2026)
+JUNTAR = 30 * 60
 GUARDAR = timedelta(days=60)
 
 

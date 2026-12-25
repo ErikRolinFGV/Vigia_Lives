@@ -36,7 +36,11 @@ CAMINHO = {
 
 
 class ErroCota(Exception):
-    pass
+    """A cota do dia acabou. O texto e curto; a resposta do YouTube fica em .corpo
+    (antes o JSON inteiro ia para a mensagem do Registro, 25/12/2026)."""
+    def __init__(self, corpo=""):
+        super().__init__("a cota do dia acabou")
+        self.corpo = corpo
 
 
 class ErroRede(Exception):

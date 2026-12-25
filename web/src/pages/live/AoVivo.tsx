@@ -77,13 +77,22 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
   while (lead < esp.length && esp[lead] == null) lead++;
   const consultadas = Math.max(0, fim + 1 - lead);
   const ok = validos.length;
-  const moms = live.momentos.filter(m => m.t <= serie.t[fim]).sort((a, b) => b.t - a.t);
+  // a queda dos 2 primeiros minutos (a live ou a parte abrindo) e a de quase ninguém assistindo não contam,
+  // como na página da live (QUEDA_DEPOIS_S e QUEDA_MIN_DO_PICO em api/pilares.py, 25/12/2026)
+  // o pico da série inteira (no replay, o da live): a queda não some da lista quando o pico sobe
+  const picoTodo = Math.max(0, ...serie.esp.filter((v): v is number => v != null));
+  const espEm = (t: number) => { const i = serie.t.findIndex(x => x <= t && t < x + 60); return i >= 0 ? serie.esp[i] : null; };
+  const moms = live.momentos.filter(m => {
+    if (m.t > serie.t[fim]) return false;
+    if (m.tipo !== "queda_audiencia") return true;
+    const e = espEm(m.t);
+    return m.t >= 120 && (!picoTodo || e == null || e >= 0.2 * picoTodo);
+  }).sort((a, b) => b.t - a.t);
   // força do pico como na página da live: mensagens no minuto ÷ o normal (a mediana) até agora
   const normal = mpm.length ? [...mpm].sort((a, b) => a - b)[Math.floor(mpm.length / 2)] : 0;
   const vezes = (t: number) => { const i = tt.findIndex(x => x <= t && t < x + 60); return i >= 0 && normal ? mpm[i] / normal : null; };
   const nPicos = moms.filter(m => m.tipo === "pico_chat").length;
   const decorrido = (serie.t[fim] - serie.t[0]) + 60;
-  const every = Math.max(6, Math.round(fim / 6));
   const cotaPct = (cota / COTA_DIA) * 100;
   const kpi = (bg: string, bd: string) => ({ background: bg, border: `1px solid ${bd}`, borderRadius: "var(--r2)", padding: "18px 20px" });
   const rot = { fontSize: 11.5, letterSpacing: ".06em", textTransform: "uppercase" as const, color: "var(--ink3)", marginBottom: 7 };
@@ -111,7 +120,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
         {replay && (
           <div style={{ marginTop: 24, background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: "var(--r2)", padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 13.5 }}>
             <b>Replay da live de {dataCurta(live.inicio, conta.tz)}.</b>
-            <span style={{ color: "var(--ink2)" }}>Nada aqui está acontecendo agora: a série gravada avança uma janela a cada {PASSO_REPLAY_MS / 1000} s, com os números de cada minuto.</span>
+            <span style={{ color: "var(--ink2)" }}>Cada minuto da live passa em {n(PASSO_REPLAY_MS / 1000, 1)} s.</span>
             <Link to={`/yt/lives/${live.id}`} className={st.botao} style={{ marginLeft: "auto", fontSize: 13, padding: "7px 13px" }}>Voltar aos dados</Link>
           </div>
         )}
@@ -151,14 +160,14 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 16, marginBottom: 16 }}>
           <div style={kpi("var(--audT)", "var(--audLine)")}>
-            <div style={rot}>Assistindo agora</div>
+            <div style={rot}>{replay ? "Assistindo" : "Assistindo agora"}</div>
             <div style={valor("var(--aud)")}><Contador valor={espNow} formato={v => n(v)} duracao={replay ? 700 : 900} /></div>
             <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>pico até agora {n(pico)}</div>
           </div>
           <div style={kpi("var(--msgT)", "var(--msgLine)")}>
             <div style={rot}>Mensagens</div>
             <div style={valor("var(--msg)")}><Contador valor={msgs} formato={v => n(v)} duracao={replay ? 700 : 900} /></div>
-            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>{n(mpm[fim])} por minuto agora</div>
+            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>{n(mpm[fim])} {replay ? "neste minuto" : "por minuto agora"}</div>
           </div>
           <div style={kpi("var(--partT)", "var(--partLine)")}>
             <div style={rot}>Picos de reação</div>
@@ -182,7 +191,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
               {leitura(esp, "assistindo")}
             </div>
             <div {...hover.area}>
-              <SerieChart vals={esp} times={tt} H={220} tipo="linha" cor="var(--aud)" every={every} animar={false} cabeca hoverIdx={hi} extra={marc.lista.length ? marcas : undefined} />
+              <SerieChart vals={esp} times={tt} H={220} tipo="linha" cor="var(--aud)" animar={false} cabeca hoverIdx={hi} extra={marc.lista.length ? marcas : undefined} />
             </div>
           </div>
           <div style={{ ...kpi("var(--msgT)", "var(--msgLine)"), paddingBottom: 8 }}>
@@ -191,7 +200,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
               {leitura(mpm, "mensagens")}
             </div>
             <div {...hover.area}>
-              <SerieChart vals={mpm} times={tt} H={220} tipo="barras" cor="var(--msg)" every={every} animar={false} hoverIdx={hi} extra={marc.lista.length ? marcas : undefined} />
+              <SerieChart vals={mpm} times={tt} H={220} tipo="barras" cor="var(--msg)" animar={false} hoverIdx={hi} extra={marc.lista.length ? marcas : undefined} />
             </div>
           </div>
         </div>

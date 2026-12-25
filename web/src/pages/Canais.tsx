@@ -110,12 +110,14 @@ export function Canais() {
   const lista = useApi<ListaCanais>("/canais");
   const [add, setAdd] = useState(false);
   const [parar, setParar] = useState<Canal | null>(null);
+  const { admin } = useSessao();
 
   const limite = lista.dados?.limite_slots ?? 10;
   const emUso = lista.dados?.em_uso ?? 0;
-  const slotsTexto = `${emUso} de ${limite} canais do plano`;
+  const slotsTexto = `${emUso} de ${limite} ${limite === 1 ? "canal" : "canais"} do plano`;
   const recarregar = () => { lista.recarregar(); };
-  const servico = saude?.servico.de_pe ? `Lively ligada ${ha(saude.servico.desde)}` : "Lively em pausa";
+  // desde quando o serviço está de pé é do sistema: só o admin vê (25/12/2026)
+  const servico = !admin ? null : saude?.servico.de_pe ? `Lively ligada ${ha(saude.servico.desde)}` : "Lively em pausa";
   return (
     <div className={s.pagina}>
       <div className={s.conteudo}>
@@ -129,11 +131,11 @@ export function Canais() {
         <div className={s.slots}>
           <h2 className={s.h2}>Acompanhados</h2>
           <span style={{ fontSize: 13.5, color: "var(--ink3)", whiteSpace: "nowrap" }}>
-            <Dica texto={definicao("plano")} guia="canais" sublinhar>{slotsTexto}</Dica> · {servico}
+            <Dica texto={definicao("plano")} guia="canais" sublinhar>{slotsTexto}</Dica>{servico && <> · {servico}</>}
           </span>
         </div>
 
-        {lista.erro && <div className={s.erroCaixa}>Não consegui falar com a API: {lista.erro.message}. Ela está rodando? (<span className="mono">lives-api</span>)</div>}
+        {lista.erro && <div className={s.erroCaixa}>{admin ? `Não consegui falar com a API: ${lista.erro.message}` : "Não foi possível carregar os canais agora. Tente de novo em instantes."}</div>}
 
         {!lista.dados && !lista.erro && <EsqCanais />}
         <div className={`${s.grid} cascata`}>

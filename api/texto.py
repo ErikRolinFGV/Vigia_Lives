@@ -186,3 +186,109 @@ def contar_palavras(listas, n=12):
             total[k] += 1
             formas.setdefault(k, Counter())[p] += 1
     return [(formas[k].most_common(1)[0][0], v) for k, v in total.most_common(n)]
+
+
+# ---------------------------------------------------------------- titulo das lives
+# O titulo do YouTube vem em caixa alta ("AO VIVO: BTS NO BRASIL | ..."). As
+# telas, os relatorios e a Fama o escrevem do mesmo jeito: apelido() em
+# web/src/lib/format.ts segue estas regras (mude os dois juntos). Antes, o
+# relatorio usava str.title() ("Premiacao Do Paulistao", "Marcondes E Joao") e
+# as telas perdiam siglas e marcas ("Bts", "Cazetv", "Laliga") (25/12/2026).
+MINUSCULAS = set("""de da do das dos e em na no nas nos o a os as um uma com para pra pras por pela pelo pelas
+    pelos ao aos à às sem é que vs di""".split())
+SIGLAS = set("""FIFA UEFA CBF CNN PSG LDU VAR RB NBA NFL UFC EUA CPI STF TSE ONU OAB PIB PEC INSS IBGE PT PL ATP WTA
+    TAFC GTA MMA ESPN WWE TV VOD NEC OFI CEO II III IV VII VIII""".split())
+GRAFIA = {"cazétv": "CazéTV", "laliga": "LaLiga", "youtube": "YouTube", "tiktok": "TikTok"}
+# sem vogal, mas nao sao siglas
+ABREVIATURAS = {"dr", "sr", "sra", "jr", "vs", "km", "kg"}
+_VOGAL = re.compile(r"[aeiouyáéíóúâêôãõàü]")
+_PONTAS = re.compile(r"^(\W*)(.*?)(\W*)$", re.S)
+
+
+def _sigla(low):
+    """"BTS", "FC", "CR7"; "20h" e "Dr" nao."""
+    return low.upper() in SIGLAS or (sum(c.isalpha() for c in low) >= 2 and low.isalnum() and not _VOGAL.search(low)
+                                     and low not in ABREVIATURAS)
+
+
+def _palavra(w, maiuscula, apos_sigla=False):
+    pre, nucleo, pos = _PONTAS.match(w).groups()
+    low = nucleo.lower()
+    if low in GRAFIA:
+        nucleo = GRAFIA[low]
+    elif _sigla(low) or (low == "vi" and apos_sigla):  # "GTA VI", mas "Já Vi"
+        nucleo = nucleo.upper()
+    elif low in MINUSCULAS and not maiuscula and not pre:
+        nucleo = low
+    else:  # "Saint-Germain", "Athletico-PR"
+        nucleo = "-".join(x.upper() if x and _sigla(x) else x[:1].upper() + x[1:] for x in low.split("-"))
+    return pre + nucleo + pos
+
+
+def titulo_bonito(s):
+    """"COPA DO MUNDO DE ESQUI | X" -> "Copa do Mundo de Esqui | X", com siglas e marcas na grafia certa."""
+    s = re.sub(r"\s+[xX]\s+", " × ", (s or "").strip())
+    out, maiuscula = [], True
+    for w in s.split():
+        ant = _PONTAS.match(out[-1]).group(2) if out else ""
+        out.append(w if w == "×" else _palavra(w, maiuscula, len(ant) >= 2 and ant.isupper()))
+        # depois de fim de frase, do "×" ou de um travessao, a palavra seguinte abre com maiuscula
+        maiuscula = w in ("×", "-", "–", "—", "·", "|") or w[-1:] in "!?:."
+    return " ".join(out)
+
+
+def renomear(obj, chaves=("nome", "live", "de", "para", "lives"), trocas=None):
+    """
+    Os nomes de live guardados nos relatorios de antes de 25/12/2026 sairam de
+    str.title() ("Flamengo × Estudiantes De La Plata", "Psg"): a leitura os
+    escreve como as telas, e a mesma troca vale no texto da Fama. So muda o
+    texto que esta exatamente no jeito de str.title(), para nao mexer no nome
+    que a pessoa deu a uma parte. Devolve {antigo: novo}.
+    """
+    trocas = {} if trocas is None else trocas
+    def nome(v):
+        if v == v.title().replace(" X ", " × "):
+            novo = titulo_bonito(v)
+            if novo != v:
+                trocas[v] = novo
+                return novo
+        return v
+    def anda(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in chaves and isinstance(v, str):
+                    o[k] = nome(v)
+                elif k in chaves and isinstance(v, list) and all(isinstance(x, str) for x in v):
+                    o[k] = [nome(x) for x in v]
+                else:
+                    anda(v)
+        elif isinstance(o, list):
+            for x in o:
+                anda(x)
+    anda(obj)
+    return trocas
+
+
+def trocar_no_texto(obj, trocas):
+    """Aplica {antigo: novo} de renomear() em todo texto de obj (o mais longo primeiro)."""
+    if not trocas:
+        return obj
+    ordem = sorted(trocas, key=len, reverse=True)
+    def t(s):
+        for a in ordem:
+            s = s.replace(a, trocas[a])
+        return s
+    if isinstance(obj, str):
+        return t(obj)
+    if isinstance(obj, dict):
+        return {k: trocar_no_texto(v, trocas) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [trocar_no_texto(x, trocas) for x in obj]
+    return obj
+
+
+def nome_live(titulo):
+    """O nome curto da live, como nas telas: o trecho antes do "|", sem "AO VIVO:"."""
+    s = (titulo or "").split("|")[0]
+    s = re.sub(r"^\s*(AO VIVO|JOGO COMPLETO)\s*(\([^)]*\))?\s*:\s*", "", s, flags=re.I)
+    return titulo_bonito(s)

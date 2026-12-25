@@ -274,7 +274,7 @@ def coletar(con, info, limite_minutos=None):
                 try:
                     atual = sincronizar_live(con, video_id, registrar=True)
                 except yt.ErroCota as e:
-                    log.erro(f"cota do YouTube esgotada, coleta encerrada: {e}")
+                    log.erro("cota do YouTube esgotada, coleta encerrada")
                     break
                 except (yt.ErroRede, yt.ErroAPI) as e:
                     # nunca derrubar a coleta por uma leitura de audiencia:
@@ -298,7 +298,7 @@ def coletar(con, info, limite_minutos=None):
             try:
                 resp = yt.pagina_chat(con, chat_id, page_token, video_id)
             except yt.ErroCota as e:
-                log.erro(f"cota do YouTube esgotada, coleta encerrada: {e}")
+                log.erro("cota do YouTube esgotada, coleta encerrada")
                 break
             except yt.ErroRede as e:
                 # internet caiu e nao voltou dentro da paciencia. Nao desiste

@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 
 from collector import db, yt
 
-from . import acessos, fama, pilares
+from . import acessos, fama, pilares, texto
 from . import relatorios as R
 from .escopo import Escopo
 from .fama import BRT, FamaErro, _hora, _rotulo
@@ -420,8 +420,12 @@ def ler(con, usuario, mes):
     r = con.execute("SELECT * FROM fama_relatorio_mes WHERE usuario = ? AND mes = ?", (usuario, mes)).fetchone()
     if not r:
         return None
-    return {"id": r["id"], "criado_em": r["criado_em"], "modelo": r["modelo"], "visto": bool(r["visto_em"]),
-            **json.loads(r["conteudo"])}
+    c = json.loads(r["conteudo"])
+    trocas = texto.renomear(c.get("canais"))
+    if trocas:
+        c["textos"] = texto.trocar_no_texto(c.get("textos"), trocas)
+        c["ressalvas"] = texto.trocar_no_texto(c.get("ressalvas"), trocas)
+    return {"id": r["id"], "criado_em": r["criado_em"], "modelo": r["modelo"], "visto": bool(r["visto_em"]), **c}
 
 
 def marcar_visto(con, usuario, mes):

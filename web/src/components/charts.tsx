@@ -1,22 +1,20 @@
 // Gráficos de série temporal. SVG puro, sem biblioteca: viewBox de 1000 de
 // largura, como no protótipo.
 import type { ReactNode } from "react";
-import { dArea, dBars, dLine, gbox, nice, pts, px, py, type Geo } from "../lib/chart";
+import { dArea, dBars, dLine, escala, gbox, linhasY, pts, px, py, ticksTempo, type Geo } from "../lib/chart";
 import { hhmm, n as fmtN } from "../lib/format";
 
 type Serie = (number | null)[];
 
 export type Hover = { idx: number };
 
-function Eixos({ g, max, kind, times, every, fs, showY = true, rotuloX = hhmm }: {
-  g: Geo; max: number; kind: "int" | "pct"; times: number[]; every: number; fs: number; showY?: boolean; rotuloX?: (t: number) => string;
+function Eixos({ g, esc, kind, times, fs, showY = true, rotuloX = hhmm }: {
+  g: Geo; esc: { max: number; passo: number }; kind: "int" | "pct"; times: number[]; fs: number; showY?: boolean; rotuloX?: (t: number) => string;
 }) {
-  const grid = [0, 1, 2, 3, 4].map(k => {
-    const v = (max * k) / 4, y = py(v, max, g);
-    return { y, label: kind === "pct" ? fmtN(v * 100, 2) + "%" : fmtN(v) };
-  });
-  const xt: { x: number; label: string }[] = [];
-  for (let i = 0; i < times.length; i += every) xt.push({ x: px(i, times.length, g), label: rotuloX(times[i]) });
+  // em %, as casas que o passo pede ("0,5%", não "0,50%")
+  const casas = [0, 1, 2].find(c => Math.abs(Math.round(esc.passo * 100 * 10 ** c) - esc.passo * 100 * 10 ** c) < 1e-6) ?? 2;
+  const grid = linhasY(esc).map(v => ({ y: py(v, esc.max, g), label: kind === "pct" ? fmtN(v * 100, casas) + "%" : fmtN(v) }));
+  const xt = ticksTempo(times, rotuloX).map(t => ({ x: px(t.i, times.length, g), label: t.label }));
   const txt = { fontSize: fs, fontFamily: "Segoe UI, system-ui, sans-serif", style: { fill: "var(--ink4)" } } as const;
   return (
     <g>
@@ -33,9 +31,9 @@ export type Marca = { x: number; stroke: string; w: number; tracejada?: boolean 
  * Painel de série: linha+área ou barras. `geo` é a fonte que dimensiona a
  * geometria; painéis com o mesmo `geo` alinham a linha de hover.
  */
-export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs = 26, geo = 26, hoverIdx = -1, marcas, cabeca, extra, animar = true, rotuloX }: {
+export function SerieChart({ vals, times, H, tipo, cor, kind = "int", fs = 26, geo = 26, hoverIdx = -1, marcas, cabeca, extra, animar = true, rotuloX }: {
   vals: Serie; times: number[]; H: number; tipo: "linha" | "barras"; cor: string; kind?: "int" | "pct";
-  every: number; fs?: number; geo?: number; hoverIdx?: number;
+  fs?: number; geo?: number; hoverIdx?: number;
   marcas?: (g: Geo) => Marca[];
   cabeca?: boolean;      // ponto pulsando na ponta da curva (tela ao vivo)
   extra?: (g: Geo, max: number) => ReactNode;
@@ -44,7 +42,8 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs 
 }) {
   const g = gbox(H, fs, geo);
   const validos = vals.filter((v): v is number => v != null);
-  const max = nice(validos.length ? Math.max(...validos) : 1);
+  const esc = escala(validos.length ? Math.max(...validos) : 0, kind === "int");
+  const max = esc.max;
   const segs = pts(vals, max, g);
   const hx = hoverIdx >= 0 ? px(hoverIdx, vals.length, g) : 0;
   const hv = hoverIdx >= 0 ? vals[hoverIdx] : null;
@@ -72,7 +71,7 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", every, fs 
       {extra?.(g, max)}
       <line x1={hx} x2={hx} y1={14} y2={g.bot} strokeWidth={1} opacity={hoverIdx >= 0 ? 1 : 0} style={{ stroke: "var(--ink)", transition: "opacity .15s ease" }} />
       {tipo === "linha" && hv != null && <circle cx={hx} cy={py(hv, max, g)} r={4.5} style={{ fill: cor }} />}
-      <Eixos g={g} max={max} kind={kind} times={times} every={every} fs={fs} rotuloX={rotuloX} />
+      <Eixos g={g} esc={esc} kind={kind} times={times} fs={fs} rotuloX={rotuloX} />
     </svg>
   );
 }

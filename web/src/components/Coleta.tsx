@@ -86,7 +86,8 @@ export function SeletorModo({ canalId, modo: modoSalvo, mudou, pode }: { canalId
   };
   const seg = usePolegar<HTMLDivElement>('[aria-checked="true"]', [modo]);
   const opcoes: { m: ModoColeta; t: string; d: string }[] = [
-    { m: "todas", t: "Todas as lives", d: "toda live do canal" },
+    // "Todas as lives" se explica sozinha (25/12/2026)
+    { m: "todas", t: "Todas as lives", d: "" },
     { m: "escolhidas", t: "Só as que eu marcar", d: "você marca na Agenda" },
   ];
   return (
@@ -101,7 +102,7 @@ export function SeletorModo({ canalId, modo: modoSalvo, mudou, pode }: { canalId
           </button>
         ))}
       </div>
-      <div key={modo} style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 7, animation: "surgir .3s var(--ease) both" }}>{opcoes.find(o => o.m === modo)?.d}</div>
+      {opcoes.find(o => o.m === modo)?.d && <div key={modo} style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 7, animation: "surgir .3s var(--ease) both" }}>{opcoes.find(o => o.m === modo)?.d}</div>}
       {erro && <div style={{ fontSize: 12, color: "var(--redInk)", marginTop: 4 }}>{erro}</div>}
     </div>
   );

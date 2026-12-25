@@ -19,6 +19,16 @@ LIMIAR_PARCIAL = 90.0
 # live sai de "agendada"
 FORA_APOS = timedelta(hours=3)
 JANELA = 60
+# coleta que ficou menos que isto dentro da transmissao nao a acompanhou: o
+# link do Barcelona x Real Sociedad (19/12) virou futevolei por 7 h e a coleta
+# parou 20 s depois da troca; a parte aparecia "acompanhada em parte · 0%",
+# com o pico do fim do jogo como se fosse dela (25/12/2026)
+COLETA_MINIMA_S = 60
+# agendada que passou disto do horario sem ir ao ar nao aconteceu: o canal
+# deixou o anuncio no YouTube e nao transmitiu. Sai da lista do canal, mas
+# guarda o lugar na numeracao, para o #numero das outras nao mudar (o servico
+# tambem para de le-la: collector/acompanhamento.AGENDADA_ESQUECE)
+AGENDADA_ESQUECE = timedelta(days=2)
 
 
 def _ts(s):
@@ -50,12 +60,14 @@ def estado(l):
                    chat publico, nao havia o que coletar
     fora_do_link   marcada, mas o link sumiu na hora (privado ou indisponivel)
                    e nao voltou: o conteudo, se foi ao ar, foi em outro link
-    None           live que so foi descoberta depois de acabar: nao acompanhada,
-                   fica fora da lista do canal (aparece so na comparacao)
+    None           live que so foi descoberta depois de acabar (nao acompanhada):
+                   fica fora da lista do canal, como a agendada esquecida
+                   (lives_do_canal)
     """
     if l["coleta_inicio"] and not l["coleta_fim"]:
         return "no_ar"
-    if l["coleta_inicio"]:
+    j = janela_coletada_s(l) if l["coleta_inicio"] and l["status"] != "ao_vivo" else None
+    if l["coleta_inicio"] and not (j is not None and j < COLETA_MINIMA_S):
         cob = l["cobertura_pct"]
         acomp = acompanhada_pct(l)
         # coleta fechada com a live ainda no ar: o resto da transmissao ja
@@ -293,7 +305,13 @@ def lives_do_canal(con, canal_id):
     lista.sort(key=_ordem)
     for i, d in enumerate(lista, 1):
         d["numero"] = i
-    return lista
+    return [d for d in lista if not esquecida(d)]
+
+
+def esquecida(d):
+    """Agendada que passou de AGENDADA_ESQUECE do horario sem ir ao ar."""
+    marcada = _ts(d["agendada_para"]) if d["estado"] == "agendada" else None
+    return bool(marcada and marcada < datetime.now(timezone.utc) - AGENDADA_ESQUECE)
 
 
 COM_COLETA = ("coletada", "parcial", "no_ar")

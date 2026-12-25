@@ -95,7 +95,7 @@ function Capacidade({ tz }: { tz: string }) {
           </div>
         ))}
         <div style={{ fontSize: 11.5, color: "var(--ink4)", textWrap: "pretty" }}>
-          Estimativa: chat e audiência pelo gasto medido nas lives acompanhadas do canal × duração típica das lives dele, até 3 buscas de concorrência por live (100 un. cada) e a leitura da agenda. O dia vira à meia-noite do Pacífico.
+          Estimativa: chat e audiência pelo gasto medido nas lives acompanhadas do canal × duração típica das lives dele, mais a leitura da agenda. O dia vira à meia-noite do Pacífico.
         </div>
       </div>
     </div>

@@ -364,7 +364,7 @@ def main():
         try:
             ciclo(con, iniciado)
         except yt.ErroCota as e:
-            log.erro(f"cota do YouTube esgotada: {e}. Tento de novo em 15 min.")
+            log.erro("cota do YouTube esgotada, tento de novo a cada 15 min")
             _esperar(con, 15 * 60)
             continue
         except Exception as e:

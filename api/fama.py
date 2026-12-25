@@ -31,7 +31,7 @@ except ImportError:  # extra [llm] nao instalado: a API sobe e a Fama fica desli
 
 from collector import db, yt
 
-from . import ficha, guia, marcados, secoes, trechos
+from . import ficha, guia, marcados, secoes, texto, trechos
 from .escopo import Escopo, base
 from .transmissoes import serie as serie_live
 
@@ -163,11 +163,7 @@ def _json(obj):
 
 def _rotulo(f):
     """Nome curto da live, como nas telas."""
-    t = (f.get("titulo") or f.get("nucleo") or f["id"]).split("|")[0]
-    for p in ("AO VIVO:", "JOGO COMPLETO:"):
-        if t.upper().startswith(p):
-            t = t[len(p):]
-    return t.strip().title().replace(" X ", " × ")
+    return texto.nome_live(f.get("titulo") or f.get("nucleo") or f["id"])
 
 
 UNIDADE = {"pct": " (%)", "pct1": " (%)", "pct2": " (%)", "brl": " (R$)", "dur": " (segundos)", "x": " (vezes)"}

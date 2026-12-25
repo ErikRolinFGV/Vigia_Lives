@@ -40,7 +40,7 @@ from contextlib import closing
 
 from collector import db, yt
 
-from . import fama, ficha, pilares, secoes, trechos
+from . import fama, ficha, pilares, secoes, texto, trechos
 from .escopo import Escopo
 from .fama import FamaErro, _data, _hora, _rotulo, _tempo
 from .transmissoes import serie as serie_live
@@ -337,6 +337,10 @@ def _linha(r):
     textos.pop("contexto", None)
     if textos.get("conclusoes"):
         textos["conclusoes"] = [c for c in textos["conclusoes"] if c.get("tema") != "Contexto"]
+    trocas = texto.renomear([conteudo.get("cab"), conteudo.get("mudou"), comp])
+    if trocas:
+        conteudo["textos"] = texto.trocar_no_texto(textos, trocas)
+        conteudo["ressalvas"] = texto.trocar_no_texto(conteudo.get("ressalvas"), trocas)
     # o veredito sai da conta na leitura: vale tambem para os relatorios de antes dele
     return {"id": r["id"], "video_id": r["video_id"], "versao": r["versao"], "criado_em": r["criado_em"], "modelo": r["modelo"],
             **conteudo, "comparacao": comp, "veredito": veredito(comp)}
@@ -375,6 +379,7 @@ def listar(con, usuario):
     out = []
     for r in rows:
         c = json.loads(r["conteudo"])["cab"]
+        texto.renomear(c)
         out.append({"id": r["id"], "video_id": r["video_id"], "nome": c["nome"], "canal": c["canal"], "data": c["data"],
                     "criado_em": r["criado_em"], "versoes": r["n"]})
     return out
@@ -492,8 +497,6 @@ MIN_PARECIDAS = 3
 # trechos do titulo que sao fase, rodada ou narracao, nao a competicao
 _FASE = re.compile(r"\bRODADA\b|\bFINAL\b|SEMIFINAL|QUARTAS|OITAVAS|^DIA \d|ÚLTIMO DIA|NARRAÇÃO|NOCHE DE COPA|SOM AMBIENTE")
 _SEM_NOME = re.compile(r"\bFIFA\b|\bMASCULIN[AO]\b|\b\d{2}/\d{2}\b|\b(?:19|20)\d{2}\b")
-_MINUSCULAS = {"DA", "DAS", "DE", "DO", "DOS", "E", "EM", "NA", "NO"}
-_GRAFIA = {"LALIGA": "LaLiga", "ATP": "ATP", "WTT": "WTT", "FIFA": "FIFA", "NBA": "NBA", "NFL": "NFL"}
 
 
 def _competicao(titulo):
@@ -510,8 +513,7 @@ def _competicao(titulo):
 
 def _bonita(nome):
     """"COPA DO MUNDO FEMININA SUB-17" -> "Copa do Mundo Feminina Sub-17"."""
-    return " ".join(_GRAFIA.get(p) or (p.lower() if i and p in _MINUSCULAS else p.capitalize())
-                    for i, p in enumerate(nome.split()))
+    return texto.titulo_bonito(nome)
 
 
 def _times(f):

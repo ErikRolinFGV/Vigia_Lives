@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from collector import db, yt
 
-from .. import acessos, dossie, pilares, relatorios, secoes
+from .. import acessos, dossie, pilares, relatorios, secoes, texto
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from ..transmissoes import SEM_COLETA, acompanhada_pct, janela_coletada_s, medir, serie
@@ -39,7 +39,7 @@ def _cabecalho(con, video_id):
     l = medir(con, _live_ou_404(con, video_id))
     t = yt.parse_ts(l["inicio_real"] or l["agendada_para"])
     return l, {
-        "canal": l["canal_nome"], "nome": _apelido(l["titulo"]).title().replace(" X ", " × "),
+        "canal": l["canal_nome"], "nome": texto.nome_live(l["titulo"]),
         "data": t.strftime("%d/%m/%Y") if t else "—",
         "janela": f"{(janela_coletada_s(l) or 0) // 60} min coletados",
         "cobertura": f"{l['cobertura_pct']:.1f}%".replace(".", ",") if l["cobertura_pct"] is not None else "—",
@@ -74,8 +74,9 @@ def _arquivo(conteudo, nome, tipo):
 @router.get("/lives/{video_id}/export.{fmt}")
 def exportar(video_id: str, fmt: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     """
-    Arquivo para o pesquisador: leva tudo o que a coleta guardou, inclusive
-    custo de cota, mas nunca texto de chat nem identificador de autor.
+    Arquivo para o pesquisador: leva tudo o que a coleta guardou, mas nunca
+    texto de chat nem identificador de autor. O custo de cota (por janela e
+    por metodo) e do sistema: so o arquivo do admin leva (25/12/2026).
     """
     l, cab = _cabecalho(con, video_id)
     base = f"{_slug(l['canal_handle'] or l['canal_nome'])}_{_slug(_apelido(l['titulo']))}_{cab['slug_data']}"
@@ -85,11 +86,11 @@ def exportar(video_id: str, fmt: str, con: sqlite3.Connection = Depends(conexao)
             raise HTTPException(404, "esta transmissão não tem série minuto a minuto")
         buf = io.StringIO()
         w = csv.writer(buf, lineterminator="\n")
-        w.writerow(["t_s", "espectadores", "msgs_min", "participacao", "cota_unidades"])
+        w.writerow(["t_s", "espectadores", "msgs_min", "participacao"] + (["cota_unidades"] if e.admin else []))
         for i, t in enumerate(s["t"]):
             # janela sem resposta sai vazia, nunca interpolada
             w.writerow([t, "" if s["esp"][i] is None else s["esp"][i], s["mpm"][i],
-                        "" if s["part"][i] is None else s["part"][i], s["cota"][i]])
+                        "" if s["part"][i] is None else s["part"][i]] + ([s["cota"][i]] if e.admin else []))
         return _arquivo(buf.getvalue(), base + ".csv", "text/csv; charset=utf-8")
     if fmt == "json":
         obj = {
@@ -100,6 +101,11 @@ def exportar(video_id: str, fmt: str, con: sqlite3.Connection = Depends(conexao)
                 "SELECT metodo, SUM(custo_unidades) u FROM coleta_log WHERE video_id=? GROUP BY metodo", (video_id,))},
             "gerado_em": db.agora(),
         }
+        if not e.admin:
+            obj.pop("custo_cota")
+            obj["transmissao"].pop("cota_unidades", None)
+            if obj["serie"]:
+                obj["serie"].pop("cota", None)
         return _arquivo(json.dumps(obj, ensure_ascii=False, indent=2), base + ".json", "application/json")
     if fmt == "md":
         d = dossie.ler(con, video_id) or dossie.redigir(con, video_id) | {"modelo": dossie.MODELO}

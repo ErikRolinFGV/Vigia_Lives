@@ -33,6 +33,14 @@ MIN_VEZES = 1.5
 JUNTOS = 600
 # o pico do chat no minuto do recorde de audiencia vira o proprio recorde
 MESMO_MINUTO = 60
+# queda que nao e momento (25/12/2026). Nos 2 primeiros minutos da live ou da
+# parte, e a troca de uma parte para outra (a secao "Quando a live mudou" ja
+# mostra). Com menos de 1/5 do pico assistindo, e o comeco da live, com a
+# audiencia ainda subindo: "queda de 17%, 395 assistindo" num pico de 5.849
+# virava momento para assistir. Das 59 quedas escolhidas nas 150 lives
+# acompanhadas da CazeTV, 10 eram assim: 5 de cada tipo
+QUEDA_DEPOIS_S = 120
+QUEDA_MIN_DO_PICO = 0.2
 
 
 def selecionar_momentos(lista, recordes, n_picos=3, n_quedas=2):
@@ -43,8 +51,15 @@ def selecionar_momentos(lista, recordes, n_picos=3, n_quedas=2):
     O pico de reacao e medido em vezes o normal da live, nao pelo desvio
     (magnitude), que exagera no comeco, quando a media movel ainda e baixa.
     """
+    rec = recordes.get("audiencia")
+    pico = rec["valor"] if rec else None
+
+    def conta(x):
+        esp = x.get("espectadores")
+        return x["t"] >= QUEDA_DEPOIS_S and (not pico or esp is None or esp >= QUEDA_MIN_DO_PICO * pico)
+
     quedas = []
-    for x in sorted((x for x in lista if x["tipo"] == "queda_audiencia"), key=lambda x: -x["magnitude"]):
+    for x in sorted((x for x in lista if x["tipo"] == "queda_audiencia" and conta(x)), key=lambda x: -x["magnitude"]):
         if len(quedas) < n_quedas and all(abs(x["t"] - q["t"]) >= JUNTOS for q in quedas):
             quedas.append(x)
     picos = []
@@ -53,7 +68,7 @@ def selecionar_momentos(lista, recordes, n_picos=3, n_quedas=2):
                 and all(abs(x["t"] - p["t"]) >= JUNTOS for p in picos)):
             picos.append(x)
     sel = sorted(quedas + picos, key=lambda x: x["t"])
-    rec, rec_chat = recordes.get("audiencia"), recordes.get("chat")
+    rec_chat = recordes.get("chat")
     if rec:
         junto = [x for x in sel if x["tipo"] == "pico_chat" and abs(x["t"] - rec["t"]) <= MESMO_MINUTO]
         sel = [x for x in sel if x not in junto]
@@ -369,6 +384,11 @@ def _calcular(con, video_id, publica):
     # a ultima leitura de audiencia da coleta
     fim_i = next((i for i in range(len(s["esp"]) - 1, -1, -1) if s["esp"][i] is not None), None) if s else None
     hor = vid["horarios"]
+    # so e "ao fim" se chegou perto do fim da live: na acompanhada em parte que
+    # parou no meio, e onde a coleta parou, como na ficha (ficha.calcular, 25/12/2026)
+    dur = v.get("duracao") or hor["duracao_s"]
+    if fim_i is not None and dur and dur - s["t"][fim_i] > ficha.AO_FIM_ATE_S:
+        fim_i = None
 
     def link(t):
         return trechos.link_youtube(video_id, t, ini_trecho)

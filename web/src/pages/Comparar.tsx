@@ -19,7 +19,7 @@ import { EsqLinhas, Osso } from "../components/Esqueleto";
 import { normalizar } from "../components/BuscaRapida";
 import { usePolegar } from "../components/Segmentos";
 import { Vazio } from "../components/Vazio";
-import { gbox, nice, py } from "../lib/chart";
+import { escala, gbox, linhasY, py } from "../lib/chart";
 import { CORES_COMPARAR, PILARES, foraDoRanking, soComValor, valorMetrica } from "../lib/ficha";
 import { dataCurta, dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format";
 import { semMovimento, usePresenca, useRevelar } from "../lib/movimento";
@@ -308,7 +308,9 @@ function Linhas({ linhas, xMax, yFmt, vFmt, yMax, H = 270, tH, setTH, foco }: {
 }) {
   const fs = 15;
   const g = gbox(H, fs, fs);
-  const max = yMax ?? nice(Math.max(1e-9, ...linhas.flatMap(l => l.ys.filter((y): y is number => y != null))));
+  // em valores, o teto e as linhas redondas de escala(); na forma (yMax), quartos do teto
+  const esc = yMax != null ? { max: yMax, passo: yMax / 4 } : escala(Math.max(0, ...linhas.flatMap(l => l.ys.filter((y): y is number => y != null))));
+  const max = esc.max;
   const x = (t: number) => g.L + (g.W * t) / (xMax || 1);
   const txt = { fontSize: fs, fontFamily: "Segoe UI, system-ui, sans-serif", style: { fill: "var(--ink4)" } } as const;
   const leituras = tH == null ? [] : linhas.flatMap(l => {
@@ -321,8 +323,8 @@ function Linhas({ linhas, xMax, yFmt, vFmt, yMax, H = 270, tH, setTH, foco }: {
   return (
     <div className={c.grafico} onPointerMove={e => setTH(minutoSob(e, xMax, g.L, g.W))} onPointerLeave={() => setTH(null)}>
       <svg viewBox={`0 0 1000 ${H}`} style={{ display: "block", width: "100%", height: "auto" }} role="img">
-        {[0, 1, 2, 3, 4].map(k => {
-          const val = (max * k) / 4, y = py(val, max, g);
+        {linhasY(esc).map((val, k) => {
+          const y = py(val, max, g);
           return (
             <g key={k}>
               <line x1={g.L} x2={g.L + g.W} y1={y} y2={y} strokeWidth={1} style={{ stroke: "var(--grid)" }} />

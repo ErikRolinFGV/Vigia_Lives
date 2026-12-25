@@ -25,7 +25,9 @@ const BARRAS_MAX = 8;
 function Barras({ lives, tz }: { lives: LiveResumo[]; tz: string }) {
   // só o que foi ou vai ser ouvido: não marcada não tem pico nem falha a mostrar
   const passadas = lives.filter(l => l.estado !== "agendada" && l.estado !== "nao_escolhida" && l.estado !== "privada" && l.estado !== "fora_do_link" && !l.descartada);
-  const proximas = lives.filter(l => l.estado === "agendada" && l.coletar).slice(0, 2);
+  // as duas próximas pelo horário marcado (a lista vem na ordem do canal, e a agendada atrasada vinha antes, 25/12/2026)
+  const proximas = lives.filter(l => l.estado === "agendada" && l.coletar)
+    .sort((x, y) => (x.agendada_para ?? "").localeCompare(y.agendada_para ?? "")).slice(0, 2);
   const mostrar = [...passadas.slice(-(BARRAS_MAX - proximas.length)), ...proximas];
   // a escala é a maior barra mostrada: medida pelo recorde do canal, as lives comuns sumiam (20/12/2026)
   const topo = Math.max(1, ...mostrar.filter(l => l.estado === "coletada" || l.estado === "parcial").map(l => l.pico || 0));
@@ -161,7 +163,6 @@ export function CanalPagina() {
 
             <div style={{ display: "flex", alignItems: "baseline", gap: 12, margin: "28px 0 12px", flexWrap: "wrap" }}>
               <h2 className={s.h2}>Transmissões</h2>
-              <span className={s.sub}>clique numa transmissão para abrir</span>
             </div>
             <div style={{ marginBottom: 12 }}>
               <Filtros itens={todas} ativo={filtro} mudar={mudarFiltro} grupos={["todas", "coletando", "coletadas", "vao", "nao_escolhidas", "perdidas", "descartadas"]} />
