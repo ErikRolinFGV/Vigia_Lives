@@ -1,5 +1,6 @@
 """Canais acompanhados, agenda e foto do canal."""
 import sqlite3
+import statistics
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 
 from collector import config, db, acompanhamento, yt
 
+from .. import ficha
 from ..deps import LIMITE_SLOTS, conexao, escopo
 from ..escopo import Escopo
 from ..transmissoes import lives_do_canal, mesmo_conteudo, outro_link, resumo_live, vai_coletar
@@ -26,6 +28,13 @@ MAX_FOTO = 5 * 1024 * 1024
 # (processo permanente) estiver de pe, e ele que faz isso; aqui e so para a
 # tela nao mostrar agenda de ontem enquanto ele nao existe.
 AGENDA_VALIDADE = timedelta(minutes=20)
+
+# A live tipica do canal (pagina do canal, 25/12/2026): a mediana das lives
+# acompanhadas inteiras, com a regra do relatorio do mes (relatorio_mes.py):
+# parcial mede so a janela acompanhada e curta nao diz nada, entao ficam fora.
+# Com menos de TIPICA_MIN lives, a mediana e quase uma live so: nao mostra.
+TIPICA = ("pico", "media", "pessoas", "mpm", "duracao")
+TIPICA_MIN = 5
 _sincronizando: set[str] = set()
 _trava = threading.Lock()
 
@@ -275,12 +284,27 @@ def previa(entrada: str, con: sqlite3.Connection = Depends(conexao), e: Escopo =
     return _item(con, e, x)
 
 
+def _tipica(con, lives):
+    # as fichas das lives que a conta ve na lista (descartada ja ficou de fora das duas)
+    ids = {l["id"] for l in lives if l["estado"] in ("coletada", "parcial") and not l["descartada"]}
+    fs = [f for f in ficha.todas(con) if f["id"] in ids and not f["curta"] and not f["parcial"]]
+    if len(fs) < TIPICA_MIN:
+        return None
+    med = {}
+    for k in TIPICA:
+        vals = [f["valores"][k] for f in fs if f["valores"].get(k) is not None]
+        med[k] = statistics.median(vals) if vals else None
+    return {"n": len(fs), "medianas": med}
+
+
 @router.get("/canais/{canal_id}")
 def detalhe(canal_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo = Depends(escopo)):
     c = _canal_ou_404(con, canal_id)
     if c["acompanhado"] and _velha(c["agenda_lida_em"]):
         _sincronizar_em_fundo(canal_id)
-    return _visao_canal(con, c, e)
+    v = _visao_canal(con, c, e)
+    v["tipica"] = _tipica(con, v["lives"])
+    return v
 
 
 class NovoCanal(BaseModel):

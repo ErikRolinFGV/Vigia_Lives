@@ -101,8 +101,11 @@ export function EsqCanal() {
   return (
     <div className="esqueleto" role="status" aria-live="polite" style={{ paddingTop: 28 }}>
       <Lendo texto="Carregando o canal" />
-      <div className={s.topoLive} style={{ gap: 18 }}><Osso w={60} h={60} r="50%" /><span className={s.col} style={{ flex: 1 }}><Osso w={200} h={26} /><Osso w={260} h={11} /></span><Osso w={110} h={34} r={99} /></div>
-      <div className={s.cartao} style={{ marginTop: 24 }}><EsqLinhas n={6} /></div>
+      <div className={s.topoLive} style={{ gap: 18 }}><Osso w={64} h={64} r="50%" /><span className={s.col} style={{ flex: 1 }}><Osso w={200} h={26} /><Osso w={260} h={11} /></span><Osso w={150} h={36} /></div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: 16, marginTop: 24 }}>
+        <Osso h={190} r="var(--r2)" /><Osso h={190} r="var(--r2)" />
+      </div>
+      <div className={s.cartao} style={{ marginTop: 16 }}><EsqLinhas n={6} /></div>
     </div>
   );
 }

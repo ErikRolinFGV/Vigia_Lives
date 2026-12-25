@@ -103,7 +103,11 @@ export type Canal = {
   compartilhado: boolean;       // o admin liberou este canal para a conta
 };
 
-export type CanalDetalhe = Canal & { lives: LiveResumo[] };
+// tipica: a mediana das lives acompanhadas inteiras do canal (null com menos de 5)
+export type CanalDetalhe = Canal & {
+  lives: LiveResumo[];
+  tipica: { n: number; medianas: Record<"pico" | "media" | "pessoas" | "mpm" | "duracao", number | null> } | null;
+};
 
 /** Um canal do YouTube na busca de "Acompanhar canal" (e na confirmação). */
 export type CanalSugestao = {

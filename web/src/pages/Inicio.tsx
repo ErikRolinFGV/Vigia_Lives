@@ -221,7 +221,7 @@ export function Inicio() {
                 titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
                 selo={<Selo ch={sim ? CHIP.no_ar : chipDa(l)} vivo={sim} />}
                 meta={sim
-                  ? <>pico <b>{compacto(l.pico)}</b> até agora<br />{n(l.mensagens)} mensagens</>
+                  ? <>pico <b>{compacto(l.pico)}</b> até agora<br />{n(l.mensagens)} {l.mensagens === 1 ? "mensagem" : "mensagens"}</>
                   : usoDaLive(l.custo, acabouHoje ? "nao" : undefined, limite).texto || null}>
                 {sim
                   ? <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
@@ -251,7 +251,7 @@ export function Inicio() {
               sub={ini ? `${hora(ini, tz)}${l.duracao_s ? ` · ${duracao(l.duracao_s)}` : ""}` : undefined}
               titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
               selo={<Selo ch={chipDa(l)} />}
-              meta={<>pico <b>{compacto(l.pico)}</b><br />{n(l.mensagens)} mensagens</>}>
+              meta={<>pico <b>{compacto(l.pico)}</b><br />{n(l.mensagens)} {l.mensagens === 1 ? "mensagem" : "mensagens"}</>}>
               {erroRel?.id === l.id && <span className={h.erro}>{erroRel.msg}</span>}
               {temFama && rels.dados && (rel
                 ? <Link to={`/yt/relatorios/${rel.id}`} className="botao-claro">Ver relatório</Link>
