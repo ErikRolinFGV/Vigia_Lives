@@ -599,7 +599,7 @@ function Publico({ u }: { u: NonNullable<Pilares["publico"]> }) {
         <div className={s.numeros}>
           {u.uma_vez_pct != null && <Num k="Escreveram 1 vez" v={pct(u.uma_vez_pct, 0)} />}
           {u.top10 && <Num k="10% mais ativos" v={pct(u.top10.pct_msgs, 0)} nota="das mensagens" />}
-          <Num k="Membros no chat" v={n(u.membros_no_chat)} />
+          <Num k="Membros que escreveram" v={n(u.membros_no_chat)} />
           {u.novos_membros > 0 && <Num k="Novos membros" v={n(u.novos_membros)} />}
           {u.total_brl > 0 && <Num k="Super Chat" v={brl(u.total_brl)} nota={`${n(u.superchats)} ${u.superchats === 1 ? "mensagem" : "mensagens"}`} />}
           {u.presentes > 0 && <Num k="Assinaturas presenteadas" v={n(u.presentes)} />}

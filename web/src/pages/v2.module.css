@@ -16,6 +16,13 @@
 .tabela td { padding: 10px 16px; border-bottom: 1px solid var(--div); vertical-align: middle; }
 .tabela tr:last-child td { border-bottom: 0; }
 .tabela .n { text-align: right; font-variant-numeric: tabular-nums; }
+/* cabeçalho que ordena (Acervo): a seta fica na coluna da ordem e aparece de leve nas outras ao passar o mouse */
+.ordem { all: unset; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; border-radius: 4px; transition: color var(--t1) ease; }
+.ordem:hover, .ordemAtiva { color: var(--ink); }
+.ordem:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+.seta { display: inline-block; width: 10px; text-align: center; opacity: 0; transition: opacity var(--t1) ease; }
+.ordem:hover .seta { opacity: .45; }
+.ordemAtiva .seta, .ordemAtiva:hover .seta { opacity: 1; }
 .linha { cursor: pointer; }
 .linha td { transition: background var(--t1) ease; }
 .linha:hover td { background: var(--s3); }

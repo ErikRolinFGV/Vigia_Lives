@@ -1,9 +1,9 @@
-// Acervo da Lively (v2): todas as lives ouvidas numa tabela, com filtro e
-// seleção de 2 a 4 para comparar.
+// Acervo da Lively (v2): todas as lives acompanhadas numa tabela, com filtro,
+// ordem por coluna e seleção de 2 a 4 para comparar.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { ListaFichas } from "../api/types";
+import type { Ficha, ListaFichas } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { valorMetrica } from "../lib/ficha";
 import { dataCurta, nomeLive } from "../lib/format";
@@ -15,6 +15,17 @@ import { usePresenca } from "../lib/movimento";
 import { Vazio } from "../components/Vazio";
 
 const MAX = 4;
+
+// colunas que ordenam a tabela; sem nada no endereço, a mais recente primeiro
+type Coluna = "data" | "pico" | "pessoas" | "momentos" | "views_24h";
+const COLUNAS: Coluna[] = ["data", "pico", "pessoas", "momentos", "views_24h"];
+
+/** O número pelo qual a coluna ordena; sem número, a live vai para o fim nos dois sentidos. */
+function chave(f: Ficha, c: Coluna): number | null {
+  if (c === "data") return f.inicio ? Date.parse(f.inicio) : null;
+  if (c === "views_24h" && f.trecho) return null;   // views do vídeo inteiro (aparece em cinza), não desta live
+  return f.valores[c] ?? null;
+}
 
 export function Acervo() {
   useCrumbs([]);
@@ -30,12 +41,46 @@ export function Acervo() {
   useEffect(() => { setBusca(pedida); }, [pedida]);
   const barra = usePresenca(sel.length > 0, 220);
 
+  // a ordem fica no endereço: abrir uma live e voltar mantém a tabela como estava
+  const pedidaOrdem = q.get("ordem") as Coluna | null;
+  const ordem: Coluna = pedidaOrdem && COLUNAS.includes(pedidaOrdem) ? pedidaOrdem : "data";
+  const cresc = q.get("cresc") === "1";
+  const mudar = (f: (p: URLSearchParams) => void) => setQ(p => { const x = new URLSearchParams(p); f(x); return x; }, { replace: true });
+  // 1º clique: o maior em cima; de novo na mesma coluna: inverte
+  const ordenar = (c: Coluna) => mudar(x => {
+    const subir = c === ordem && !cresc;
+    if (c === "data" && !subir) x.delete("ordem"); else x.set("ordem", c);
+    if (subir) x.set("cresc", "1"); else x.delete("cresc");
+  });
+
   const fichas = lista.dados?.fichas ?? [];
   const canais = useMemo(() => [...new Set(fichas.map(f => f.canal))].sort(), [fichas]);
   const termo = normalizar(busca.trim());
   const linhas = fichas.filter(f => (!canal || f.canal === canal)
     && (!termo || [f.titulo, f.nucleo, f.canal, f.categoria].some(x => normalizar(x).includes(termo))))
-    .sort((a, b) => (b.inicio ?? "").localeCompare(a.inicio ?? ""));
+    .sort((a, b) => {
+      const x = chave(a, ordem), y = chave(b, ordem);
+      if (x !== y) {
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return cresc ? x - y : y - x;
+      }
+      return (b.inicio ?? "").localeCompare(a.inicio ?? "");
+    });
+
+  const cab = (c: Coluna, rotulo: string) => {
+    const ativa = ordem === c;
+    const num = c !== "data";
+    // a seta fica do lado de dentro: nas colunas de número, o rótulo segue alinhado com os números
+    const seta = <span className={s.seta} aria-hidden="true">{ativa && cresc ? "↑" : "↓"}</span>;
+    return (
+      <th className={num ? s.n : undefined} aria-sort={ativa ? (cresc ? "ascending" : "descending") : undefined}>
+        <button type="button" className={`${s.ordem} ${ativa ? s.ordemAtiva : ""}`} onClick={() => ordenar(c)}>
+          {num && seta}{rotulo}{!num && seta}
+        </button>
+      </th>
+    );
+  };
 
   const marcar = (id: string) => setSel(a => a.includes(id) ? a.filter(x => x !== id) : a.length >= MAX ? a : [...a, id]);
   const comparar = () => nav(`/yt/comparar?ids=${encodeURIComponent(sel.join(","))}`);
@@ -61,7 +106,7 @@ export function Acervo() {
         {!lista.dados && !lista.erro && <EsqLinhas n={8} />}
         {lista.dados && linhas.length === 0 && (fichas.length === 0
           ? <Vazio icone="acervo">Nenhuma live acompanhada ainda.</Vazio>
-          : <Vazio icone="busca" acao={<button type="button" className="botao-claro" onClick={() => { setBusca(""); setCanal(""); if (pedida) setQ({}, { replace: true }); }}>Limpar a busca</button>}>
+          : <Vazio icone="busca" acao={<button type="button" className="botao-claro" onClick={() => { setBusca(""); setCanal(""); if (pedida) mudar(x => x.delete("q")); }}>Limpar a busca</button>}>
               Nenhuma live com {busca.trim() ? <b>“{busca.trim()}”</b> : "esse filtro"}{canal && <> em <b>{canal}</b></>}.
             </Vazio>)}
         {linhas.length > 0 && (
@@ -70,8 +115,8 @@ export function Acervo() {
               <thead>
                 <tr>
                   <th style={{ width: 36 }}><span style={{ position: "absolute", left: -9999 }}>Selecionar</span></th>
-                  <th>Data</th><th>Live</th><th className={s.n}>Pico</th>
-                  <th className={s.n}>Pessoas no chat</th><th className={s.n}>Picos de reação</th><th className={s.n}>Views em 24 h</th>
+                  {cab("data", "Data")}<th>Live</th>{cab("pico", "Pico")}
+                  {cab("pessoas", "Escreveram no chat")}{cab("momentos", "Picos de reação")}{cab("views_24h", "Views em 24 h")}
                 </tr>
               </thead>
               <tbody className="cascata">

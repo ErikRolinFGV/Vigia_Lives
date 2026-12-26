@@ -245,7 +245,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
               <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6, textWrap: "pretty" }}>Quanto do chat foi acompanhado, o número declarado no relatório, tem janela e denominador próprios e só fecha no fim da live.</div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--div)", paddingTop: 13 }}>
-              <div className={st.kv} style={{ fontSize: 13.5 }}><span>Pessoas distintas no chat</span><span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>só no fechamento</span></div>
+              <div className={st.kv} style={{ fontSize: 13.5 }}><span>Escreveram no chat</span><span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>só no fechamento</span></div>
               <div className={st.kv} style={{ fontSize: 13.5, borderTop: 0, paddingTop: 0 }}><span>Enquetes capturadas</span><span className="mono" style={{ fontSize: 12.5, color: "var(--ink3)" }}>não consta ao vivo</span></div>
             </div>
             <div style={{ marginTop: "auto", background: "var(--s3)", border: "1px solid var(--line)", borderRadius: "var(--r1)", padding: "13px 15px", fontSize: 13, color: "var(--ink2)", textWrap: "pretty" }}>
