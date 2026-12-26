@@ -99,6 +99,11 @@ def main():
     linha(OK if livre > max(2, 3 * banco) else AVISO, "disco livre",
           f"{livre:.1f} GB (banco de {banco:.1f} GB; cada copia diaria ocupa o mesmo, "
           f"{config.BACKUPS_MANTER} guardadas)")
+    # so confere se existe: um sinal daqui, antes da troca, faria o monitor
+    # esperar o servico e mandar e-mail se a coleta ainda estiver no PC
+    linha(OK if config.SINAL_URL else AVISO, "aviso de fora",
+          "LIVELY_SINAL_URL no .env" if config.SINAL_URL else
+          "sem LIVELY_SINAL_URL: se a maquina cair, ninguem avisa (deploy/README.md, \"Aviso de fora\")")
 
     # rede: o YouTube entrega a pagina dos canais a partir deste IP?
     try:

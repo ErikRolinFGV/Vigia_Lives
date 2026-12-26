@@ -90,6 +90,11 @@ DIR_RELATORIOS = RAIZ / "reports"
 BACKUPS_MANTER = int(os.environ.get("LIVELY_BACKUPS_MANTER") or 7)
 BACKUP_ENVIAR = os.environ.get("LIVELY_BACKUP_ENVIAR", "").strip()
 
+# Endereco do monitor de fora (healthchecks.io): o servico manda um sinal a
+# cada ciclo, e o monitor avisa por e-mail quando o sinal some
+# (deploy/README.md, "Aviso de fora").
+SINAL_URL = os.environ.get("LIVELY_SINAL_URL", "").strip()
+
 # Janela adaptativa de coleta do chat, em segundos.
 # 20 s e o padrao fechado na arquitetura v0.1: cerca de 2.700 unidades
 # numa live de 3 h, ou 27% da cota diaria gratuita.

@@ -255,9 +255,37 @@ O histórico fino, linha a linha, continua em texto:
 O `data/lively.log` gira toda semana (8 semanas guardadas) depois do
 passo 4 da lista que o `instalar.sh` mostra no fim.
 
-**O limite:** o Registro só mostra o que a Lively conseguiu anotar. Se a
-máquina inteira cair, não há quem anote. Para isso, o próximo passo é um
-monitor de fora, que avisa por e-mail quando o endereço para de responder.
+### Aviso de fora
+
+O Registro só mostra o que a Lively conseguiu anotar. Se a máquina cair, a
+rede sumir ou o serviço travar, não há quem anote. Para isso existe o
+aviso de fora: o serviço de coleta manda um sinal de vida a cada 5 minutos
+para o [healthchecks.io](https://healthchecks.io) (tem plano grátis), e o
+site manda e-mail quando o sinal some.
+
+1. Crie uma conta no healthchecks.io e um check novo.
+2. Em "Change Schedule", ponha Period de 5 minutos e Grace Time de 10
+   minutos.
+3. Copie o endereço de ping (`https://hc-ping.com/...`) para o `.env`:
+   ```
+   LIVELY_SINAL_URL=https://hc-ping.com/...
+   ```
+4. `systemctl --user restart lively`. Em 1 minuto o check fica verde no
+   site.
+
+| o que houve | quando chega o e-mail |
+|---|---|
+| máquina desligada, sem rede, serviço de coleta parado ou travado | 15 minutos sem sinal |
+| cota do YouTube esgotada | na hora, com o motivo |
+| voltou ao normal | no primeiro sinal depois disso |
+
+Vai pausar a coleta pela interface? O sinal para junto, e o e-mail chega
+do mesmo jeito: pause o check no site também (ele volta sozinho com o
+próximo sinal). A interface fora do ar, com o serviço de pé, não dispara o
+aviso: o systemd religa a API em 5 s.
+
+O endereço de ping fica só no `.env`: quem o tiver consegue mandar sinal no
+lugar da Lively.
 
 ## Voltar para o PC
 
@@ -280,6 +308,6 @@ em `data/backups/` e ao destino das cópias de fora. Nunca coloque `.env`,
 - Troca de senha e recuperação por e-mail pela tela (hoje: linha de comando)
 - Banco Postgres, se houver vários clientes ou muito volume (SQLite aguenta
   bem o volume de hoje)
-- Aviso por e-mail: quando surgir um erro no Registro, e um monitor de fora
-  para quando a máquina inteira cair (hoje os erros ficam na página
-  Registro do sistema, e é preciso abrir para ver)
+- Aviso por e-mail dos erros do Registro. O [aviso de fora](#aviso-de-fora)
+  já cobre a máquina parada e a cota esgotada; os outros erros ficam na
+  página Registro do sistema, e é preciso abrir para ver

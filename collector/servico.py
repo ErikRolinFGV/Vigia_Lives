@@ -23,6 +23,8 @@ A cada ciclo:
   6. uma vez por dia, le a playlist de uploads de cada canal (comparacao)
   7. rele as lives coladas pelo link (avulsas, de canal nao acompanhado): a cada
      ciclo perto do horario, a cada 5 min no ar, a cada 30 min longe dele
+  8. com LIVELY_SINAL_URL, avisa o monitor de fora que o ciclo rodou (sem
+     sinal, ele manda e-mail: deploy/README.md, "Aviso de fora")
 
 Cada coletor e um processo separado (python -m collector.collector):
 se um deles cair, o servico e as outras coletas seguem. A audiencia das
@@ -36,6 +38,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 
 try:  # instalado como pacote
@@ -342,6 +345,43 @@ def copiar_banco():
     threading.Thread(target=_backup, name="copia-do-banco", daemon=True).start()
 
 
+SINAL_CADA = timedelta(minutes=5)
+_sinal = {"em": None, "falha": None, "chegou": True}
+
+
+def _mandar_sinal(url, falha):
+    try:
+        req = urllib.request.Request(url + "/fail" if falha else url, data=falha.encode() if falha else None,
+                                     headers={"User-Agent": "Lively"})
+        urllib.request.urlopen(req, timeout=10).close()
+        if not _sinal["chegou"]:
+            log("o monitor de fora voltou a receber o sinal de vida")
+        _sinal["chegou"] = True
+    except Exception as e:
+        if _sinal["chegou"]:
+            log(f"o sinal de vida não chegou ao monitor de fora ({e}); sigo tentando")
+        _sinal["chegou"] = False
+
+
+def sinal_de_vida(falha=None):
+    """
+    Diz ao monitor de fora (LIVELY_SINAL_URL, o healthchecks.io do
+    deploy/README.md) que o ciclo rodou. Sem sinal por um tempo, ele manda
+    e-mail: e o aviso de quando a maquina, a rede ou o servico caem e nao sobra
+    ninguem para anotar no Registro. Com `falha` (cota esgotada), o aviso vai
+    na hora, com o motivo. Um sinal a cada 5 min, ou na hora se o estado muda;
+    numa thread, para a rede ruim nao atrasar o ciclo.
+    """
+    if not config.SINAL_URL:
+        return
+    agora = time.monotonic()
+    if _sinal["em"] is not None and falha == _sinal["falha"] and agora - _sinal["em"] < SINAL_CADA.total_seconds():
+        return
+    _sinal.update(em=agora, falha=falha)
+    threading.Thread(target=_mandar_sinal, args=(config.SINAL_URL.rstrip("/"), falha),
+                     name="sinal-de-vida", daemon=True).start()
+
+
 def ciclo(con, iniciado_em):
     batimento(con, iniciado_em)
     copiar_banco()
@@ -376,8 +416,10 @@ def main():
     while not _parar:
         try:
             ciclo(con, iniciado)
+            sinal_de_vida()
         except yt.ErroCota as e:
             log.erro("cota do YouTube esgotada, tento de novo a cada 15 min")
+            sinal_de_vida("cota do YouTube esgotada")
             _esperar(con, 15 * 60)
             continue
         except Exception as e:
