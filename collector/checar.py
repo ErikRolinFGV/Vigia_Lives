@@ -93,7 +93,12 @@ def main():
               f"{n_admin} ativa(s)" if n_admin else "nenhuma: crie com python -m api.acessos criar SEU_NOME --admin --escolher")
         con.close()
     livre = shutil.disk_usage(config.CAMINHO_DB.parent if config.CAMINHO_DB.parent.exists() else raiz).free / 1e9
-    linha(OK if livre > 2 else AVISO, "disco livre", f"{livre:.1f} GB (o banco cresce ~10 MB por live movimentada)")
+    # cada copia diaria ocupa o tamanho do banco; a nova e feita antes de a
+    # mais velha sair, e o envio para fora comprime num arquivo a parte
+    banco = config.CAMINHO_DB.stat().st_size / 1e9 if config.CAMINHO_DB.exists() else 0
+    linha(OK if livre > max(2, 3 * banco) else AVISO, "disco livre",
+          f"{livre:.1f} GB (banco de {banco:.1f} GB; cada copia diaria ocupa o mesmo, "
+          f"{config.BACKUPS_MANTER} guardadas)")
 
     # rede: o YouTube entrega a pagina dos canais a partir deste IP?
     try:

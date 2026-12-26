@@ -47,18 +47,22 @@ mkdir -p "$DESTINO"
 # Ate 07/12/2026 os servicos tinham outro nome (vigia*). Saem aqui; se o de
 # coleta estava ligado, o novo sobe no lugar dele. Os coletores em andamento
 # seguem (KillMode=process) e o servico novo os reconhece pelo pid.
+# O timer de copia (lively-backup*) tambem sai: desde 26/12/2026 quem copia o
+# banco e o proprio servico de coleta, como no PC. Os dois juntos faziam duas
+# copias por dia, e o servico apagava as que o timer guardava a mais.
 LIGAR_COLETA=0
 if systemctl --user is-active --quiet vigia.service; then LIGAR_COLETA=1; fi
-for u in vigia.service vigia-api.service vigia-backup.timer vigia-backup.service; do
+for u in vigia.service vigia-api.service vigia-backup.timer vigia-backup.service \
+         lively-backup.timer lively-backup.service; do
   systemctl --user disable --now "$u" 2>/dev/null || true
   rm -f "$DESTINO/$u"
 done
 if [ -f data/vigia.log ] && [ ! -f data/lively.log ]; then mv data/vigia.log data/lively.log; fi
-for u in lively.service lively-api.service lively-backup.service lively-backup.timer; do
+for u in lively.service lively-api.service; do
   sed "s#@RAIZ@#$RAIZ#g" "deploy/systemd/$u" > "$DESTINO/$u"
 done
 systemctl --user daemon-reload
-systemctl --user enable --now lively-api.service lively-backup.timer
+systemctl --user enable --now lively-api.service
 # o de coleta fica habilitado para subir no boot, mas nao e ligado agora
 # (a nao ser que ja estivesse ligado com o nome antigo)
 systemctl --user enable lively.service

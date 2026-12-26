@@ -9,7 +9,9 @@ desligar grava um pedido no banco, e o servico sai sozinho em poucos segundos.
 
 A cada ciclo:
   1. grava o batimento (a interface so diz "coleta de pe" se ele existir) e,
-     uma vez por dia, copia o banco para data/backups (as 7 mais novas)
+     uma vez por dia, copia o banco para data/backups (as 7 mais novas, ou
+     LIVELY_BACKUPS_MANTER) e, com LIVELY_BACKUP_ENVIAR, leva a copia para
+     fora da maquina
   2. le a agenda de cada canal acompanhado: a cada 5 min, ou a cada ciclo se
      uma live esta para comecar (aba /streams e de graca; a confirmacao com
      videos.list custa 1 unidade, num lote so para os canais do ciclo)
@@ -296,25 +298,36 @@ def _audiencias():
 
 
 BACKUP_CADA = timedelta(hours=23)
-BACKUPS_MANTER = 7
+BACKUPS_MANTER = config.BACKUPS_MANTER
 _backup_rodando = False
 
 
 def _backup():
     global _backup_rodando
     try:
-        destino = backup.copiar(backup.PASTA / f"lives-{datetime.now().date().isoformat()}.db")
-        backup.limpar(BACKUPS_MANTER)
-        log(f"cópia do banco feita: {destino.name} ({destino.stat().st_size / 1e6:.0f} MB)")
-    except Exception as e:
-        log.erro("a cópia diária do banco falhou, tento no próximo ciclo", e)
+        try:
+            destino = backup.copiar(backup.PASTA / f"lives-{datetime.now().date().isoformat()}.db")
+            backup.limpar(BACKUPS_MANTER)
+            log(f"cópia do banco feita: {destino.name} ({destino.stat().st_size / 1e6:.0f} MB)")
+        except Exception as e:
+            log.erro("a cópia diária do banco falhou, tento no próximo ciclo", e)
+            return
+        if not config.BACKUP_ENVIAR:
+            return
+        try:
+            t = time.monotonic()
+            mb = backup.enviar(destino)
+            log(f"cópia levada para fora da máquina: {mb:.0f} MB em {time.monotonic() - t:.0f} s")
+        except Exception as e:
+            # a copia local ficou e conta como a do dia: quem tenta de novo e a de amanha
+            log.erro("a cópia do banco não saiu da máquina; a de amanhã tenta de novo", e)
     finally:
         _backup_rodando = False
 
 
 def copiar_banco():
     """
-    Uma copia do banco por dia (collector/backup.py), as 7 mais novas, sem
+    Uma copia do banco por dia (collector/backup.py), as BACKUPS_MANTER mais novas, sem
     parar o ciclo: no PC nao havia copia automatica desde 07/12. A conta e
     pela idade da ultima copia, e nao pela hora, porque o PC nem sempre esta
     ligado de madrugada.

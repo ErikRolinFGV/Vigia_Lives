@@ -23,10 +23,11 @@ class Credenciais(BaseModel):
 
 
 def ip_de(req: Request):
-    # atras do nginx (deploy/README.md) o IP de verdade vem no cabecalho
-    xff = req.headers.get("x-forwarded-for")
-    if xff and req.client and req.client.host in ("127.0.0.1", "::1"):
-        return xff.split(",")[0].strip()
+    # Atras do nginx (deploy/README.md) o uvicorn ja troca o 127.0.0.1 pelo IP
+    # de quem pediu: le o X-Forwarded-For do fim para o comeco e fica com o
+    # primeiro que nao e o proprio nginx. Um IP falso mandado no cabecalho vem
+    # antes e e ignorado (conferido em 26/12/2026, uvicorn 0.54). Ler o
+    # cabecalho aqui de novo, pelo comeco, seria aceitar o IP falso.
     return req.client.host if req.client else "?"
 
 

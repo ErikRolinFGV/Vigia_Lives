@@ -84,6 +84,12 @@ CAMINHO_DB = Path(os.environ.get("DB_PATH", RAIZ / "data" / "lives.db"))
 CAMINHO_SCHEMA = RAIZ / "db" / "schema.sql"
 DIR_RELATORIOS = RAIZ / "reports"
 
+# Copia diaria do banco, feita pelo servico (collector/backup.py): quantas
+# ficam em data/backups e o comando que leva cada uma para fora da maquina,
+# se houver (deploy/README.md, "Copias do banco").
+BACKUPS_MANTER = int(os.environ.get("LIVELY_BACKUPS_MANTER") or 7)
+BACKUP_ENVIAR = os.environ.get("LIVELY_BACKUP_ENVIAR", "").strip()
+
 # Janela adaptativa de coleta do chat, em segundos.
 # 20 s e o padrao fechado na arquitetura v0.1: cerca de 2.700 unidades
 # numa live de 3 h, ou 27% da cota diaria gratuita.

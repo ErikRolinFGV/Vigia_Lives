@@ -13,11 +13,11 @@ parecidos). Nada aqui muda como a Lively roda no PC.
 |---|---|---|
 | `lively-api` | API e interface, em `127.0.0.1:8000` | volta sozinho em 5 s |
 | `lively` | o serviço de coleta: lê a agenda dos canais e sobe um coletor por live no ar | volta sozinho em 30 s; pausado pela interface, fica pausado |
-| `lively-backup.timer` | cópia diária do banco às 4h30, mantém 14 dias | — |
 | nginx | recebe o acesso de fora, HTTPS (o login é da interface) | — |
 
 Os coletores são filhos do serviço de coleta. Reiniciar o serviço ou a API não derruba
-uma coleta em andamento, como no PC.
+uma coleta em andamento, como no PC. A cópia diária do banco também é o
+serviço de coleta que faz, como no PC ([Cópias do banco](#cópias-do-banco)).
 
 ## O que o servidor precisa ter
 
@@ -26,8 +26,14 @@ uma coleta em andamento, como no PC.
 - Node 18 ou mais, só para construir a interface (`sudo apt install nodejs npm`)
 - git e nginx
 - Ligado o tempo todo, com o relógio certo (NTP)
-- Uns 2 GB livres de disco. O banco tem 32 MB hoje e cresce perto de 10 MB
-  por live movimentada.
+- 2 vCPU e 2 GB de RAM bastam para começar. No PC, em 26/12/2026, a API
+  usava 140 MB (250 MB no pico) e o serviço de coleta 30 MB, mais um
+  coletor por live no ar.
+- **Disco: 40 GB.** O banco tem 496 MB (26/12/2026) e cresceu 264 MB de
+  07/12 a 22/12, com 70 lives: cerca de 1 MB por hora de live. Cada cópia
+  diária ocupa o mesmo que o banco, e ficam 7. Hoje isso dá uns 4 GB; o
+  resto é folga para o banco crescer. O `collector.checar` avisa quando o
+  disco livre fica abaixo de 3 vezes o tamanho do banco.
 
 ## Passo a passo
 
@@ -54,7 +60,7 @@ sudo loginctl enable-linger $USER   # serviços sobem no boot, sem ninguém loga
 ```
 
 O script cria o ambiente Python, constrói a interface, instala os serviços
-e liga a API e o backup. **A coleta não é ligada**: isso fica para a troca.
+e liga a API. **A coleta não é ligada**: isso fica para a troca.
 Sem conta, ninguém entra na interface: a sua conta de admin está no passo 6.
 
 ### 3. Ensaio, com a coleta ainda no PC
@@ -75,6 +81,11 @@ Num horário sem live marcada:
 
 1. **No PC:** pause a Lively pela interface e espere as coletas em
    andamento terminarem. O item "Ao vivo" do menu fica sem número.
+   Depois, desligue a tarefa que liga a Lively quando você entra no
+   Windows (PowerShell, sem precisar de administrador):
+   ```
+   Disable-ScheduledTask -TaskName Lively
+   ```
 2. **No PC:** copie o banco com segurança:
    ```
    .venv\Scripts\python -m collector.backup --para lives-servidor.db
@@ -90,7 +101,9 @@ Num horário sem live marcada:
    tail -f data/lively.log
    ```
 5. A partir daqui, **não ligue mais a Lively do PC.** Ligada nos dois, com a
-   mesma chave, ela coleta tudo em dobro e gasta a cota em dobro.
+   mesma chave, ela coleta tudo em dobro e gasta a cota em dobro. O banco
+   que ficou no PC para de ser atualizado: o de verdade passa a ser o do
+   servidor.
 
 ### 5. Acesso de fora: nginx e HTTPS
 
@@ -168,13 +181,50 @@ Sem domínio nem acesso de fora, dá para usar só por túnel SSH, sem nginx:
 | log da API | `journalctl --user -u lively-api -f` |
 | atualizar o código | `git pull && bash deploy/instalar.sh`, depois `systemctl --user restart lively-api` |
 | carregar código novo no serviço de coleta | `systemctl --user restart lively`: os coletores em andamento seguem com o código antigo até a live acabar |
-| cópia do banco agora | `.venv/bin/python -m collector.backup` |
+| cópia do banco agora | `.venv/bin/python -m collector.backup` (com `--enviar`, leva para fora também) |
 | backups | `ls data/backups/` |
 | contas | `.venv/bin/python -m api.acessos listar` (e `criar`, `senha`, `revogar`) |
 
 Servidor instalado antes de 07/12/2026, com os serviços no nome antigo: o
 `instalar.sh` tira os antigos e instala os `lively*`. Se a coleta estava
 ligada, ela volta ligada, e as coletas em andamento seguem.
+
+## Cópias do banco
+
+Uma vez por dia, o serviço de coleta copia o banco para `data/backups/`
+(`lives-AAAA-MM-DD.db`) e apaga as mais velhas: ficam 7. Para guardar
+outra quantidade, ponha `LIVELY_BACKUPS_MANTER=14` no `.env`. Se a cópia
+falhar, o aviso aparece no Registro do sistema.
+
+Cópias que ficam só no servidor somem junto com ele. Para guardar cada
+cópia em outro lugar, ponha no `.env` o comando que leva um arquivo para
+lá:
+
+```
+LIVELY_BACKUP_ENVIAR=rclone copy {arquivo} cofre:
+```
+
+Depois de cada cópia diária, o serviço comprime o arquivo (519 MB viram
+uns 210 MB), roda o comando com `{arquivo}` trocado pelo arquivo
+comprimido e apaga o comprimido. Se o comando falhar, o aviso aparece no
+Registro do sistema e a cópia do dia seguinte tenta de novo. Para testar
+na hora: `.venv/bin/python -m collector.backup --enviar`.
+
+Com o [rclone](https://rclone.org/) o destino pode ser um bucket de
+armazenamento de objetos (o da própria Magalu Cloud, por exemplo, que é
+compatível com S3), o Backblaze B2, o Cloudflare R2 ou um Google Drive.
+Configure no servidor com `rclone config`:
+
+1. um remoto para o destino (para a Magalu: tipo `s3`, com a chave, o
+   segredo e o endereço que o painel do bucket mostra);
+2. um remoto do tipo `crypt` por cima dele, chamado `cofre`. Ele
+   criptografa cada arquivo antes de sair da máquina. **Guarde as senhas
+   dele fora do servidor**: sem elas, as cópias não abrem.
+
+O banco tem o nome de quem escreve no chat (veja [Privacidade](#privacidade)),
+por isso a cópia sai criptografada. A Lively não apaga nada no destino: as
+cópias antigas saem por uma regra de expiração do próprio bucket, ou com
+`rclone delete --min-age 30d cofre:`.
 
 ## Erros e avisos: onde ver
 
@@ -212,16 +262,17 @@ monitor de fora, que avisa por e-mail quando o endereço para de responder.
 ## Voltar para o PC
 
 Pause a coleta do servidor (`systemctl --user stop lively`), copie o
-banco de volta com `collector.backup` + `scp` e ligue a Lively do PC pela
+banco de volta com `collector.backup` + `scp`, religue a tarefa do Windows
+(`Enable-ScheduledTask -TaskName Lively`) e ligue a Lively do PC pela
 interface. O caminho é o mesmo da troca, ao contrário.
 
 ## Privacidade
 
 O banco guarda o nome e o canal de quem escreve no chat por 90 dias
 (tabela `autor_identidade`, apagada sozinha depois disso). Num servidor de
-terceiros, combine com o responsável quem tem acesso à máquina e às cópias
-em `data/backups/`. Nunca coloque `.env`, `data/` ou backups no GitHub: o
-repositório é público.
+terceiros, combine com o responsável quem tem acesso à máquina, às cópias
+em `data/backups/` e ao destino das cópias de fora. Nunca coloque `.env`,
+`data/` ou backups no GitHub: o repositório é público.
 
 ## O que ainda falta para abrir para clientes
 
