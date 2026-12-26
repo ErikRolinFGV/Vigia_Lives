@@ -441,8 +441,8 @@ function Picos({ es, tMax, tH, setTH, foco }: Curvas) {
                 <div className={c.trilho} onPointerMove={mover} onPointerLeave={() => setTH(null)}>
                   <span className={c.base} style={{ left: `${x(t[0])}%`, width: `${x(t[t.length - 1]) - x(t[0])}%`, background: cor }} />
                   {picos.map((m, k) => {
-                    const r = 6 + Math.min(m.magnitude, 14);
-                    return <span key={k} className={c.pico} title={`${hhmm(m.t)} de live · ${fmtN(m.magnitude, 1)} σ`}
+                    const r = 6 + Math.min(2 * (m.vezes ?? 0), 14);
+                    return <span key={k} className={c.pico} title={`${hhmm(m.t)} de live${m.vezes != null ? ` · ${fmtN(m.vezes, 1)}× o normal` : ""}`}
                       style={css({ left: `${x(m.t)}%`, width: r, height: r, background: cor, "--k": k })} />;
                   })}
                   {tH != null && <span className={c.miraV} style={{ left: `${x(tH)}%` }} />}

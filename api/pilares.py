@@ -27,26 +27,20 @@ from collector import config, db, yt
 from . import ficha, secoes, trechos
 from .transmissoes import LIMIAR_PARCIAL, coleta_aberta, serie as serie_live
 
-# pico de reacao conta a partir de 1,5 vez o normal da live
-MIN_VEZES = 1.5
-# dois momentos a menos de 10 min sao o mesmo (uma sequencia de penaltis): fica o maior
-JUNTOS = 600
 # o pico do chat no minuto do recorde de audiencia vira o proprio recorde
 MESMO_MINUTO = 60
-# queda que nao e momento (25/12/2026). Nos 2 primeiros minutos da live ou da
-# parte, e a troca de uma parte para outra (a secao "Quando a live mudou" ja
-# mostra). Com menos de 1/5 do pico assistindo, e o comeco da live, com a
-# audiencia ainda subindo: "queda de 17%, 395 assistindo" num pico de 5.849
-# virava momento para assistir. Das 59 quedas escolhidas nas 150 lives
-# acompanhadas da CazeTV, 10 eram assim: 5 de cada tipo
-QUEDA_DEPOIS_S = 120
-QUEDA_MIN_DO_PICO = 0.2
+# a regra do que conta como pico de reacao e como queda mora em api/secoes.py
+# (reacoes, queda_conta), a mesma do Acervo, do Comparar e da live no ar
 
 
-def selecionar_momentos(lista, recordes, n_picos=3, n_quedas=2):
+def selecionar_momentos(lista, recordes, n_picos=None, n_quedas=2, fim=None):
     """
     Os momentos para assistir, na ordem do tempo: as maiores quedas de
-    audiencia, os maiores picos de reacao e o recorde de audiencia.
+    audiencia, os picos de reacao e o recorde de audiencia. A pagina mostra
+    todos os picos (26/12/2026: com 3, 57 de 158 lives deixavam reacao forte
+    de fora, e 11 gols); o relatorio fica com os `n_picos` mais fortes, que
+    cada momento manda uma amostra do chat para a Fama. `fim`: a duracao da
+    live ou da parte, para a queda do encerramento nao virar momento.
 
     O pico de reacao e medido em vezes o normal da live, nao pelo desvio
     (magnitude), que exagera no comeco, quando a media movel ainda e baixa.
@@ -54,19 +48,12 @@ def selecionar_momentos(lista, recordes, n_picos=3, n_quedas=2):
     rec = recordes.get("audiencia")
     pico = rec["valor"] if rec else None
 
-    def conta(x):
-        esp = x.get("espectadores")
-        return x["t"] >= QUEDA_DEPOIS_S and (not pico or esp is None or esp >= QUEDA_MIN_DO_PICO * pico)
-
     quedas = []
-    for x in sorted((x for x in lista if x["tipo"] == "queda_audiencia" and conta(x)), key=lambda x: -x["magnitude"]):
-        if len(quedas) < n_quedas and all(abs(x["t"] - q["t"]) >= JUNTOS for q in quedas):
+    for x in sorted((x for x in lista if x["tipo"] == "queda_audiencia" and secoes.queda_conta(x, pico, fim)),
+                    key=lambda x: -x["magnitude"]):
+        if len(quedas) < n_quedas and all(abs(x["t"] - q["t"]) >= secoes.JUNTOS for q in quedas):
             quedas.append(x)
-    picos = []
-    for x in sorted((x for x in lista if x["tipo"] == "pico_chat"), key=lambda x: -(x["vezes_mediana"] or 0)):
-        if (len(picos) < n_picos and (x["vezes_mediana"] or 0) >= MIN_VEZES
-                and all(abs(x["t"] - p["t"]) >= JUNTOS for p in picos)):
-            picos.append(x)
+    picos = secoes.reacoes(lista)[:n_picos]
     sel = sorted(quedas + picos, key=lambda x: x["t"])
     rec_chat = recordes.get("chat")
     if rec:
@@ -394,7 +381,8 @@ def _calcular(con, video_id, publica):
         return trechos.link_youtube(video_id, t, ini_trecho)
 
     lista = []
-    for x in selecionar_momentos(mom["lista"], mom["recordes"]):
+    # com a coleta aberta a live ainda nao tem fim: a queda do ultimo minuto e so a mais recente
+    for x in selecionar_momentos(mom["lista"], mom["recordes"], fim=dur if l["coleta_fim"] else None):
         base = {"t": x["t"], "tipo": x["tipo"], "link": link(x["t"]), "palavras": (x.get("palavras") or [])[:4]}
         if x["tipo"] == "recorde":
             lista.append(base | {"espectadores": x["espectadores"], "chat_junto": x["chat_junto"]})

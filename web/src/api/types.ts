@@ -409,7 +409,8 @@ export type FichaLive = FichaBase & { ficha: Ficha; posicoes: Record<Recorte, { 
 export type ListaFichas = FichaBase & { fichas: Ficha[] };
 export type DetalheComparacao = {
   serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
-  momentos: { t: number; tipo: string; magnitude: number }[];
+  // os picos de reação que a ficha conta, com a força em vezes o normal da live
+  momentos: { t: number; tipo: string; vezes: number | null }[];
 };
 export type Comparacao = FichaBase & { fichas: Ficha[]; detalhes: Record<string, DetalheComparacao> };
 

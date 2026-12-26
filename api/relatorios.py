@@ -87,10 +87,12 @@ def dados(e: Escopo, video_id):
     dur = v.get("duracao") or l["duracao_segundos"]
     t0 = yt.parse_ts(ini)
 
-    # momentos para assistir: a mesma escolha da pagina da live (api/pilares.py)
+    # momentos para assistir: a mesma escolha da pagina da live (api/pilares.py), com os
+    # 3 picos mais fortes (cada momento manda uma amostra do chat para a Fama)
     lista = mom["lista"]
+    rec = mom["recordes"].get("audiencia")
     momentos = []
-    for x in pilares.selecionar_momentos(lista, mom["recordes"]):
+    for x in pilares.selecionar_momentos(lista, mom["recordes"], n_picos=3, fim=dur):
         if x["tipo"] == "queda_audiencia":
             texto = f"A audiência cai {_n(x['magnitude'] * 100)}%" + (f", para {_n(x['espectadores'])} pessoas assistindo." if x["espectadores"] else ".")
         elif x["tipo"] == "pico_chat":
@@ -127,8 +129,10 @@ def dados(e: Escopo, video_id):
                  "sem_leitura_min": sem_leitura if s else None},
         "serie": {"t": s["t"], "esp": s["esp"], "mpm": s["mpm"]} if s else None,
         "inicio_iso": ini,
-        "quedas_t": [x["t"] for x in lista if x["tipo"] == "queda_audiencia"],
-        "picos_t": [x["t"] for x in lista if x["tipo"] == "pico_chat"],
+        # as marcas dos graficos: as mesmas quedas e reacoes que contam na pagina e no Acervo
+        "quedas_t": [x["t"] for x in lista if x["tipo"] == "queda_audiencia"
+                     and secoes.queda_conta(x, rec["valor"] if rec else None, dur)],
+        "picos_t": sorted(x["t"] for x in secoes.reacoes(lista)),
         "chat": {"disponivel": conv.get("disponivel", False), "tom": conv.get("tom"),
                  "perguntas_pct": (conv.get("perguntas") or {}).get("pct"),
                  "palavras": [p["p"] for p in (conv.get("palavras") or [])[:8]],

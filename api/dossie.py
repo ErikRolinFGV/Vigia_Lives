@@ -95,6 +95,8 @@ def metricas(con, video_id):
                     janelas.update({i - 1, i, i + 1})
         m["pct_em_momentos"] = 100 * sum(s["mpm"][j] for j in janelas if 0 <= j < len(s["mpm"])) / tot if tot else 0
         m["n_momentos_chat"] = sum(1 for mo in m["momentos"] if mo["tipo"] == "pico_chat")
+        # os picos de reacao que o Acervo conta: a regra da pagina, nao cada minuto marcado (26/12/2026)
+        m["n_reacoes"] = len(secoes.reacoes(secoes.com_vezes(m["momentos"], s)))
     m["apoio"] = secoes.apoio(con, video_id, "publica")
     return m
 

@@ -41,7 +41,7 @@ METRICAS = [
     ("participacao", "conversa", "Espectadores que escreveram", "pct2", "taxa", "Pessoas que escreveram ÷ pico de espectadores. Não aparece nas telas da Lively (é difícil de entender); se perguntarem, diga como \"1 a cada N\": para cada N pessoas assistindo no pico, 1 escreveu no chat."),
     ("msgs_pessoa", "conversa", "Mensagens por pessoa", "dec1", "taxa", "Quantas mensagens, em média, cada pessoa que escreveu mandou."),
     ("concentracao", "conversa", "Chat nos picos de reação", "pct", "taxa", "Quanto das mensagens caiu nos minutos em torno dos picos de reação."),
-    ("momentos", "conversa", "Picos de reação", "int", "total", "Minutos em que o chat ficou bem mais agitado que o normal da live."),
+    ("momentos", "conversa", "Picos de reação", "int", "total", "Vezes em que o chat ficou bem mais agitado que o normal da live."),
     ("apagadas", "conversa", "Mensagens apagadas", "pct1", "taxa", "Mensagens apagadas pela moderação, em % de todas as mensagens."),
     ("apoio_brl", "apoio", "Apoio pago", "brl", "total", "Super Chat e Super Sticker, convertidos para reais."),
     ("apoio_mil", "apoio", "Apoio por mil espectadores", "brl", "taxa", "Apoio pago para cada 1.000 pessoas no pico de espectadores."),
@@ -159,7 +159,7 @@ def calcular(con, video_id, resumo):
         "participacao": round(100 * m["pessoas"] / pico, 2) if pico else None,
         "msgs_pessoa": round(m["mensagens"] / m["pessoas"], 1) if m["pessoas"] else None,
         "concentracao": (round(m["pct_em_momentos"], 1) if m.get("n_momentos_chat") else 0.0) if detectou else None,
-        "momentos": m.get("n_momentos_chat") if detectou else None,
+        "momentos": m.get("n_reacoes") if detectou else None,
         "apagadas": mod.get("pct_apagadas"),
         "apoio_brl": round(a["total_brl"], 2),
         "apoio_mil": round(a["total_brl"] / (pico / 1000), 2) if pico else None,
@@ -297,9 +297,12 @@ def detalhe_comparacao(con, video_id):
     """
     trechos.preparar(con, video_id)
     s = serie_live(con, video_id)
+    rows = [dict(r) for r in con.execute(
+        """SELECT offset_segundos t, tipo, magnitude FROM momento
+           WHERE video_id=? AND offset_segundos >= 0 AND tipo = 'pico_chat' ORDER BY offset_segundos""", (video_id,))]
+    # os picos de reacao que a ficha conta (secoes.reacoes), na ordem do tempo, com a forca em vezes o normal
+    picos = sorted(secoes.reacoes(secoes.com_vezes(rows, s)), key=lambda x: x["t"])
     return {
         "serie": {"t": s["t"], "esp": s["esp"], "mpm": s["mpm"]} if s else None,
-        "momentos": [dict(r) for r in con.execute(
-            """SELECT offset_segundos t, tipo, magnitude FROM momento
-               WHERE video_id=? AND offset_segundos >= 0 ORDER BY offset_segundos""", (video_id,))],
+        "momentos": [{"t": x["t"], "tipo": x["tipo"], "vezes": x["vezes_mediana"]} for x in picos],
     }

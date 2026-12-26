@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from collector import config, db, gemeas, acompanhamento, yt
 
-from .. import pilares, secoes
+from .. import ficha, pilares, secoes
 from ..deps import conexao, escopo
 from ..escopo import Escopo
 from .. import trechos
@@ -130,16 +130,46 @@ def _sem_capacidade(con, video_id):
     return out
 
 
-def _momentos(con, video_id):
-    rows = con.execute(
+# coleta fechada: os momentos so mudam com a assinatura da ficha. A conta le a
+# serie inteira (~0,1 s numa live grande), e a tela pede o detalhe a cada abertura
+_momentos_prontos: dict[str, tuple[str, list]] = {}
+
+
+def _momentos(con, video_id, l):
+    """
+    Os momentos da tela da live no ar e do replay: os picos de reacao e as
+    quedas pela regra da pagina (api/secoes.py), nao cada minuto marcado. A
+    tela tira as quedas do comeco e as de pouca gente assistindo; o fim so
+    se sabe com a coleta fechada.
+    """
+    if not l["coleta_fim"]:
+        return _contar_momentos(con, video_id, l)
+    ass = ficha._assinatura(con, video_id)
+    hit = _momentos_prontos.get(video_id)
+    if hit and hit[0] == ass:
+        return hit[1]
+    out = _contar_momentos(con, video_id, l)
+    if len(_momentos_prontos) > 600:
+        _momentos_prontos.clear()
+    _momentos_prontos[video_id] = (ass, out)
+    return out
+
+
+def _contar_momentos(con, video_id, l):
+    rows = [dict(r) for r in con.execute(
         """SELECT offset_segundos t, tipo, magnitude, url_timestamp url FROM momento
            WHERE video_id = ? AND offset_segundos >= 0 ORDER BY offset_segundos""",
-        (video_id,)).fetchall()
-    if rows or not coleta_aberta(con, video_id):
-        return [dict(r) for r in rows]
-    # coleta aberta: a tabela so enche quando ela fecha; a conta e feita agora
-    ini = trechos.inicio_no_video(con, video_id)
-    return [m | {"url": trechos.link_youtube(video_id, m["t"], ini)} for m in momentos_no_ar(con, video_id)]
+        (video_id,))]
+    if not rows and coleta_aberta(con, video_id):
+        # coleta aberta: a tabela so enche quando ela fecha; a conta e feita agora
+        ini = trechos.inicio_no_video(con, video_id)
+        rows = [m | {"url": trechos.link_youtube(video_id, m["t"], ini)} for m in momentos_no_ar(con, video_id)]
+    if not rows:
+        return []
+    fim = l["duracao_segundos"] if l["coleta_fim"] else None
+    picos = secoes.reacoes(secoes.com_vezes([x for x in rows if x["tipo"] == "pico_chat"], serie(con, video_id)))
+    quedas = [x for x in rows if x["tipo"] == "queda_audiencia" and secoes.queda_conta(x, fim=fim)]
+    return sorted(({k: x[k] for k in ("t", "tipo", "magnitude", "url")} for x in picos + quedas), key=lambda x: x["t"])
 
 
 @router.get("/lives/{video_id}")
@@ -203,7 +233,7 @@ def detalhe(video_id: str, con: sqlite3.Connection = Depends(conexao), e: Escopo
         "pessoas": tot["p"],
         "mensagens_live": tot["n"],
         "cota_unidades": cota,
-        "momentos": _momentos(con, video_id),
+        "momentos": _momentos(con, video_id, l),
         "tem_serie": tem_serie,
         "tem_chat": tem_chat,
         "subabas": subs,

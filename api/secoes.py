@@ -168,6 +168,75 @@ def amostra_momento(con, video_id, t, n=60, antes=60, depois=120):
             "amostra": [{"texto": forma[k], "vezes": vezes[k]} for k in escolhidas]}
 
 
+# ---------------------------------------------------------------- regra dos momentos
+# Uma regra so para toda tela contar igual (26/12/2026): a pagina e o relatorio
+# da live (pilares.selecionar_momentos), o Acervo e o Comparar (ficha), a tela
+# da live no ar (routers/lives) e a Fama. Antes o Acervo contava cada minuto
+# marcado: um gol virava 2 ou 3 "picos" (802 minutos para 407 reacoes).
+
+# pico de reacao conta a partir de 1,5 vez o normal da live
+MIN_VEZES = 1.5
+# dois picos a menos de 10 min sao a mesma reacao (uma sequencia de penaltis): fica o maior
+JUNTOS = 600
+# queda que nao e momento (25/12/2026). Nos 2 primeiros minutos da live ou da
+# parte, e a troca de uma parte para outra (a secao "Quando a live mudou" ja
+# mostra). Com menos de 1/5 do pico assistindo, e o comeco da live, com a
+# audiencia ainda subindo: "queda de 17%, 395 assistindo" num pico de 5.849
+# virava momento para assistir. Das 59 quedas escolhidas nas 150 lives
+# acompanhadas da CazeTV, 10 eram assim: 5 de cada tipo
+QUEDA_DEPOIS_S = 120
+QUEDA_MIN_DO_PICO = 0.2
+# nem nos 2 ultimos minutos da live ou da parte (26/12/2026): e a transmissao
+# encerrando ou a troca de parte, 19 das 54 quedas mostradas nas 158 lives
+QUEDA_ANTES_DO_FIM_S = 120
+
+
+def mediana_mpm(s):
+    """O minuto normal da live: a mediana das mensagens por minuto (a de cima, com numero par)."""
+    return sorted(s["mpm"])[len(s["mpm"]) // 2] if s and s["mpm"] else None
+
+
+def no_minuto(s, t):
+    """O indice do minuto da serie em que `t` cai, ou None."""
+    return next((k for k, x in enumerate(s["t"]) if x <= t < x + 60), None) if s else None
+
+
+def com_vezes(lista, s):
+    """Os momentos com as mensagens do minuto e quantas vezes isso e o normal da live."""
+    mediana = mediana_mpm(s)
+    out = []
+    for m in lista:
+        i = no_minuto(s, m["t"])
+        msgs = s["mpm"][i] if i is not None else None
+        out.append(m | {"msgs": msgs, "vezes_mediana": round(msgs / mediana, 1) if msgs is not None and mediana else None})
+    return out
+
+
+def reacoes(lista):
+    """
+    Os picos de reacao: dos minutos que a deteccao marcou (pico_chat, com
+    vezes_mediana), os de pelo menos MIN_VEZES o normal, a JUNTOS um do outro.
+    Do mais forte ao mais fraco; um gol que marca 3 minutos seguidos vira um so.
+    """
+    out = []
+    for x in sorted((x for x in lista if x["tipo"] == "pico_chat"), key=lambda x: -(x["vezes_mediana"] or 0)):
+        if (x["vezes_mediana"] or 0) >= MIN_VEZES and all(abs(x["t"] - p["t"]) >= JUNTOS for p in out):
+            out.append(x)
+    return out
+
+
+def queda_conta(x, pico=None, fim=None):
+    """
+    A queda de audiencia vira momento? Nao nos 2 primeiros nem nos 2 ultimos
+    minutos da live ou da parte (`fim`: a duracao, quando a coleta fechou),
+    nem com menos de 1/5 do pico (`pico`) assistindo.
+    """
+    if x["t"] < QUEDA_DEPOIS_S or (fim and x["t"] >= fim - QUEDA_ANTES_DO_FIM_S):
+        return False
+    esp = x.get("espectadores")
+    return not pico or esp is None or esp >= QUEDA_MIN_DO_PICO * pico
+
+
 def momentos(con, video_id, versao):
     s = serie_live(con, video_id)
     rows = _chat(con, video_id)
@@ -189,7 +258,7 @@ def momentos(con, video_id, versao):
             recordes["audiencia"] = {"valor": v, "t": s["t"][i]}
         i = max(range(len(s["mpm"])), key=lambda k: s["mpm"][k])
         recordes["chat"] = {"valor": s["mpm"][i], "t": s["t"][i]}
-        mediana = sorted(s["mpm"])[len(s["mpm"]) // 2]
+        mediana = mediana_mpm(s)
     if apoio:
         por_janela = defaultdict(float)
         for r in apoio:
@@ -202,10 +271,8 @@ def momentos(con, video_id, versao):
 
     total_global = Counter(T.sem_acento(p) for r in rows if r["texto"] for p in T.palavras(r["texto"]))
     lista = []
-    for m in linhas:
-        i = None
-        if s:
-            i = next((k for k, t in enumerate(s["t"]) if t <= m["t"] < t + 60), None)
+    for m in com_vezes([dict(x) for x in linhas], s):
+        i = no_minuto(s, m["t"])
         esp = None
         if s and i is not None:
             for d in range(6):
@@ -215,10 +282,9 @@ def momentos(con, video_id, versao):
                         break
                 if esp is not None:
                     break
-        msgs = s["mpm"][i] if s and i is not None else None
         lista.append({
             "t": m["t"], "tipo": m["tipo"], "magnitude": m["magnitude"],
-            "msgs": msgs, "vezes_mediana": round(msgs / mediana, 1) if msgs is not None and mediana else None,
+            "msgs": m["msgs"], "vezes_mediana": m["vezes_mediana"],
             "espectadores": esp,
             "superchats": sum(1 for r in apoio if m["t"] - 60 <= r["o"] < m["t"] + 120),
             "palavras": _palavras_caracteristicas(rows, m["t"] - 60, m["t"] + 120, total_global, len(rows))

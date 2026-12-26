@@ -78,7 +78,8 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
   const consultadas = Math.max(0, fim + 1 - lead);
   const ok = validos.length;
   // a queda dos 2 primeiros minutos (a live ou a parte abrindo) e a de quase ninguém assistindo não contam,
-  // como na página da live (QUEDA_DEPOIS_S e QUEDA_MIN_DO_PICO em api/pilares.py, 25/12/2026)
+  // como na página da live (QUEDA_DEPOIS_S e QUEDA_MIN_DO_PICO em api/secoes.py, 25/12/2026); os picos já
+  // chegam pela regra da página e, com a coleta fechada, sem as quedas dos 2 últimos minutos
   // o pico da série inteira (no replay, o da live): a queda não some da lista quando o pico sobe
   const picoTodo = Math.max(0, ...serie.esp.filter((v): v is number => v != null));
   const espEm = (t: number) => { const i = serie.t.findIndex(x => x <= t && t < x + 60); return i >= 0 ? serie.esp[i] : null; };

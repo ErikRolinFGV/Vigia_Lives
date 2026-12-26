@@ -332,14 +332,20 @@ def ferramentas(e: Escopo):
             ini = inicio(con, video_id)
             links = {r["offset_segundos"]: r["url_timestamp"] for r in con.execute(
                 "SELECT offset_segundos, url_timestamp FROM momento WHERE video_id = ?", (video_id,))}
+            l = con.execute("SELECT duracao_segundos, coleta_fim FROM live WHERE video_id = ?", (video_id,)).fetchone()
         rec = m["recordes"]
+        # os mesmos picos e quedas que a pagina e o Acervo contam (api/secoes.py), nao cada minuto marcado
+        fim = l["duracao_segundos"] if l and l["coleta_fim"] else None
+        pico = (rec.get("audiencia") or {}).get("valor")
+        contam = sorted(secoes.reacoes(m["lista"]) + [x for x in m["lista"] if x["tipo"] == "queda_audiencia"
+                                                       and secoes.queda_conta(x, pico, fim)], key=lambda x: x["t"])
         return _json({
             "mediana_msgs_por_min": m["mediana_mpm"],
             "recordes": {k: (v | {"hora": _hora(ini, v["t"])}) if v else None for k, v in rec.items()},
             "momentos": [{"hora": _hora(ini, x["t"]), "tempo": _tempo(x["t"]), "tipo": x["tipo"],
                           "intensidade": x["magnitude"], "msgs": x["msgs"], "vezes_a_mediana": x["vezes_mediana"],
                           "espectadores": x["espectadores"], "palavras": x["palavras"], "link": links.get(x["t"])}
-                         for x in m["lista"]],
+                         for x in contam],
         })
 
     @beta_tool
