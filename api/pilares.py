@@ -194,7 +194,9 @@ def _publico(pes, apo):
         "uma_vez_pct": (pes.get("uma_vez") or {}).get("pct"),
         "top10": pes.get("top10pct"),
         "membros_no_chat": membros,
-        "voltaram": {"pct": pes["voltaram"]["pct"], "n": pes["voltaram"]["n"]} if pes.get("voltaram") else None,
+        "voltaram": ({k: pes["voltaram"][k] for k in ("pct", "n", "dias", "completo")}
+                     if pes.get("voltaram") else None),
+        "antes": pes.get("antes"),
         "novos_membros": apo.get("novos_membros") or 0,
         "total_brl": apo.get("total_brl") or 0,
         "superchats": apo.get("superchats") or 0,
@@ -253,10 +255,10 @@ def _assinatura_banco(con, video_id, ass):
     """
     Tudo o que a pagina le, para ela poder ir ao banco; None enquanto nao
     pode. Alem da ficha (`ass`): o codigo, as mensagens da live, o descarte
-    (o botao de comparar) e a live seguinte do canal, de onde sai "quem
-    voltou". Pagina so vai ao banco com a coleta assentada (fechada ha
-    secoes.ASSENTAR), e com a live seguinte tambem assentada, senao "quem
-    voltou" mudaria depois.
+    (o botao de comparar) e as lives do periodo de volta (secoes.lives_depois),
+    de onde sai "quem voltou". Pagina so vai ao banco com a coleta assentada
+    (fechada ha secoes.ASSENTAR) e com as lives do periodo tambem assentadas;
+    live nova no periodo, ou o periodo acabando, muda a assinatura.
     """
     if not secoes._assentada(con, video_id):
         return None
@@ -264,19 +266,14 @@ def _assinatura_banco(con, video_id, ass):
     l = con.execute("SELECT * FROM main.live WHERE video_id = ?", (v,)).fetchone()
     if l is None:
         return None
-    inicio = l["inicio_real"]
-    if n is not None:
-        ts = trechos.trechos(con, l)
-        t = next((x for x in ts if x["n"] == n), None)
-        if t is None:
-            return None
-        inicio = trechos.linha_trecho(l, t, len(ts))["inicio_real"]
-    prox = secoes.proxima_coletada(con, l["canal_id"], inicio, v)
-    if prox and not secoes._assentada(con, prox["video_id"]):
+    if n is not None and not any(x["n"] == n for x in trechos.trechos(con, l)):
+        return None
+    depois, completo = secoes.lives_depois(con, video_id)
+    if any(not secoes._assentada(con, x) for x in depois):
         return None
     msgs = con.execute("SELECT COUNT(*) FROM main.mensagem WHERE video_id = ?", (v,)).fetchone()[0]
     desc = [tuple(r) for r in con.execute("SELECT id, motivo, em FROM descarte WHERE id IN (?, ?) ORDER BY id", (video_id, v))]
-    return "|".join((CODIGO, ass, str(msgs), prox["video_id"] if prox else "-", json.dumps(desc)))
+    return "|".join((CODIGO, ass, str(msgs), ",".join(depois) or "-", "c" if completo else "a", json.dumps(desc)))
 
 
 def _do_banco(con, video_id, publica, banco):

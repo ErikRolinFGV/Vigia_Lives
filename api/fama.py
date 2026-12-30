@@ -446,7 +446,7 @@ def ferramentas(e: Escopo):
 
     @beta_tool
     def pessoas_e_apoio(video_id: str) -> str:
-        """Quantas pessoas escreveram, quantas mensagens cada uma mandou (por faixa), quantas delas voltaram a escrever na live seguinte do canal, novos membros e apoio pago (Super Chat). Sem nomes.
+        """Quantas pessoas escreveram, quantas mensagens cada uma mandou (por faixa), quantas já tinham escrito em live anterior do canal, quantas voltaram a escrever em outra live do canal nos 3 dias seguintes, novos membros e apoio pago (Super Chat). Sem nomes.
 
         Args:
             video_id: id da live.
@@ -455,11 +455,14 @@ def ferramentas(e: Escopo):
             p = secoes.pessoas(con, video_id, "publica")
             a = secoes.apoio(con, video_id, "publica")
         p.pop("top", None)  # nomes de quem mais escreveu: fica de fora
-        # "voltaram" e quem escreveu aqui e voltou a escrever na live SEGUINTE
-        # do canal; com esse nome a Fama lia como "veio de outra live"
+        # com os nomes "voltaram" e "antes" a Fama lia "voltaram" como "veio de
+        # outra live": vao com o que querem dizer
         v = p.pop("voltaram", None)
-        p["escreveram_tambem_na_live_seguinte_do_canal"] = (
-            {"pessoas": v["n"], "pct": v["pct"], "live_seguinte": v["video_id"], "quando": _data(v["inicio"])} if v else None)
+        p["escreveram_de_novo_em_outra_live_do_canal_nos_dias_seguintes"] = (
+            {"pessoas": v["n"], "pct": v["pct"], "dias": v["dias"], "lives_no_periodo": v["lives"],
+             "periodo_completo": v["completo"]} if v else None)
+        ant = p.pop("antes", None)
+        p["ja_tinham_escrito_em_live_anterior_do_canal"] = {"pessoas": ant["n"], "pct": ant["pct"]} if ant else None
         for k in ("apoiadores", "presenteadores"):
             a.pop(k, None)
         return _json({"pessoas": p, "apoio": a})

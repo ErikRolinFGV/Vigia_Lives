@@ -603,9 +603,13 @@ function Publico({ u }: { u: NonNullable<Pilares["publico"]> }) {
           {u.novos_membros > 0 && <Num k="Novos membros" v={n(u.novos_membros)} />}
           {u.total_brl > 0 && <Num k="Super Chat" v={brl(u.total_brl)} nota={`${n(u.superchats)} ${u.superchats === 1 ? "mensagem" : "mensagens"}`} />}
           {u.presentes > 0 && <Num k="Assinaturas presenteadas" v={n(u.presentes)} />}
+          {u.antes && (
+            <Num k="Já escreveram antes" v={u.antes.pct >= 1 ? pct(u.antes.pct, 0) : n(u.antes.n)}
+              nota={u.antes.pct >= 1 ? "em outra live do canal" : u.antes.n === 1 ? "pessoa, em outra live do canal" : "pessoas, em outra live do canal"} />
+          )}
           {u.voltaram && (
-            <Num k="Na live seguinte" v={u.voltaram.pct >= 1 ? pct(u.voltaram.pct, 0) : n(u.voltaram.n)}
-              nota={u.voltaram.pct >= 1 ? "escreveram de novo" : u.voltaram.n === 1 ? "pessoa escreveu de novo" : "pessoas escreveram de novo"} />
+            <Num k="Voltaram a escrever" v={u.voltaram.pct >= 1 ? pct(u.voltaram.pct, 0) : n(u.voltaram.n)}
+              nota={`${u.voltaram.pct >= 1 ? "" : u.voltaram.n === 1 ? "pessoa, " : "pessoas, "}nos ${u.voltaram.dias} dias seguintes${u.voltaram.completo ? "" : ", até agora"}`} />
           )}
         </div>
       </div>

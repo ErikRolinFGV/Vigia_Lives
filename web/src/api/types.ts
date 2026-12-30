@@ -229,7 +229,8 @@ export type Pilares = {
   momentos: { picos: number | null; mediana_mpm: number | null; lista: MomentoPilar[]; enquetes: EnquetePilar[] };
   publico: {
     faixas: { faixa: string; n: number }[]; uma_vez_pct: number | null; top10: { pessoas: number; pct_msgs: number } | null;
-    membros_no_chat: number; voltaram: { pct: number; n: number } | null;
+    membros_no_chat: number; voltaram: { pct: number; n: number; dias: number; completo: boolean } | null;
+    antes: { pct: number; n: number } | null;
     novos_membros: number; total_brl: number; superchats: number; presentes: number;
   } | null;
   visualizacoes: {
@@ -296,7 +297,7 @@ export type SecPessoas = {
   disponivel: boolean;
   pessoas: number; mensagens: number; msgs_por_pessoa: number; mediana_msgs: number;
   uma_vez: { n: number; pct: number };
-  voltaram: { n: number; pct: number; video_id: string; inicio: string } | null;
+  voltaram: { n: number; pct: number; dias: number; lives: number; completo: boolean } | null;
   composicao: { tipo: "membros" | "moderadores" | "dono" | "verificados" | "demais"; pessoas: number; msgs: number }[];
   faixas: { faixa: string; n: number }[];
   top10pct: { pessoas: number; pct_msgs: number };
@@ -463,7 +464,7 @@ export type Relatorio = {
   chat: { disponivel: boolean; tom: { positivo: number; neutro: number; negativo: number } | null; perguntas_pct: number | null;
           palavras: string[]; mediana_mpm: number | null; recorde: { valor: number; hora: string } | null };
   publico: { faixas: { faixa: string; n: number }[]; uma_vez: { n: number; pct: number } | null; top10pct: { pessoas: number; pct_msgs: number } | null;
-             novos_membros: number | null; apoio_brl: number | null; superchats: number | null; voltaram_na_seguinte: { pessoas: number; pct: number } | null };
+             novos_membros: number | null; apoio_brl: number | null; superchats: number | null; voltaram_em_3_dias: { pessoas: number; pct: number; periodo_completo: boolean } | null };
   momentos: RelatorioMomento[];
   ressalvas: string[];
   // manchete e conclusões: o topo executivo (desde 08/12/2026); resumo: o dos relatórios de antes

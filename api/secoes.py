@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from collector import yt
 
 from . import texto as T
+from . import trechos
 from .cambio import para_brl
 from .transmissoes import coleta_aberta, lembrar, momentos_no_ar, serie as serie_live
 
@@ -409,8 +410,10 @@ def pessoas(con, video_id, versao):
         return {"disponivel": False}
     por = Counter(r["autor_pid"] for r in rows)
     total, n = len(rows), len(por)
+    # o papel de cada pessoa e do link: a pagina de uma parte ("V~2") lia com o
+    # id da parte e nao achava ninguem, e dava 0 membros (30/12/2026)
     papeis = {r["autor_pid"]: r for r in con.execute(
-        "SELECT * FROM autor_papel_live WHERE video_id=?", (video_id,))}
+        "SELECT * FROM autor_papel_live WHERE video_id=?", (trechos.separar(video_id)[0],))}
 
     def tipo(pid):
         p = papeis.get(pid)
@@ -436,20 +439,38 @@ def pessoas(con, video_id, versao):
     contagens = sorted(por.values(), reverse=True)
     k10 = max(1, math.ceil(0.1 * n))
 
-    # quem voltou: a proxima live coletada do mesmo canal
+    # Quem ja tinha escrito antes e quem voltou depois, em outras lives do canal
+    # com chat coletado, fora o proprio link (num trecho "V~1" o video V
+    # inteiro fica de fora). Pelo indice de autor: 0,1 s, contra 2,7 s lendo o
+    # chat das 99 lives anteriores da CazeTV (30/12/2026).
     l = _live(con, video_id)
-    # num trecho ("V~1"), o proprio video V aparecia como a seguinte: o chat
-    # dele fica escondido pela visao do trecho, e a conta dava 0%
-    prox = con.execute(
-        """SELECT video_id, inicio_real FROM live WHERE canal_id=? AND coleta_inicio IS NOT NULL
-           AND inicio_real > ? AND video_id != ? ORDER BY inicio_real LIMIT 1""",
-        (l["canal_id"], l["inicio_real"] or "", video_id.split("~")[0])).fetchone()
+    link = trechos.separar(video_id)[0]
+    fora = TIPOS_MODERACAO + TIPOS_SISTEMA
+    autores = json.dumps(list(por))
+
+    def escreveram_em(onde, args):
+        return con.execute(f"""SELECT COUNT(DISTINCT m.autor_pid) FROM main.mensagem m INDEXED BY idx_msg_autor
+                JOIN main.live x ON x.video_id = m.video_id
+                WHERE m.autor_pid IN (SELECT value FROM json_each(?)) AND {onde} AND m.offset_segundos >= 0
+                AND m.tipo NOT IN ({",".join("?" * len(fora))})""", (autores, *args, *fora)).fetchone()[0]
+
+    antes = None
+    if con.execute("""SELECT 1 FROM main.live x WHERE canal_id=? AND coleta_inicio IS NOT NULL AND inicio_real < ?
+                      AND video_id != ? AND EXISTS (SELECT 1 FROM main.mensagem WHERE video_id = x.video_id) LIMIT 1""",
+                   (l["canal_id"], l["inicio_real"] or "", link)).fetchone():
+        ja = escreveram_em("x.canal_id = ? AND x.coleta_inicio IS NOT NULL AND x.inicio_real < ? AND x.video_id != ?",
+                           (l["canal_id"], l["inicio_real"] or "", link))
+        antes = {"n": ja, "pct": round(100 * ja / n, 1)}
+
+    # Quem voltou: as lives do periodo de volta (lives_depois). Ate 30/12/2026 era
+    # so a live seguinte: depois do Crystal Palace x Arsenal ela foi um programa
+    # de tenis com 32 mensagens, e a conta dava 0 de 4.763 (79 nos 3 dias).
+    depois, completo = lives_depois(con, video_id)
     voltaram = None
-    seguintes = set(r["autor_pid"] for r in _chat(con, prox["video_id"])) if prox else set()
-    # seguinte sem chat coletado nao diz quem voltou
-    if seguintes:
-        v = len(set(por) & seguintes)
-        voltaram = {"n": v, "pct": round(100 * v / n, 1), "video_id": prox["video_id"], "inicio": prox["inicio_real"]}
+    if depois and con.execute("SELECT 1 FROM main.mensagem WHERE video_id IN (SELECT value FROM json_each(?)) LIMIT 1",
+                              (json.dumps(depois),)).fetchone():
+        v = escreveram_em("x.video_id IN (SELECT value FROM json_each(?))", (json.dumps(depois),))
+        voltaram = {"n": v, "pct": round(100 * v / n, 1), "dias": VOLTA_DIAS, "lives": len(depois), "completo": completo}
 
     out = {
         "disponivel": True,
@@ -458,6 +479,7 @@ def pessoas(con, video_id, versao):
         "mediana_msgs": statistics.median(por.values()),
         "uma_vez": {"n": sum(1 for c in por.values() if c == 1)},
         "voltaram": voltaram,
+        "antes": antes,
         "composicao": [{"tipo": t, **comp[t]} for t in ordem if comp[t]["pessoas"]],
         "faixas": [{"faixa": f, "n": sum(1 for c in por.values() if a <= c <= b)} for f, a, b in faixas],
         "top10pct": {"pessoas": k10, "pct_msgs": round(100 * sum(contagens[:k10]) / total, 1)},
@@ -778,20 +800,36 @@ def _assentada(con, video_id):
     return fim is not None and datetime.now(timezone.utc) - fim >= ASSENTAR
 
 
-def proxima_coletada(con, canal_id, inicio, video_id):
-    """A live seguinte do canal com coleta: de onde Pessoas tira "quem voltou"."""
-    return con.execute(
+VOLTA_DIAS = 3
+
+
+def lives_depois(con, video_id):
+    """
+    De onde Pessoas tira "quem voltou": as lives do canal com coleta que
+    comecaram depois desta e ate VOLTA_DIAS do fim dela (num trecho, o link
+    inteiro). (ids, completo): `completo` quando o periodo ja passou e as
+    lives dele fecharam (uma que comecou dentro dele ainda soma enquanto
+    estiver no ar). Live ainda no ar: ([], False).
+    """
+    v = trechos.separar(video_id)[0]
+    l = con.execute("SELECT canal_id, inicio_real, fim_real, coleta_fim FROM main.live WHERE video_id=?", (v,)).fetchone()
+    fim = yt.parse_ts(l["fim_real"] or l["coleta_fim"]) if l and l["inicio_real"] else None
+    if fim is None:
+        return [], False
+    ate = fim + timedelta(days=VOLTA_DIAS)
+    ids = [r[0] for r in con.execute(
         """SELECT video_id FROM main.live WHERE canal_id=? AND coleta_inicio IS NOT NULL
-           AND inicio_real > ? AND video_id != ? ORDER BY inicio_real LIMIT 1""",
-        (canal_id, inicio or "", video_id.split("~")[0])).fetchone()
+           AND inicio_real > ? AND inicio_real < ? AND video_id != ? ORDER BY inicio_real""",
+        (l["canal_id"], l["inicio_real"], ate.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), v))]
+    return ids, datetime.now(timezone.utc) >= ate and all(_assentada(con, x) for x in ids)
 
 
 def ler(con, video_id, nome, versao):
     """
     A secao `nome`, como SECOES[nome] devolve, guardada para coleta encerrada
     enquanto nada que ela le mudar (a assinatura da ficha: fim, leituras de
-    depois, divisao, momentos, enquetes; mais a anonimizacao e, em Pessoas, a
-    live seguinte do canal, de onde sai "quem voltou").
+    depois, divisao, momentos, enquetes; mais a anonimizacao e, em Pessoas, as
+    lives do periodo de volta, de onde sai "quem voltou").
     """
     f = SECOES[nome]
     if nome not in GUARDAR or not _assentada(con, video_id):
@@ -799,11 +837,10 @@ def ler(con, video_id, nome, versao):
     from . import ficha  # ficha importa este modulo
     extra = None
     if nome == "pessoas":
-        l = _live(con, video_id)
-        prox = proxima_coletada(con, l["canal_id"], l["inicio_real"], video_id)
-        if prox and not _assentada(con, prox["video_id"]):
+        depois, completo = lives_depois(con, video_id)
+        if any(not _assentada(con, x) for x in depois):
             return f(con, video_id, versao)
-        extra = prox["video_id"] if prox else None
+        extra = (tuple(depois), completo)
     ass = (ficha._assinatura(con, video_id), _anonimizacao(con), extra)
     chave = (video_id, nome, versao)
     hit = _prontas.get(chave)
