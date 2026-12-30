@@ -72,6 +72,14 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
   const validos = esp.filter((v): v is number => v != null);
   const pico = validos.length ? Math.max(...validos) : null;
   const msgs = mpm.reduce((a, v) => a + v, 0);
+  // o ritmo de agora é a média dos 5 últimos minutos fechados: com a live no ar o último minuto
+  // ainda está correndo e o chat é lido uma vez por minuto, então ele vem baixo ou zerado. Abaixo
+  // de 10 vai com uma casa, como na página da live (30/12/2026: "0 por minuto" com gente escrevendo)
+  const fechados = fim > 0 ? mpm.slice(Math.max(0, fim - 5), fim) : mpm.slice(0, 1);
+  const ritmo = fechados.reduce((a, v) => a + v, 0) / fechados.length;
+  const janelaRitmo = fechados.length > 1 ? `nos últimos ${fechados.length} min` : "no último minuto";
+  const textoRitmo = replay ? `${n(mpm[fim])} neste minuto`
+    : ritmo ? `${n(ritmo, ritmo < 10 ? 1 : 0)} por minuto ${janelaRitmo}` : `nenhuma ${janelaRitmo}`;
   const cota = serie.cota.slice(0, fim + 1).reduce((a, v) => a + v, 0);
   let lead = 0;
   while (lead < esp.length && esp[lead] == null) lead++;
@@ -168,7 +176,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
           <div style={kpi("var(--msgT)", "var(--msgLine)")}>
             <div style={rot}>Mensagens</div>
             <div style={valor("var(--msg)")}><Contador valor={msgs} formato={v => n(v)} duracao={replay ? 700 : 900} /></div>
-            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>{n(mpm[fim])} {replay ? "neste minuto" : "por minuto agora"}</div>
+            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>{textoRitmo}</div>
           </div>
           <div style={kpi("var(--partT)", "var(--partLine)")}>
             <div style={rot}>Picos de reação</div>
