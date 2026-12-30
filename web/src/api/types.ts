@@ -101,6 +101,8 @@ export type Canal = {
   dono: string | null;          // quem adicionou; nulo = o admin
   pode_gerenciar: boolean;      // modo, foto e parar de acompanhar
   compartilhado: boolean;       // o admin liberou este canal para a conta
+  // autorização do dono (api/conexao.py); null: a conta não pode conectar este canal, e a tela não fala disso
+  conexao?: { estado: "nenhuma" | "ativa" | "vencida"; desde: string | null } | null;
 };
 
 // tipica: a mediana das lives acompanhadas inteiras do canal (null com menos de 5)

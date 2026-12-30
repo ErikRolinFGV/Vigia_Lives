@@ -8,6 +8,7 @@ import { useApi } from "../api/client";
 import type { CanalDetalhe, LiveResumo } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { CanalAvatar, useTrocarFoto } from "../components/CanalFoto";
+import { ConectarModal, DesconectarModal, useVoltaDoGoogle } from "../components/ConectarCanal";
 import { PararModal } from "../components/ModaisCanal";
 import { BotaoColetar, SeletorModo } from "../components/Coleta";
 import { Contador } from "../components/Contador";
@@ -74,7 +75,9 @@ function Selo({ ch, vivo }: { ch: Chip; vivo?: boolean }) {
   );
 }
 
-function Topo({ c, recarregar, parar }: { c: CanalDetalhe; recarregar: () => void; parar: () => void }) {
+function Topo({ c, recarregar, parar, conectar, desconectar }: {
+  c: CanalDetalhe; recarregar: () => void; parar: () => void; conectar: () => void; desconectar: () => void;
+}) {
   const { conta } = useSessao();
   const { onFoto, erro } = useTrocarFoto(c.id, recarregar);
   const [menu, setMenu] = useState(false);
@@ -96,7 +99,14 @@ function Topo({ c, recarregar, parar }: { c: CanalDetalhe; recarregar: () => voi
         </h1>
         <div className={s.topoMeta}>
           {c.handle || c.id}{c.acompanhado && ` · acompanhado desde ${dataCurta(c.acompanhado_desde, conta.tz)}`}
+          {c.conexao?.estado === "ativa" && <span title={`desde ${dataCurta(c.conexao.desde, conta.tz)}`}> · conectado ao YouTube</span>}
         </div>
+        {c.conexao?.estado === "vencida" && (
+          <div className={s.vencida}>
+            A conexão com o YouTube venceu.
+            <button type="button" onClick={conectar}>Conectar de novo</button>
+          </div>
+        )}
         {c.acompanhado && (
           <div className={s.modo}>
             <span className={s.modoRotulo}>
@@ -113,6 +123,7 @@ function Topo({ c, recarregar, parar }: { c: CanalDetalhe; recarregar: () => voi
       </div>
 
       <div className={s.topoAcoes}>
+        {c.conexao?.estado === "nenhuma" && <button type="button" className="botao-claro" onClick={conectar}>Conectar canal</button>}
         <a className="botao-claro" href={c.url} target="_blank" rel="noopener noreferrer">Abrir no YouTube <span aria-hidden>↗</span></a>
         {c.pode_gerenciar && (
           <div className={s.menuWrap} onKeyDown={e => { if (e.key === "Escape") setMenu(false); }}>
@@ -126,6 +137,9 @@ function Topo({ c, recarregar, parar }: { c: CanalDetalhe; recarregar: () => voi
                     {trocar}
                     <input type="file" accept="image/*" hidden onChange={e => { setMenu(false); onFoto(e); }} />
                   </label>
+                  {c.conexao && c.conexao.estado !== "nenhuma" && (
+                    <button type="button" role="menuitem" onClick={() => { setMenu(false); desconectar(); }}>Desconectar do YouTube</button>
+                  )}
                   {c.acompanhado && (
                     <button type="button" role="menuitem" className={s.menuPerigo} onClick={() => { setMenu(false); parar(); }}>Parar de acompanhar</button>
                   )}
@@ -343,6 +357,8 @@ export function CanalPagina() {
   const nav = useNavigate();
   const { dados: c, erro, recarregar } = useApi<CanalDetalhe>(`/canais/${id}`);
   const [parar, setParar] = useState(false);
+  const [conexao, setConexao] = useState<"conectar" | "desconectar" | null>(null);
+  const volta = useVoltaDoGoogle(c?.nome ?? null);
   useCrumbs(c ? [{ label: c.nome }] : []);
 
   if (erro) return <div className={s.pagina}><div className={s.conteudo}><div className={s.erroCaixa}>{erro.message}</div></div></div>;
@@ -352,7 +368,8 @@ export function CanalPagina() {
     // a chave troca o nó do esqueleto pelo da página: ela entra com a animação
     <div key="canal" className={s.pagina}>
       <div className={`${s.conteudo} cascata`}>
-        <Topo c={c} recarregar={recarregar} parar={() => setParar(true)} />
+        <Topo c={c} recarregar={recarregar} parar={() => setParar(true)}
+          conectar={() => setConexao("conectar")} desconectar={() => setConexao("desconectar")} />
         {c.lives.length === 0 ? (
           <div className={s.vazioCanal}>
             <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--s3)", border: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -375,6 +392,12 @@ export function CanalPagina() {
         )}
       </div>
       {parar && <PararModal canal={c} fechar={() => setParar(false)} parado={() => nav("/yt/canais")} />}
+      {(conexao === "conectar" || volta.falha) && (
+        <ConectarModal key={volta.falha} canal={c} falha={volta.falha ?? undefined} fechar={() => { setConexao(null); volta.limpar(); }} />
+      )}
+      {conexao === "desconectar" && (
+        <DesconectarModal canal={c} fechar={() => setConexao(null)} desconectado={() => { setConexao(null); recarregar(); }} />
+      )}
     </div>
   );
 }

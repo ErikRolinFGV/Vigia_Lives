@@ -164,6 +164,8 @@ abertas.
 O `.env` ganha sozinho um `SESSAO_SEGREDO` na primeira vez que alguém
 entra: é o que assina o cookie da sessão. Trocar esse valor só obriga todo
 mundo a entrar de novo (diferente do `PID_SALT`, que não pode mudar).
+A `CONEXAO_CHAVE` aparece na primeira vez que alguém conecta um canal: leve-a
+junto com o `.env`; sem ela, cada dono precisa conectar de novo.
 
 O link público de relatório (`/r/...`) continua abrindo sem login, como
 deve: ele só mostra números agregados.

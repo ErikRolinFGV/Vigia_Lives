@@ -16,7 +16,7 @@ que expira) tem um espaco proprio, mais o que o admin compartilhar com elas:
 
 O que se faz numa live (marcar para coleta, encerrar, descartar, publicar,
 gerar dossie) vale em toda live visivel. Configuracao do canal (modo de
-coleta, foto, parar de acompanhar) e marcar quando uma live mudou (dividir o
+coleta, foto, conexao com o YouTube, parar de acompanhar) e marcar quando uma live mudou (dividir o
 link em partes, que todo mundo que ve a live passa a ver) so em canal que
 ele mesmo adicionou. Ligar e pausar a Lively, Registro do sistema e contas:
 so o admin.
@@ -38,8 +38,11 @@ NOME_PLANO = {"gratuito": "Gratuito", "pesquisador": "Pesquisador", "empresarial
 
 SO_ADMIN = [("POST", re.compile(r"^/api/operacao/servico/")), ("GET", re.compile(r"^/api/operacao/eventos"))]
 CANAL = re.compile(r"^/api/canais/([^/]+)(/[^/]+)?$")
+# nao sao ids de canal: a busca de "Acompanhar canal", de qualquer conta. Sem isto
+# so o admin conseguia procurar um canal (corrigido em 29/12/2026)
+BUSCA = ("sugestoes", "previa")
 LIVE = re.compile(r"^/api/lives/([^/]+)(/.*)?$")
-GERENCIA = [("DELETE", None), ("PUT", "/modo"), ("PUT", "/foto")]
+GERENCIA = [("DELETE", None), ("PUT", "/modo"), ("PUT", "/foto"), ("POST", "/conexao"), ("DELETE", "/conexao")]
 # na live: a divisao do link vale para todas as contas que a veem (07/12/2026)
 GERENCIA_LIVE = [("PUT", "/divisao")]
 
@@ -121,7 +124,7 @@ def autorizar(con, conta, metodo, caminho, query, e=None):
         return 403, "Só o administrador faz isso."
 
     m = CANAL.match(caminho)
-    if m:
+    if m and m.group(1) not in BUSCA:
         canal_id, sub = m.group(1), m.group(2)
         if metodo in ("GET", "HEAD"):
             return None if e.canal_ou_parcial(canal_id) else (404, "canal não encontrado")

@@ -28,7 +28,7 @@ from starlette.concurrency import run_in_threadpool
 from collector import config, db, processo, registro
 
 from . import acessos, escopo
-from .routers import acesso, canais, comparar, fama, lives, marcados, operacao, relatorio, relatorios
+from .routers import acesso, canais, comparar, conexao, fama, lives, marcados, operacao, relatorio, relatorios
 
 app = FastAPI(title="Lively", docs_url="/api/docs", openapi_url="/api/openapi.json")
 log = registro.Registro("api")
@@ -80,6 +80,7 @@ async def exige_login(req: Request, seguir):
 app.include_router(acesso.router, prefix="/api")
 app.include_router(operacao.router, prefix="/api")
 app.include_router(canais.router, prefix="/api")
+app.include_router(conexao.router, prefix="/api")
 app.include_router(lives.router, prefix="/api")
 app.include_router(relatorio.router, prefix="/api")
 app.include_router(comparar.router, prefix="/api")
@@ -164,6 +165,22 @@ def _relatorios_do_mes():
         time.sleep(3600)
 
 
+def _conexoes():
+    """De hora em hora, confere os canais conectados que passaram um dia sem conferencia (api/conexao.py)."""
+    import time
+    from . import conexao as cx
+    while True:
+        try:
+            con = db.conectar(multithread=True)
+            try:
+                cx.conferir_todas(con)
+            finally:
+                con.close()
+        except Exception as e:  # noqa: BLE001 - tenta de novo na proxima hora
+            log.erro("a conferencia dos canais conectados falhou, tento de novo na proxima hora", e)
+        time.sleep(3600)
+
+
 def main():
     import threading
     import uvicorn
@@ -175,6 +192,7 @@ def main():
     processo.sem_economia()  # ligada pela tarefa do Windows, rodava 5x mais devagar
     threading.Thread(target=_aquecer, name="aquecer-fichas", daemon=True).start()
     threading.Thread(target=_relatorios_do_mes, name="relatorio-do-mes", daemon=True).start()
+    threading.Thread(target=_conexoes, name="canais-conectados", daemon=True).start()
     uvicorn.run("api.main:app", host=a.host, port=a.porta, reload=a.reload)
 
 

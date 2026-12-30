@@ -58,6 +58,7 @@ export function PararModal({ canal, fechar, parado }: { canal: Canal; fechar: ()
         <Item m="✓" tom="ok">As lives acompanhadas e os relatórios continuam disponíveis, inclusive os links publicados.</Item>
         {noAr && <Item m="×" tom="red">A Lively para de acompanhar a live no ar agora. O que já foi acompanhado fica salvo; o resto da transmissão não.</Item>}
         <Item m="×" tom="red">As próximas lives do canal não serão acompanhadas.</Item>
+        {canal.conexao && canal.conexao.estado !== "nenhuma" && <Item m="×" tom="red">O canal é desconectado do YouTube.</Item>}
       </div>
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>

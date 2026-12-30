@@ -361,9 +361,15 @@ def migrar(con):
     con.execute("""CREATE TABLE IF NOT EXISTS pagina_pronta (
         video_id TEXT NOT NULL, publica INTEGER NOT NULL, assinatura TEXT NOT NULL,
         dados BLOB NOT NULL, feita_em TEXT NOT NULL, PRIMARY KEY (video_id, publica))""")
+    # conectar o canal (api/conexao.py, 29/12/2026): a autorizacao do dono para
+    # ler o YouTube Analytics. `acesso` e o refresh token criptografado com a
+    # CONEXAO_CHAVE do .env; estado 'ativa' ou 'vencida' (pedir de novo)
+    con.execute("""CREATE TABLE IF NOT EXISTS conexao_canal (
+        canal_id TEXT PRIMARY KEY, usuario TEXT NOT NULL, acesso TEXT NOT NULL,
+        estado TEXT NOT NULL, conectado_em TEXT NOT NULL, conferido_em TEXT NOT NULL)""")
     # sobras apagadas em 23/12/2026: os comentarios do video gravado (sairam
-    # em 04/12) e as duas tabelas vazias do YouTube Analytics por OAuth, que
-    # nunca foram usadas (voltam com o "conectar canal", se ele vier)
+    # em 04/12) e as duas tabelas vazias do YouTube Analytics, que nunca foram
+    # usadas
     for t in ("comentario_top", "analytics_retencao", "analytics_dimensao"):
         con.execute(f"DROP TABLE IF EXISTS {t}")
     con.commit()

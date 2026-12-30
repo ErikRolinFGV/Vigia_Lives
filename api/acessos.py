@@ -400,6 +400,9 @@ def passar(con, usuario, ref):
         raise ValueError(f"'{usuario}' já usa os {limite} canais do plano")
     con.execute("UPDATE canal SET dono = ? WHERE canal_id = ?", (u["usuario"], c["canal_id"]))
     con.commit()
+    # a autorizacao do YouTube foi dada a conta de antes: a nova conecta a dela
+    from . import conexao
+    conexao.desconectar(con, c["canal_id"])
     return c
 
 

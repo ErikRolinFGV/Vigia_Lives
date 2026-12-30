@@ -26,6 +26,8 @@ api = [
     "fastapi>=0.115",
     "uvicorn>=0.32",
     "python-multipart>=0.0.12",
+    # criptografa o acesso dos canais conectados (api/conexao.py)
+    "cryptography>=43",
 ]
 # A Fama, assistente de IA da plataforma (api/fama.py), e a analise com LLM.
 # Sem este extra a API sobe normalmente e a Fama fica desligada:

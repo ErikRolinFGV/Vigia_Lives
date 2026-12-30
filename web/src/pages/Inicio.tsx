@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useApi } from "../api/client";
-import type { Agenda, ItemAgenda, ListaCanais, MesItem, Plano, RelatorioItem } from "../api/types";
+import type { Agenda, Canal, ItemAgenda, ListaCanais, MesItem, Plano, RelatorioItem } from "../api/types";
 import { useCrumbs, useShell } from "../components/AppLayout";
 import { BotaoColetar } from "../components/Coleta";
 import { LinkModal } from "../components/ModaisCanal";
 import { AcompanharModal } from "../components/AcompanharCanal";
+import { ConectarModal } from "../components/ConectarCanal";
 import { diaCapacidade, horaAprox, pctDia, renovaAs, rotuloDia, situacaoDia, usoDaLive } from "../components/Capacidade";
 import { avisarCreditos } from "../components/Creditos";
 import { CHIP, chipDa } from "../lib/estados";
@@ -112,6 +113,7 @@ export function Inicio() {
   const meses = useApi<{ relatorios: MesItem[] }>(temFama ? "/relatorios-mes" : null);
   const mesNovo = meses.dados?.relatorios.find(x => !x.visto);
   const [add, setAdd] = useState(false);
+  const [reconectar, setReconectar] = useState<Canal | null>(null);
   const [porLink, setPorLink] = useState(false);
   const [gerando, setGerando] = useState("");
   const [erroRel, setErroRel] = useState<{ id: string; msg: string } | null>(null);
@@ -186,6 +188,14 @@ export function Inicio() {
           {admin && <button type="button" className="botao-escuro" onClick={abrirServico}>Ligar</button>}
         </section>
       )}
+
+      {canais.filter(c => c.conexao?.estado === "vencida").map(c => (
+        <section key={c.id} className={`${s.cartao} ${h.pausa}`}>
+          <i className={h.pontoAmb} />
+          <span><b>A conexão de {c.nome} com o YouTube venceu.</b></span>
+          <button type="button" className="botao-escuro" onClick={() => setReconectar(c)}>Conectar de novo</button>
+        </section>
+      ))}
 
       {mesNovo && (
         <section className={`${s.cartao} ${h.pausa}`} aria-label="Relatório do mês">
@@ -298,6 +308,7 @@ export function Inicio() {
 
       {porLink && <LinkModal fechar={() => setPorLink(false)} marcada={id => { setPorLink(false); nav(`/yt/lives/${id}`); }} />}
       {add && <AcompanharModal fechar={() => setAdd(false)} adicionado={recarregar} />}
+      {reconectar && <ConectarModal canal={reconectar} fechar={() => setReconectar(null)} />}
     </div>
   );
 }

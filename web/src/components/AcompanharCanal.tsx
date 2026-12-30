@@ -14,6 +14,7 @@ import { apelido } from "../lib/format";
 import { Erro } from "./basicos";
 import { avisarCapacidade } from "./Capacidade";
 import { CanalAvatar } from "./CanalFoto";
+import { ConectarModal } from "./ConectarCanal";
 import { Item } from "./ModaisCanal";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
 import u from "./ui.module.css";
@@ -51,6 +52,7 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [canal, setCanal] = useState<CanalDetalhe | null>(null);
+  const [conectando, setConectando] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const pedido = useRef("");
 
@@ -115,6 +117,7 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
   };
 
   // ------------------------------------------------------------ 3. pronto
+  if (etapa === "pronto" && canal && conectando) return <ConectarModal canal={canal} fechar={fechar} />;
   if (etapa === "pronto" && canal) {
     const prox = canal.proxima;
     const nAg = canal.lives.filter(l => l.estado === "agendada").length;
@@ -137,6 +140,12 @@ export function AcompanharModal({ fechar, adicionado }: { fechar: () => void; ad
             ? `${nAg} ${nAg === 1 ? "live marcada" : "lives marcadas"}. A próxima é ${apelido(prox.titulo, 60)}.`
             : "Nenhuma live marcada por enquanto. A Lively continua olhando a agenda."}
         </div>
+        {canal.conexao?.estado === "nenhuma" && (
+          <div className={s.seuCanal}>
+            <span><b>Este canal é seu?</b> Conecte para liberar os dados que só o dono vê.</span>
+            <button type="button" className="botao-claro" onClick={() => setConectando(true)}>Conectar canal</button>
+          </div>
+        )}
         <div className={s.botoes}>
           <button type="button" style={btnCancelar} onClick={() => { fechar(); nav(`/yt/canais/${canal.id}`); }}>Abrir canal</button>
           <button type="button" style={btnAcao(true)} onClick={fechar}>Entendi</button>

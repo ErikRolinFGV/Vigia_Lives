@@ -53,6 +53,7 @@
             { "termo": "Todas as lives / Só as que eu marcar", "chave": "modo", "texto": "O modo de cada canal. No segundo, só entram as lives que você ligar em \"Acompanhar\", na Agenda." },
             { "termo": "Canais do plano", "chave": "plano", "texto": "Quantos canais você acompanha ao mesmo tempo. Parar de acompanhar um canal libera o lugar na hora, e as lives dele continuam no Acervo." },
             { "termo": "Acompanhar uma live pelo link", "texto": "Só aquela live, de qualquer canal, sem ocupar lugar no plano." },
+            { "termo": "Conectar canal", "planos": ["empresarial"], "texto": "Para o dono do canal. Na página do canal, \"Conectar canal\" abre o Google; entre com a conta dona e autorize a leitura. A Lively só lê, e você desconecta quando quiser em \"⋯ › Desconectar do YouTube\"." },
             { "termo": "Canal compartilhado", "se": "compartilhado", "texto": "Um canal que a equipe da Lively abriu para você. Você vê e marca as lives; o modo do canal fica com quem o adicionou." }
           ]
         }

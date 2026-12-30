@@ -4,6 +4,7 @@ import { useApi } from "../api/client";
 import type { Canal, ListaCanais } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { CanalAvatar, useTrocarFoto } from "../components/CanalFoto";
+import { useAvisoDaVolta } from "../components/ConectarCanal";
 import { PararModal } from "../components/ModaisCanal";
 import { AcompanharModal } from "../components/AcompanharCanal";
 import { dataHora, falta, ha, nomeLive } from "../lib/format";
@@ -74,6 +75,8 @@ function CardCanal({ c, abrir, parar, recarregar }: { c: Canal; abrir: () => voi
           <div className={s.nome}>{c.nome}</div>
           <div className={s.handle}>{c.handle || c.id}</div>
           <div style={{ fontSize: 12, color: "var(--ink3)", marginTop: 3 }}>{c.modo_coleta === "escolhidas" ? "acompanha só as lives marcadas" : "acompanha todas as lives"}</div>
+          {c.conexao?.estado === "ativa" && <div style={{ fontSize: 12, color: "var(--ink3)", marginTop: 3 }}>conectado ao YouTube</div>}
+          {c.conexao?.estado === "vencida" && <div style={{ fontSize: 12, color: "var(--ambInk)", marginTop: 3 }}>conexão com o YouTube vencida</div>}
           {/* de quem é o canal: o visitante vê o que foi compartilhado; o admin, o que cada conta adicionou */}
           {c.compartilhado && <div style={{ fontSize: 12, color: "var(--ink3)", marginTop: 3 }}>compartilhado com você</div>}
           {admin && c.dono && <div style={{ fontSize: 12, color: "var(--ink3)", marginTop: 3 }}>adicionado por {c.dono}</div>}
@@ -105,6 +108,7 @@ export function rotaLive(l: { id: string }) {
 
 export function Canais() {
   useCrumbs([]);
+  useAvisoDaVolta();
   const nav = useNavigate();
   const saude = useSaude();
   const lista = useApi<ListaCanais>("/canais");

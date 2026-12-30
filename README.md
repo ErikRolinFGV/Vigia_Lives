@@ -110,6 +110,14 @@ conta (`python -m api.acessos email SEU_NOME voce@gmail.com`, ou
 a passo do Google Cloud está em `api/google.py`. O login com Google só
 identifica a pessoa: não dá acesso a dados do YouTube.
 
+**Conectar o canal** é outra autorização, no plano Empresarial (e para o
+admin): o dono do canal deixa a Lively ler o YouTube Analytics dele, só
+leitura. Usa a mesma credencial, com a YouTube Analytics API ativada e mais
+um URI de redirecionamento (`/api/auth/youtube/retorno`); o passo a passo
+está em `api/conexao.py`. O acesso fica criptografado no banco, com a
+`CONEXAO_CHAVE` do `.env`. Testes, com o Google simulado:
+`python -m unittest tests.test_conexao`.
+
 A **Fama** é a assistente de IA da Lively, no plano Empresarial (e para o
 admin). O botão "Perguntar à Fama" fica em todas as telas: a pessoa escolhe
 até 4 lives e pergunta, ou tira dúvidas sobre o app. Ela roda dentro da API

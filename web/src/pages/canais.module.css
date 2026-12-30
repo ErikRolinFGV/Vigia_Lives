@@ -85,7 +85,8 @@ a.botaoLinha:hover { color: var(--ink); border-color: var(--lineH); }
 
 
 /* página do canal (repaginada em 25/12/2026): topo, o canal num relance, a live típica e as lives por mês */
-.topo { padding: 28px 0 20px; display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
+/* acima dos cartões: a animação de entrada deles cobria o menu "⋯" */
+.topo { position: relative; z-index: 5; padding: 28px 0 20px; display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
 .foto { position: relative; flex: 0 0 auto; border-radius: 50%; display: block; }
 label.foto { cursor: pointer; }
 .fotoAcao {
@@ -101,6 +102,11 @@ label.foto:hover .fotoAcao, label.foto:focus-within .fotoAcao { opacity: 1; }
 }
 .aoVivo i, .pontoVermelho { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: onda 1.8s ease-out infinite; flex: 0 0 auto; }
 .topoMeta { font-size: 13.5px; color: var(--ink3); }
+.vencida { font-size: 13px; color: var(--ambInk); margin-top: 6px; }
+.vencida button {
+  background: none; border: 0; padding: 0; margin-left: 6px; font: inherit; font-weight: 600; color: var(--ink);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
 .modo { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 .modoRotulo { display: inline-flex; align-items: center; gap: 6px; min-height: 37px; font-size: 13px; color: var(--ink3); }
 .nota { font-size: 13px; color: var(--ink3); margin-top: 6px; max-width: 62ch; text-wrap: pretty; }

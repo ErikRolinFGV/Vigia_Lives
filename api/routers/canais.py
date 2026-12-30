@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from collector import config, db, acompanhamento, yt
 
-from .. import ficha
+from .. import conexao as cx, ficha
 from ..deps import LIMITE_SLOTS, conexao, escopo
 from ..escopo import Escopo
 from ..transmissoes import lives_do_canal, mesmo_conteudo, outro_link, resumo_live, vai_coletar
@@ -126,6 +126,7 @@ def _visao_canal(con, c, e: Escopo):
         "cobertura_media": round(sum(cobs) / len(cobs), 1) if cobs else None,
         "pico": max(picos) if picos else None,
         "lives": _com_outro_link([resumo_live(l) for l in lives]),
+        "conexao": cx.visao(con, c, e),
         **e.marcas(c["canal_id"], c["dono"]),
     }
     return v
@@ -355,6 +356,7 @@ def acompanhar(corpo: NovoCanal, con: sqlite3.Connection = Depends(conexao), e: 
 def parar(canal_id: str, con: sqlite3.Connection = Depends(conexao)):
     _canal_ou_404(con, canal_id)
     acompanhamento.parar(con, canal_id)
+    cx.desconectar(con, canal_id)
 
 
 class Modo(BaseModel):
