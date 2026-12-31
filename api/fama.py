@@ -332,6 +332,8 @@ def ferramentas(e: Escopo):
             ini = inicio(con, video_id)
             links = {r["offset_segundos"]: r["url_timestamp"] for r in con.execute(
                 "SELECT offset_segundos, url_timestamp FROM momento WHERE video_id = ?", (video_id,))}
+            # a queda e contada sobre a serie (secoes.quedas), sem linha na tabela
+            no_video = trechos.inicio_no_video(con, video_id)
             l = con.execute("SELECT duracao_segundos, coleta_fim FROM live WHERE video_id = ?", (video_id,)).fetchone()
         rec = m["recordes"]
         # os mesmos picos e quedas que a pagina e o Acervo contam (api/secoes.py), nao cada minuto marcado
@@ -344,7 +346,8 @@ def ferramentas(e: Escopo):
             "recordes": {k: (v | {"hora": _hora(ini, v["t"])}) if v else None for k, v in rec.items()},
             "momentos": [{"hora": _hora(ini, x["t"]), "tempo": _tempo(x["t"]), "tipo": x["tipo"],
                           "intensidade": x["magnitude"], "msgs": x["msgs"], "vezes_a_mediana": x["vezes_mediana"],
-                          "espectadores": x["espectadores"], "palavras": x["palavras"], "link": links.get(x["t"])}
+                          "espectadores": x["espectadores"], "palavras": x["palavras"],
+                          "link": links.get(x["t"]) or trechos.link_youtube(video_id, x["t"], no_video)}
                          for x in contam],
         })
 

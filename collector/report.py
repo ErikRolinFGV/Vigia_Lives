@@ -199,6 +199,8 @@ def momentos_da_serie(linhas):
                 )
 
     # quedas de audiencia: perda de mais de 15% em relacao ao bucket anterior
+    # (so para o relatorio .md daqui: o app conta as quedas dele, numa janela
+    # de 3 minutos, em api/secoes.quedas, 30/12/2026)
     for a, b in zip(linhas, linhas[1:]):
         ea, eb = a["espectadores_medio"], b["espectadores_medio"]
         if ea and eb and eb < ea * 0.85:

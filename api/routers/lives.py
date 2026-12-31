@@ -164,11 +164,13 @@ def _contar_momentos(con, video_id, l):
         # coleta aberta: a tabela so enche quando ela fecha; a conta e feita agora
         ini = trechos.inicio_no_video(con, video_id)
         rows = [m | {"url": trechos.link_youtube(video_id, m["t"], ini)} for m in momentos_no_ar(con, video_id)]
-    if not rows:
-        return []
     fim = l["duracao_segundos"] if l["coleta_fim"] else None
-    picos = secoes.reacoes(secoes.com_vezes([x for x in rows if x["tipo"] == "pico_chat"], serie(con, video_id)))
-    quedas = [x for x in rows if x["tipo"] == "queda_audiencia" and secoes.queda_conta(x, fim=fim)]
+    s = serie(con, video_id)
+    picos = secoes.reacoes(secoes.com_vezes([x for x in rows if x["tipo"] == "pico_chat"], s))
+    # as quedas pela regra da pagina, sobre a serie (as da tabela nao)
+    ini = trechos.inicio_no_video(con, video_id)
+    quedas = [q | {"tipo": "queda_audiencia", "url": trechos.link_youtube(video_id, q["t"], ini)}
+              for q in secoes.quedas(s, fim) if secoes.queda_conta(q, fim=fim)]
     return sorted(({k: x[k] for k in ("t", "tipo", "magnitude", "url")} for x in picos + quedas), key=lambda x: x["t"])
 
 

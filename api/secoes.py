@@ -190,6 +190,17 @@ QUEDA_MIN_DO_PICO = 0.2
 # nem nos 2 ultimos minutos da live ou da parte (26/12/2026): e a transmissao
 # encerrando ou a troca de parte, 19 das 54 quedas mostradas nas 158 lives
 QUEDA_ANTES_DO_FIM_S = 120
+# a queda (30/12/2026): perder QUEDA_LIMIAR em ate QUEDA_JANELA leituras (uma
+# por minuto), contra a mais alta delas. So contra o minuto anterior, ficava de
+# fora a saida que o numero do YouTube mostra em 2 ou 3 leituras: o intervalo
+# do Ipswich x Chelsea caiu 20% em 3 min (8,7% e 9,5% por minuto) e nao virou
+# momento. Nas 200 paginas, 33 tinham queda; com a janela, 62
+QUEDA_LIMIAR = 0.15
+QUEDA_JANELA = 3
+# a parte que ja comeca so caindo e o publico do jogo da parte de antes indo
+# embora (3 quedas assim, todas em 0:02 ou 0:03): como o recorde herdado
+# (pilares.selecionar_momentos), nao e momento dela
+QUEDA_HERDADA = 0.05
 
 
 def mediana_mpm(s):
@@ -238,6 +249,62 @@ def queda_conta(x, pico=None, fim=None):
     return not pico or esp is None or esp >= QUEDA_MIN_DO_PICO * pico
 
 
+def quedas(s, fim=None):
+    """
+    As quedas de audiencia da serie da pagina: [{t, magnitude, espectadores}].
+    Os minutos seguidos que passam do limiar sao uma queda so, do ponto mais
+    alto antes dela ao mais baixo dentro dela: `t` e o minuto em que comecou a
+    cair, `espectadores` quantos ficaram. A referencia so depois dos 2
+    primeiros minutos; com `fim` (a coleta fechada), os 2 ultimos ficam fora
+    da conta, para o encerramento nao inflar a queda de antes. Se e momento,
+    queda_conta diz depois. A queda gravada na tabela momento (a do coletor,
+    minuto contra minuto) nao e lida.
+    """
+    if not s or not s["esp"]:
+        return []
+    t, e = s["t"], s["esp"]
+    # o fim e o da live ou o da ultima leitura, o que vier antes (a coleta
+    # que perdeu a audiencia no meio nao marca queda no fim das leituras)
+    ate = min(fim, t[-1] + 60) - QUEDA_ANTES_DO_FIM_S if fim else None
+    # a saida herdada: com a primeira leitura no comeco da pagina, os minutos
+    # do comeco em que a audiencia so caiu (e ja caiu QUEDA_HERDADA)
+    herdada_ate = -1
+    k0 = next((k for k, x in enumerate(e) if x), None)
+    if k0 is not None and t[k0] <= QUEDA_DEPOIS_S:
+        ult = k0
+        for k in range(k0 + 1, len(e)):
+            if e[k]:
+                if e[k] > e[ult]:
+                    break
+                ult = k
+        if e[ult] <= e[k0] * (1 - QUEDA_HERDADA):
+            herdada_ate = ult
+    out, atual, ult = [], None, None
+    for i in range(1, len(t)):
+        if not e[i] or (ate is not None and t[i] >= ate):
+            continue
+        antes = [(e[j], -j) for j in range(max(0, i - QUEDA_JANELA), i) if e[j] and t[j] >= QUEDA_DEPOIS_S]
+        if not antes:
+            continue
+        ref, j = max(antes)
+        j = -j
+        if e[i] >= ref * (1 - QUEDA_LIMIAR):
+            continue
+        if atual and i - ult <= 2:
+            # a mesma queda, seguindo
+            if e[i] < atual["espectadores"]:
+                atual["espectadores"] = e[i]
+                atual["magnitude"] = (atual["_ref"] - e[i]) / atual["_ref"]
+            ult = i
+            continue
+        if j <= herdada_ate:
+            continue
+        atual = {"t": t[j + 1], "magnitude": (ref - e[i]) / ref, "espectadores": e[i], "_ref": ref}
+        out.append(atual)
+        ult = i
+    return [{"t": x["t"], "magnitude": x["magnitude"], "espectadores": x["espectadores"]} for x in out]
+
+
 def momentos(con, video_id, versao):
     s = serie_live(con, video_id)
     rows = _chat(con, video_id)
@@ -271,11 +338,19 @@ def momentos(con, video_id, versao):
             recordes["apoio"] = {"valor_brl": round(por_janela[ini], 2), "t": ini, "t_fim": ini + JANELA5}
 
     total_global = Counter(T.sem_acento(p) for r in rows if r["texto"] for p in T.palavras(r["texto"]))
+    # as quedas pela regra de cima, sobre a serie da pagina; as da tabela nao
+    l = con.execute("SELECT coleta_fim, duracao_segundos FROM live WHERE video_id=?", (video_id,)).fetchone()
+    fim = l["duracao_segundos"] if l and l["coleta_fim"] else None
+    marcas = [dict(x) for x in linhas if x["tipo"] != "queda_audiencia"]
+    marcas += [{"t": q["t"], "tipo": "queda_audiencia", "magnitude": q["magnitude"], "ficaram": q["espectadores"]}
+               for q in quedas(s, fim)]
+    marcas.sort(key=lambda x: x["t"])
+
     lista = []
-    for m in com_vezes([dict(x) for x in linhas], s):
+    for m in com_vezes(marcas, s):
         i = no_minuto(s, m["t"])
-        esp = None
-        if s and i is not None:
+        esp = m.get("ficaram")
+        if esp is None and s and i is not None:
             for d in range(6):
                 for k in (i - d, i + d):
                     if 0 <= k < len(s["esp"]) and s["esp"][k] is not None:
