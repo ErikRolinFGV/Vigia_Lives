@@ -30,6 +30,9 @@ export type LiveResumo = {
   coletado: Coletado;               // e quando
   acompanhada: number | null;       // % da transmissão inteira que a janela cobriu
   pico: number | null;
+  // parte que começou com o público da anterior e não passou disso: no lugar do pico, que ela não tem
+  recebeu: number | null;
+  tipo: TipoLive;
   mensagens: number;
   detectada_em: string | null;
   ao_vivo: boolean;   // no ar segundo o YouTube; com estado "perdida", sem coletor
@@ -105,10 +108,16 @@ export type Canal = {
   conexao?: { estado: "nenhuma" | "ativa" | "vencida"; desde: string | null } | null;
 };
 
-// tipica: a mediana das lives acompanhadas inteiras do canal (null com menos de 5)
+/** O tipo da live, lido do título (api/tipos.py). */
+export type TipoLive = "jogo" | "esporte" | "programa" | "reprise" | "som_ambiente";
+
+export type Tipica = { n: number; tipo: TipoLive | null; medianas: Record<"pico" | "media" | "pessoas" | "mpm" | "duracao", number | null> };
+
+// tipica: a mediana das lives acompanhadas inteiras do canal (null com menos de 5): a do tipo
+// principal e, em `tipos`, a de cada tipo com 5 lives ou mais (vazio em canal de um tipo só)
 export type CanalDetalhe = Canal & {
   lives: LiveResumo[];
-  tipica: { n: number; medianas: Record<"pico" | "media" | "pessoas" | "mpm" | "duracao", number | null> } | null;
+  tipica: (Tipica & { tipos: Tipica[] }) | null;
 };
 
 /** Um canal do YouTube na busca de "Acompanhar canal" (e na confirmação). */
@@ -201,8 +210,8 @@ export type EnquetePilar = { t: number | null; pergunta: string | null; votos: n
 export type MudouPilar = {
   inicio: string; link_inteiro: boolean;
   partes: { id: string; n: number; titulo: string; inicio: string; fim: string | null; duracao_s: number | null;
-            pico: number | null; media: number | null; mpm: number | null; pessoas: number | null;
-            coletada: boolean; atual: boolean; nomeada: boolean }[];
+            pico: number | null; recebeu: number | null; media: number | null; mpm: number | null; pessoas: number | null;
+            coletada: boolean; no_ar: boolean; atual: boolean; nomeada: boolean }[];
   cortes: { t: number; de: string; para: string; antes: number | null; depois: number | null }[];
   /** a curva do link inteiro, só na página de um trecho */
   serie: { t: number[]; esp: (number | null)[] } | null;
@@ -214,6 +223,8 @@ export type Pilares = {
   inicio: string | null;
   audiencia: {
     pico: number | null; pico_t: number | null; media: number | null;
+    // parte que começou com o público da anterior: no lugar do pico; ficaram em %, depois de ficaram_min
+    recebeu: number | null; ficaram: number | null; ficaram_min: number | null;
     ao_fim: number | null; ao_fim_t: number | null; atraso_s: number | null; duracao_s: number | null;
   };
   conversa: {
@@ -240,6 +251,8 @@ export type Pilares = {
     curtidas: number | null; comentarios: number | null;
     mudancas: { t: number | null; tipo: string; depois_da_live: boolean }[];
     video_inteiro: boolean;
+    // a parte do vídeo que mostra as visualizações no topo, quando não é esta
+    contadas_em: { id: string; titulo: string | null } | null;
   };
   /** está no Comparar (coleta encerrada, não descartada, não um link inteiro dividido) */
   comparavel: boolean;
@@ -376,7 +389,7 @@ export type RelatorioPublico = {
 // ---- ficha de métricas e comparação entre lives (api/ficha.py)
 
 export type FormatoMetrica = "int" | "dec1" | "pct" | "pct1" | "pct2" | "x" | "brl" | "dur";
-/** total: fora do ranking em coleta parcial · video: fora em trecho · contexto: não ranqueia */
+/** total: fora do ranking em coleta parcial · video: só na parte principal do vídeo · contexto: não ranqueia */
 export type EscopoMetrica = "total" | "taxa" | "video" | "contexto";
 export type MetricaDef = { chave: string; grupo: string; rotulo: string; formato: FormatoMetrica; escopo: EscopoMetrica; descricao: string };
 
@@ -391,11 +404,15 @@ export type Ficha = {
   estado: EstadoLive;
   categoria_id: string | null;
   categoria: string | null;
+  tipo: TipoLive;
   parcial: boolean;   // acompanhou menos de 90% da transmissão
   curta: boolean;     // coleta com menos de 15 min: fora de todo ranking
   trecho: boolean;    // trecho de um vídeo que carregou mais de uma transmissão
   trecho_n: number | null;
   link: { comecou_como: string | null; inicio: string | null } | null;  // só em trecho
+  // a parte que leva as visualizações do vídeo (a de maior audiência), quando não é esta
+  views_em: { id: string; titulo: string | null } | null;
+  ficaram_min: number | null;   // os minutos de valores.ficaram
   valores: Record<string, number | null>;
 };
 
@@ -458,7 +475,9 @@ export type Relatorio = {
          inicio: string | null; fim: string | null; duracao_s: number | null; trecho: boolean; parcial: boolean; url: string };
   kpis: { pico: number | null; media: number | null; mensagens: number | null; pessoas: number | null;
           mpm: number | null; acompanhada: number | null; uma_vez_pct: number | null; sem_leitura_min: number | null;
-          views_24h?: number | null };   // relatórios desde 08/12/2026
+          views_24h?: number | null;     // relatórios desde 08/12/2026
+          // só na parte que começou com o público da anterior (desde 30/12/2026)
+          recebeu_da_parte_anterior?: number; ficaram_pct?: number | null; ficaram_depois_de_min?: number | null };
   serie: { t: number[]; esp: (number | null)[]; mpm: number[] } | null;
   quedas_t: number[]; picos_t: number[];
   chat: { disponivel: boolean; tom: { positivo: number; neutro: number; negativo: number } | null; perguntas_pct: number | null;
@@ -479,7 +498,7 @@ export type Relatorio = {
 export type RelatorioMudou = {
   parte: number;
   partes: { n: number; nome: string; atual: boolean; inicio: string; fim: string | null; duracao_s: number | null;
-            pico: number | null; media: number | null; mpm: number | null; pessoas: number | null; coletada: boolean }[];
+            pico: number | null; recebeu_da_parte_anterior?: number; media: number | null; mpm: number | null; pessoas: number | null; coletada: boolean }[];
   trocas: { hora: string; de: string; para: string; antes: number | null; depois: number | null; depois_pct: number | null;
             lado: "comecou" | "terminou" }[];
 };
@@ -488,7 +507,9 @@ export type RelatorioItem = { id: number; video_id: string; nome: string; canal:
 // ---- Relatório do mês (api/relatorio_mes.py, 09/12/2026): chega sozinho no dia 1º, um por conta
 export type MesItem = { mes: string; rotulo: string; criado_em: string; visto: boolean; canais: string[]; lives: number };
 type Medianas = Record<"pico" | "media" | "mpm" | "pessoas" | "views_24h", number | null>;
-export type MesLive = { id: string; nome: string; data: string; relatorio_id: number | null } & Medianas;
+// tipo, parcial, acompanhada e recebeu: relatórios desde 30/12/2026 (antes, a parcial era só um nome em `parciais`)
+export type MesLive = { id: string; nome: string; data: string; relatorio_id: number | null; tipo?: TipoLive; parcial?: boolean;
+  acompanhada?: number | null; recebeu?: number | null; ficaram?: number | null; ficaram_min?: number | null } & Medianas;
 export type MesMomento = {
   video_id: string; live: string; data: string; t: number; hora: string; msgs: number; vezes: number | null;
   palavras: string[]; link: string; assunto?: string;
@@ -498,13 +519,17 @@ export type MesCanal = {
   /** dd/mm, só quando a conta passou a acompanhar o canal dentro do mês */
   desde: string | null;
   n: number; n_inteiras: number; horas: number; medianas: Medianas;
+  /** o tipo das lives da mediana, quantas são e como a tela a chama ("jogo típico"); relatórios desde 30/12/2026 */
+  tipo?: TipoLive | null; n_tipica?: number; tipica?: string;
+  por_tipo?: { tipo: TipoLive; nome: string; n: number; medianas: Medianas }[];
   /** com MIN_LIVES lives inteiras a Lively conclui; com elas também no mês anterior, compara */
   conclusivo: boolean; comparavel: boolean;
   anterior: { n: number; medianas: Medianas } | null;
   dif: Partial<Record<keyof Medianas, number>>;
   selo: { tom: "acima" | "abaixo" | "na" | "misto"; rotulo: string } | null;
   lives: MesLive[]; parciais: { id: string; nome: string; data: string }[];
-  competicoes: { nome: string; n: number; pico: number | null; mpm: number | null; pessoas: number | null; lives: string[] }[];
+  competicoes: { nome: string; n: number; pico: number | null; mpm: number | null; pessoas: number | null; lives: string[];
+    /** algum jogo foi acompanhado em parte: o pico é "pelo menos" */ pelo_menos?: boolean }[];
   momentos: MesMomento[]; palavras: { p: string; n: number }[];
 };
 export type RelatorioMes = {

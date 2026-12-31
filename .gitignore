@@ -18,3 +18,6 @@ node_modules/
 web/dist/
 uploads/
 *.tsbuildinfo
+
+# notas internas (a lista de pontos a melhorar)
+docs/pontos_a_melhorar.md

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 from collector import report, yt
 
-from . import trechos
+from . import tipos, trechos
 
 # Abaixo disso a coleta e PARCIAL: ficou um buraco que o relatorio precisa
 # declarar. Acima, COLETADA.
@@ -241,8 +241,13 @@ def _partes(con, l):
         d = medir(con, trechos.linha_trecho(l, t, len(ts)))
         lo = f"offset_segundos >= {d['_ini']}" if d["_trecho"] > 1 else "1"
         hi = f"offset_segundos < {d['_fim']}" if d["_fim"] is not None else "1"
-        d["pico"] = con.execute(f"SELECT MAX(espectadores) FROM main.snapshot_audiencia WHERE video_id=? AND {lo} AND {hi}",
-                                (l["video_id"],)).fetchone()[0]
+        lidas = [tuple(r) for r in con.execute(
+            f"""SELECT offset_segundos - {d['_ini']}, espectadores FROM main.snapshot_audiencia
+                WHERE video_id=? AND espectadores IS NOT NULL AND {lo} AND {hi} ORDER BY offset_segundos""", (l["video_id"],))]
+        # a parte que so recebeu publico da anterior nao tem pico proprio (trechos.heranca)
+        h = trechos.heranca(lidas) if d["_trecho"] > 1 else None
+        d["pico"] = None if h else max((v for _, v in lidas), default=None)
+        d["recebeu"] = h["recebeu"] if h else None
         d["n_msgs"] = con.execute(f"SELECT COUNT(*) FROM main.mensagem WHERE video_id=? AND {lo} AND {hi}",
                                   (l["video_id"],)).fetchone()[0]
         out.append(d)
@@ -439,6 +444,9 @@ def resumo_live(d):
         "coletado": d.get("_coletado"),
         "acompanhada": acompanhada_pct(d),
         "pico": d["pico"],
+        # parte que comecou com o publico da anterior e so caiu: no lugar do pico
+        "recebeu": d.get("recebeu"),
+        "tipo": tipos.tipo(d["titulo"]),
         "mensagens": d["n_msgs"],
         "detectada_em": d["detectada_em"],
         # o YouTube diz que esta no ar; com estado != no_ar, ninguem coleta

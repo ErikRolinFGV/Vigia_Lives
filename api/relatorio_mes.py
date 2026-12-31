@@ -13,6 +13,11 @@ Decisoes do Erik (09/12/2026):
   - so no plano Empresarial (a Fama escreve o topo); o admin gera para testar;
     nao gasta creditos; fica no app (o e-mail vem com o dominio, na Magalu);
   - entre meses, so medianas por live: o total de um mes incompleto engana;
+  - (30/12/2026) as medianas sao do tipo principal do canal (o jogo, na
+    CazeTV) e a tabela "Por tipo de live" traz os outros: jogo, reprise e som
+    ambiente juntos nao descreviam nenhum deles. A live acompanhada em parte
+    entra no ranking e nas competicoes com "pelo menos" (os seis maiores jogos
+    de dezembro ficavam de fora), mas nao na mediana do canal;
   - canal com menos de MIN_LIVES lives inteiras no mes aparece com as lives e
     os numeros, sem comparacao com o mes anterior e sem conclusao da Fama.
     FRAQUEZA conhecida: um canal de 4 lives por mes nunca recebe conclusao;
@@ -33,14 +38,15 @@ from datetime import datetime, timezone
 
 from collector import db, yt
 
-from . import acessos, fama, pilares, texto
+from . import acessos, fama, pilares, texto, tipos
 from . import relatorios as R
+from . import trechos
 from .escopo import Escopo
 from .fama import BRT, FamaErro, _hora, _rotulo
 
 # lives inteiras no mes para a Lively tirar conclusao sobre o canal (e no mes anterior, para comparar)
-MIN_LIVES = 5
-# jogos inteiros de uma competicao no mes para ela ganhar uma linha
+MIN_LIVES = tipos.MIN_TIPICA
+# jogos de uma competicao no mes para ela ganhar uma linha
 MIN_COMPETICAO = R.MIN_PARECIDAS
 # os maiores momentos do mes, um por live
 N_MOMENTOS = 5
@@ -144,11 +150,22 @@ def _desde(con, usuario, canal_id):
     return r[0] if r and r[0] else None
 
 
+def _pela_audiencia(f):
+    """Do maior pico para o menor; a parte que so recebeu publico da anterior nao tem pico e vai para o fim."""
+    v = f["valores"]
+    return (v.get("pico") is None, -(v.get("pico") or 0), -(v.get("recebeu") or 0))
+
+
 def _competicoes(fs):
-    """As competicoes com MIN_COMPETICAO jogos inteiros no mes, pela mediana de pico. So descreve."""
+    """
+    As competicoes com MIN_COMPETICAO jogos no mes, pela mediana de pico. So
+    descreve. O jogo acompanhado em parte conta: o pico dele e "pelo menos" o
+    lido, entao a mediana tambem ("pelo_menos"); sem ele, o Mundial de Clubes,
+    com os tres jogos maiores de dezembro, nao aparecia (30/12/2026).
+    """
     grupos = defaultdict(list)
     for f in fs:
-        c = R._competicao(f["titulo"]) if R._tipo(f) == "jogo" else None
+        c = R._competicao(f["titulo"]) if f["tipo"] == "jogo" else None
         if c:
             grupos[c].append(f)
     out = []
@@ -157,7 +174,8 @@ def _competicoes(fs):
             continue
         med = _medianas(xs)
         out.append({"nome": R._bonita(c), "n": len(xs), "pico": med["pico"], "mpm": med["mpm"], "pessoas": med["pessoas"],
-                    "lives": [_rotulo(x) for x in sorted(xs, key=lambda x: -(x["valores"].get("pico") or 0))]})
+                    "pelo_menos": any(x["parcial"] for x in xs),
+                    "lives": [_rotulo(x) for x in sorted(xs, key=_pela_audiencia)]})
     return sorted(out, key=lambda x: -(x["pico"] or 0))
 
 
@@ -186,7 +204,9 @@ def _momentos_e_palavras(con, fs):
 
 def _linha(f, rels):
     return {"id": f["id"], "nome": _rotulo(f), "data": _ddmm(f["inicio"]),
-            **{k: f["valores"].get(k) for k, _ in METRICAS}, "relatorio_id": rels.get(f["id"])}
+            **{k: f["valores"].get(k) for k, _ in METRICAS}, "relatorio_id": rels.get(f["id"]),
+            "tipo": f["tipo"], "parcial": f["parcial"], "acompanhada": f["valores"].get("acompanhada"),
+            "recebeu": f["valores"].get("recebeu"), "ficaram": f["valores"].get("ficaram"), "ficaram_min": f["ficaram_min"]}
 
 
 def dados(e: Escopo, mes):
@@ -202,11 +222,15 @@ def dados(e: Escopo, mes):
         rels = {r[0]: r[1] for r in con.execute(
             "SELECT video_id, MAX(id) FROM fama_relatorio WHERE usuario = ? GROUP BY video_id", (e.usuario,))}
         for cid, xs in sorted(por_canal.items(), key=lambda kv: -len(kv[1])):
-            # parcial: o pico e os totais medem so a janela acompanhada, entao ficam fora das medianas e do ranking
-            inteiras = sorted((f for f in xs if not f["parcial"]), key=lambda f: -(f["valores"].get("pico") or 0))
-            do_ant = [f for f in fs if f["canal_id"] == cid and not f["parcial"] and _mes(f["inicio"]) == ant]
-            med = _medianas(inteiras)
-            conclusivo = len(inteiras) >= MIN_LIVES
+            # parcial: o pico e os totais medem so a janela acompanhada; entra no ranking, nao nas medianas
+            inteiras = sorted((f for f in xs if not f["parcial"]), key=_pela_audiencia)
+            # as medianas sao do tipo que representa o canal; sem um, de todas as lives dele
+            principal = tipos.principal(inteiras)
+            base = [f for f in inteiras if principal is None or f["tipo"] == principal]
+            do_ant = [f for f in fs if f["canal_id"] == cid and not f["parcial"] and _mes(f["inicio"]) == ant
+                      and (principal is None or f["tipo"] == principal)]
+            med = _medianas(base)
+            conclusivo = len(base) >= MIN_LIVES
             comparavel = conclusivo and len(do_ant) >= MIN_LIVES
             med_ant = _medianas(do_ant) if comparavel else None
             dif = {k: med[k] / med_ant[k] - 1 for k, _ in METRICAS
@@ -217,15 +241,17 @@ def dados(e: Escopo, mes):
                 "canal_id": cid, "canal": xs[0]["canal"],
                 # so quando a conta comecou a acompanhar dentro do mes
                 "desde": _ddmm(desde) if desde and _mes(desde) == mes else None,
-                "n": len(xs), "n_inteiras": len(inteiras),
+                "n": len(xs), "n_inteiras": len(inteiras), "n_tipica": len(base),
+                "tipo": principal, "tipica": tipos.NOMES[principal][2] if principal else "live típica",
                 "horas": round(sum(f["valores"].get("duracao") or 0 for f in xs) / 3600, 1),
                 "medianas": med, "conclusivo": conclusivo, "comparavel": comparavel,
                 "anterior": {"n": len(do_ant), "medianas": med_ant} if comparavel else None,
                 "dif": dif, "selo": _selo(dif, ant) if comparavel else None,
-                "lives": [_linha(f, rels) for f in inteiras],
-                "parciais": [{"id": f["id"], "nome": _rotulo(f), "data": _ddmm(f["inicio"])}
-                             for f in sorted((f for f in xs if f["parcial"]), key=lambda f: f["inicio"] or "")],
-                "competicoes": _competicoes(inteiras),
+                "lives": [_linha(f, rels) for f in sorted(xs, key=_pela_audiencia)],
+                # so nos relatorios de antes de 30/12/2026: agora elas estao em "lives"
+                "parciais": [],
+                "por_tipo": tipos.por_tipo(inteiras, [k for k, _ in METRICAS]) if principal else [],
+                "competicoes": _competicoes(xs),
                 "momentos": momentos,
                 "palavras": palavras,
             })
@@ -245,6 +271,7 @@ Regras:
 - Português do Brasil, linguagem simples.
 - "assuntos": para cada momento, com o mesmo "id", uma frase de até 15 palavras com o assunto do chat ali, a partir da "amostra_do_chat" (ex.: "Torcida reagindo à eliminação nos pênaltis.").
 - A amostra é o que foi escrito naquela janela, sem quem escreveu (a mesma mensagem repetida vem uma vez, com "vezes"). Resuma com as suas palavras: não copie mensagens, não repita ofensas e não fale de quem escreveu.
+- A amostra é de um minuto no meio da live, e muita mensagem é torcida pelo que ainda vai acontecer. Só diga que um time venceu, se classificou ou foi eliminado quando muitas mensagens reagem a isso como fato consumado; senão, diga o que a torcida fazia (ex.: "Torcida confiante do Palmeiras e provocações dos rivais."), sem falar do resultado.
 - Se a amostra não deixar o assunto claro, escreva "O chat não deixa claro o motivo."."""
 
 SCHEMA_ASSUNTOS = {
@@ -261,7 +288,9 @@ SISTEMA = """Você é a Fama, a assistente da Lively. Escreva o topo do relatór
 Regras:
 - Português do Brasil, linguagem simples, frases curtas. O topo é levado a uma reunião de diretoria: o julgamento primeiro, sem rodeio e sem adjetivo vazio.
 - Use só números do JSON (pode arredondar: 720.135 vira "720 mil"), nunca invente nem faça contas: a diferença de cada mediana para o mês anterior já vem pronta em "diferenca_para_o_mes_anterior".
-- Os números do mês são medianas por live: fale da "live típica do mês" ou da "mediana", nunca de total.
+- Os números do mês são medianas por live, só das lives do tipo que está em "tipica" (ex.: "jogo típico"): chame como está lá ("o jogo típico do mês") ou de "mediana", nunca de total. "por_tipo" traz a mediana dos outros tipos: não compare um tipo com outro como se fosse resultado bom ou ruim.
+- Uma live com "acompanhada_em_parte" teve pelo menos o pico mostrado: escreva "pelo menos 2,96 milhões". O mesmo vale para a competição com "pelo_menos". Não diga por que ela foi acompanhada em parte.
+- Uma live com "recebeu_da_parte_anterior" começou com o público do que passava antes no mesmo link e não tem pico: diga "recebeu 489 mil pessoas da parte anterior", nunca que ela atraiu esse público.
 - Chame os números como a Lively mostra: "pico de espectadores", "média de espectadores", "pessoas que escreveram no chat", "mensagens por minuto", "visualizações em 24 h".
 - Diga "acompanhada", nunca "coletada" nem "ouvida".
 - Fale só dos canais que estão em "canais" e só do que existe no JSON: não diga que falta um dado nem o que a Lively não mediu.
@@ -271,7 +300,7 @@ Regras:
 - "manchete": até 20 palavras, sem números, com a conclusão principal do mês. Se houver um canal só e ele tiver "selo_da_lively", comece com as palavras dele (ex.: "Acima de outubro:"). Com mais de um canal, a conclusão da conta inteira.
 - "conclusoes": de 3 a 5, a mais importante primeiro (3 fortes valem mais que 5 com uma fraca), no máximo uma por tema e canal. Cada uma com até 14 palavras, começando pelo julgamento em uma ou duas palavras e dois-pontos (ex.: "Concentrada:", "Explosivo:"), sem repetir a manchete. Os temas:
   - "Audiência" e "Chat": o mês contra o anterior, concordando com "leitura_por_tema"; sem "mes_anterior", o padrão do mês, sem dizer se é bom ou ruim;
-  - "Destaque": a live que mais se destacou, de "melhores_lives";
+  - "Destaque": a live que mais se destacou, de "maiores_lives";
   - "Competição": só se houver pelo menos duas em "competicoes": qual teve a maior mediana;
   - "Momento": o maior momento do mês e o "assunto" do chat nele;
   - "Canais": só com mais de um canal em "canais", como eles ficaram lado a lado.
@@ -309,14 +338,22 @@ def _entrada(d, momentos):
             continue
 
         def legivel(l):
-            return {"live": l["nome"], "data": l["data"], **{rot[k]: _arred(k, l[k]) for k, _ in METRICAS}}
+            return {"live": l["nome"], "tipo": tipos.NOMES[l["tipo"]][0].lower(), "data": l["data"],
+                    **{rot[k]: _arred(k, l[k]) for k, _ in METRICAS if l[k] is not None},
+                    **({"acompanhada_em_parte": True} if l["parcial"] else {}),
+                    **({"recebeu_da_parte_anterior": l["recebeu"]} if l["recebeu"] else {})}
 
-        x = {"canal": c["canal"], "lives_acompanhadas_inteiras": c["n_inteiras"],
+        # as menores do tipo da mediana: um som ambiente nao e "a pior live" do mes dos jogos
+        do_tipo = [l for l in c["lives"] if not l["parcial"] and l["pico"] is not None and l["tipo"] == (c["tipo"] or l["tipo"])]
+        x = {"canal": c["canal"], "tipica": c["tipica"], "lives_na_mediana": c["n_tipica"],
              "medianas_do_mes": {rot[k]: _arred(k, v) for k, v in c["medianas"].items()},
-             "melhores_lives": [legivel(l) for l in c["lives"][:3]],
-             "piores_lives": [legivel(l) for l in c["lives"][3:][-3:]],
+             "maiores_lives": [legivel(l) for l in c["lives"][:3]],
+             "menores_lives": [legivel(l) for l in do_tipo[3:][-3:]],
+             "por_tipo": [{"tipo": t["nome"], "lives": t["n"], **{rot[k]: _arred(k, v) for k, v in t["medianas"].items() if v is not None}}
+                          for t in c["por_tipo"]],
              "competicoes": [{"competicao": k["nome"], "jogos": k["n"], "pico_de_espectadores_mediano": _arred("pico", k["pico"]),
-                              "mensagens_por_minuto_medianas": _arred("mpm", k["mpm"])} for k in c["competicoes"]],
+                              "mensagens_por_minuto_medianas": _arred("mpm", k["mpm"]),
+                              **({"pelo_menos": True} if k["pelo_menos"] else {})} for k in c["competicoes"]],
              "palavras_mais_escritas_no_chat": [w["p"] for w in c["palavras"]],
              "maiores_momentos": [{"live": m["live"], "data": m["data"], "hora": m["hora"], "mensagens_no_minuto": m["msgs"],
                                    "vezes_o_normal_da_live": m["vezes"], "assunto": m.get("assunto") or ""}
@@ -325,7 +362,7 @@ def _entrada(d, momentos):
             x["acompanhado_desde"] = c["desde"]
         if c["comparavel"]:
             x["mes_anterior"] = {
-                "lives_acompanhadas_inteiras": c["anterior"]["n"],
+                "lives_na_mediana": c["anterior"]["n"],
                 "medianas": {rot[k]: _arred(k, v) for k, v in c["anterior"]["medianas"].items()},
                 "diferenca_para_o_mes_anterior": {rot[k]: _diferenca_escrita(v, d["anterior"]) for k, v in c["dif"].items()},
                 "leitura_por_tema": {t: v[1] for t, v in _por_tema(c["dif"], d["anterior"]).items()},
@@ -366,6 +403,20 @@ def _topo(resp, d):
 
 # ---------------------------------------------------------------- gerar, ler
 
+def _ressalvas(d):
+    """Como os numeros foram contados, no pe do relatorio."""
+    lives = [l for c in d["canais"] for l in c["lives"]]
+    por_tipo = any(c["tipo"] for c in d["canais"])
+    out = ["Medianas das lives de cada tipo acompanhadas inteiras no mês" if por_tipo else "Medianas das lives acompanhadas inteiras no mês"]
+    if any(l["parcial"] for l in lives):
+        out.append("“Pelo menos”: a live foi acompanhada em parte, e o número é o maior lido nesse tempo")
+    if any(l["recebeu"] for l in lives):
+        out.append("“Recebeu”: a parte começou com o público do que passava antes no mesmo link e não passou disso")
+    if any(trechos.SEP in l["id"] for l in lives):
+        out.append("As visualizações são do vídeo e aparecem uma vez, na parte de maior audiência")
+    return out
+
+
 def gerar(con, e: Escopo, mes, refazer=False):
     """O relatorio do mes da conta; None se ela nao acompanhou nenhuma live no mes."""
     if not refazer and con.execute("SELECT 1 FROM fama_relatorio_mes WHERE usuario = ? AND mes = ?",
@@ -404,7 +455,7 @@ def gerar(con, e: Escopo, mes, refazer=False):
             if textos["manchete"] and len(textos["conclusoes"]) >= 3:
                 break
     # sem o texto da Fama o relatorio sai so com os numeros (nao tenta de novo a cada hora)
-    ressalvas = ["Medianas das lives acompanhadas inteiras no mês"]
+    ressalvas = _ressalvas(d)
     if assuntos:
         ressalvas.append("Assunto dos momentos resumido pela Fama de uma amostra do chat, sem autores")
     conteudo = d | {"textos": textos, "ressalvas": ressalvas}

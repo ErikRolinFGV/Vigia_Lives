@@ -123,7 +123,8 @@ def dados(e: Escopo, video_id):
                 "categoria": f["categoria"], "data": t0.astimezone(fama.BRT).strftime("%d/%m/%Y") if t0 else None,
                 "inicio": _hora(ini, 0), "fim": _hora(ini, dur) if dur else None, "duracao_s": dur,
                 "trecho": f["trecho"], "parcial": f["parcial"], "url": _link(video_id, 0, ini_trecho)},
-        "kpis": {"pico": v.get("pico"), "media": v.get("media"), "mensagens": v.get("mensagens"), "pessoas": v.get("pessoas"),
+        "kpis": {"pico": v.get("pico"), **({"recebeu_da_parte_anterior": v["recebeu"], "ficaram_pct": v["ficaram"],
+                                            "ficaram_depois_de_min": f["ficaram_min"]} if v.get("recebeu") else {}), "media": v.get("media"), "mensagens": v.get("mensagens"), "pessoas": v.get("pessoas"),
                  "mpm": v.get("mpm"), "acompanhada": v.get("acompanhada"), "views_24h": v.get("views_24h"),
                  "uma_vez_pct": (pes.get("uma_vez") or {}).get("pct") if pes.get("disponivel") else None,
                  "sem_leitura_min": sem_leitura if s else None},
@@ -167,6 +168,7 @@ def _mudou(video_id, fs):
     nome = [p["titulo"] if p["nomeada"] else _rotulo({"titulo": p["titulo"], "id": p["id"]}) for p in m["partes"]]
     partes = [{"n": p["n"], "nome": nome[i], "atual": p["atual"], "inicio": _hora(p["inicio"], 0),
                "fim": _hora(p["fim"], 0) if p["fim"] else None, "duracao_s": p["duracao_s"], "pico": p["pico"],
+               **({"recebeu_da_parte_anterior": p["recebeu"]} if p["recebeu"] else {}),
                "media": p["media"], "mpm": p["mpm"], "pessoas": p["pessoas"], "coletada": p["coletada"]}
               for i, p in enumerate(m["partes"])]
     # so as trocas que tocam esta parte: a que a abriu e a que a fechou
@@ -185,6 +187,7 @@ REGRAS_GERAIS = """Regras:
 - Chame os números como a Lively mostra na tela: "pico de espectadores", "média de espectadores", "pessoas que escreveram no chat", "mensagens por minuto", "visualizações em 24 h". Não use a palavra "participação" nem calcule quantos dos espectadores escreveram (a Lively não mostra essa conta no relatório).
 - Horários no relógio de Brasília, como no campo "hora" (ex.: 21h32).
 - Diga "acompanhada", nunca "coletada" nem "ouvida".
+- Se "kpis" tiver "recebeu_da_parte_anterior", esta parte começou com o público do que passava antes no mesmo link e a audiência não passou disso: ela não tem pico. Diga "recebeu 489 mil pessoas da parte anterior", nunca "pico" nem que ela atraiu esse público. "ficaram_pct" é quanto dessa audiência ainda assistia depois de "ficaram_depois_de_min" minutos: é por aí que se julga a audiência dela, e não pelo tamanho. Não chame a audiência dela de forte, grande nem acima das outras.
 - Fale só do que existe no JSON: não diga que falta um dado nem o que a Lively não mediu."""
 
 # o topo do relatorio (08/12/2026): conclusoes para levar a uma diretoria, sem repetir os numeros dos cartoes
@@ -251,6 +254,9 @@ def _topo(textos, comp=None):
     grupo, o tom da audiencia e do chat sai da conta, nao da Fama.
     """
     tons = {tema: v[0] for tema, v in _leitura_por_tema(comp).items()} | dict.fromkeys(TEMAS_NEUTROS, "neutro")
+    # a parte que recebeu o publico da anterior, sem outra igual no grupo: nao ha com o que julgar
+    if comp and any(m["chave"] == "ficaram" for m in comp["metricas"]):
+        tons.setdefault("Audiência", "neutro")
     vistos, conclusoes = set(), []
     for c in textos.get("conclusoes") or []:
         tema, texto = c.get("tema"), (c.get("texto") or "").strip()
@@ -392,18 +398,22 @@ def listar(con, usuario):
 
 # ---------------------------------------------------------------- comparacao (sob pedido)
 
-def _tipo(f):
-    """jogo (confronto ao vivo) ou outro (compacto, reprise, programa): o que torna duas lives parecidas."""
-    t = (f["titulo"] or "").upper().strip()
-    ao_vivo = t.startswith(("AO VIVO", "JOGO COMPLETO"))
-    return "jogo" if ao_vivo and " X " in f" {(f['nucleo'] or '').upper()} " else "outro"
-
-
 # os nomes da pagina da live (07/12/2026): a Fama escreve com as mesmas palavras que a pessoa le na tela.
 # "Espectadores que escreveram" (a antiga participacao) saiu: dificil de entender, fica so para a Fama responder
 # a faixa de numeros do topo do relatorio mostra cada uma contra a mediana do grupo (08/12/2026)
 METRICAS = [("pico", "Pico de espectadores"), ("media", "Média de espectadores"), ("mpm", "Mensagens por minuto"),
             ("pessoas", "Pessoas que escreveram no chat"), ("views_24h", "Visualizações em 24 h")]
+# a parte que so recebeu o publico da anterior (trechos.heranca) nao se compara
+# pelo tamanho da audiencia nem por quantos escreveram, que crescem com o que
+# passava antes: compara-se quanto dela ficou e o ritmo do chat. O pos-jogo de Crystal Palace x Arsenal saia "Acima do grupo" com 65%
+# da audiencia indo embora em 15 min (30/12/2026)
+METRICAS_HERDEIRA = [("ficaram", "Quanto da audiência recebida ainda assistia 15 min depois (%)"),
+                     ("mpm", "Mensagens por minuto")]
+_COMPARAVEIS = {**dict(METRICAS), **dict(METRICAS_HERDEIRA)}
+
+
+def _recebeu(f):
+    return f["valores"].get("recebeu") is not None
 
 # refazer a comparacao reescreve o topo do relatorio contra o grupo novo
 SISTEMA_COMP = """Você é a Fama, a assistente da Lively. A pessoa trocou o grupo de comparação do relatório de UMA live: reescreva o topo do relatório ("manchete" e "conclusoes") com o grupo novo, que está em "comparacao" do JSON.
@@ -422,7 +432,7 @@ def _diferencas(comp):
     out = {}
     # relatorios antigos guardaram metricas que sairam (a participacao): ficam de fora
     for m in comp["metricas"]:
-        if m["chave"] not in dict(METRICAS):
+        if m["chave"] not in _COMPARAVEIS:
             continue
         v, med = eu.get(m["chave"]), comp["medianas"].get(m["chave"])
         if isinstance(v, (int, float)) and med:
@@ -441,7 +451,7 @@ def _diferenca_escrita(x):
 
 
 # os numeros de cada tema das conclusoes que tem tom contra o grupo
-TEMAS_DO_GRUPO = {"Audiência": ("pico", "media", "views_24h"), "Chat": ("mpm", "pessoas")}
+TEMAS_DO_GRUPO = {"Audiência": ("pico", "media", "views_24h", "ficaram"), "Chat": ("mpm", "pessoas")}
 
 
 def _leitura_por_tema(comp):
@@ -481,7 +491,7 @@ def veredito(comp):
     tons = ["acima" if x >= FAIXA_MEDIANA else "abaixo" if x <= -FAIXA_MEDIANA else "na" for x in dif.values()]
     acima, abaixo = tons.count("acima"), tons.count("abaixo")
     pos = comp.get("posicoes") or {}
-    aud = [pos[k] for k in ("pico", "media") if k in pos]
+    aud = [pos[k] for k in ("pico", "media", "ficaram") if k in pos]
     if aud and comp["n"] >= 2 and all(p[0] == 1 for p in aud):
         tom, rotulo = "acima", "Melhor do grupo"
     elif aud and comp["n"] >= 2 and all(p[0] == p[1] for p in aud):
@@ -500,14 +510,16 @@ def veredito(comp):
 # quantas outras lives a competicao (ou os times) precisa ter para virar o grupo
 MIN_PARECIDAS = 3
 # trechos do titulo que sao fase, rodada ou narracao, nao a competicao
-_FASE = re.compile(r"\bRODADA\b|\bFINAL\b|SEMIFINAL|QUARTAS|OITAVAS|^DIA \d|ÚLTIMO DIA|NARRAÇÃO|NOCHE DE COPA|SOM AMBIENTE")
+_FASE = re.compile(r"\bRODADA\b|\bFINAL\b|SEMIFINAL|QUARTAS|OITAVAS|^DIA \d|ÚLTIMO DIA|NARRAÇÃO|NOCHE DE COPA|SOM AMBIENTE|^COM IMAGENS")
+# "FINAL DO MUNDIAL DE CLUBES": a fase vem colada no nome da competicao
+_FINAL_DE = re.compile(r"^(?:SEMI)?FINAL D[OAE] ")
 _SEM_NOME = re.compile(r"\bFIFA\b|\bMASCULIN[AO]\b|\b\d{2}/\d{2}\b|\b(?:19|20)\d{2}\b")
 
 
 def _competicao(titulo):
     """A competicao do titulo da CazeTV e parecidos ("AO VIVO: A X B | LIGUE 1 26/27 | 7ª RODADA" -> "LIGUE 1")."""
     for parte in (titulo or "").upper().split("|")[1:]:
-        parte = parte.strip()
+        parte = _FINAL_DE.sub("", parte.strip())
         if not parte or " X " in f" {parte} " or _FASE.search(parte):
             continue
         nome = re.sub(r"\s+", " ", _SEM_NOME.sub(" ", parte)).strip(" -–")
@@ -526,13 +538,30 @@ def _times(f):
     return {re.sub(r"^FC |\bFC$", "", t.strip()).strip() for t in (f["nucleo"] or "").upper().split(" X ") if t.strip()}
 
 
+# como o relatorio chama as lives do mesmo tipo (api/tipos.py) quando nao e jogo
+_PARECIDAS = {"esporte": "outros esportes do canal {}, acompanhados inteiros", "programa": "programas do canal {}, acompanhados inteiros",
+              "reprise": "reprises e compactos do canal {}, acompanhados inteiros",
+              "som_ambiente": "lives com som ambiente do canal {}, acompanhadas inteiras"}
+
+
 def _grupo(fs, f, modo, ids=None):
     """As lives do grupo de comparacao e como o relatorio o descreve."""
     if modo == "parecidas":
-        grupo = [x for x in fs if x["id"] != f["id"] and x["canal_id"] == f["canal_id"] and _tipo(x) == _tipo(f)
+        grupo = [x for x in fs if x["id"] != f["id"] and x["canal_id"] == f["canal_id"] and x["tipo"] == f["tipo"]
                  and x["categoria"] == f["categoria"] and not x["parcial"] and not x["curta"]]
-        rotulo = f"lives parecidas do canal {f['canal']}, acompanhadas inteiras"
-        if _tipo(f) == "jogo":
+        # canal de um tipo so (o de quem joga ao vivo, por exemplo): sao as lives dele, sem nome de tipo
+        um_tipo = len({x["tipo"] for x in fs if x["canal_id"] == f["canal_id"]}) == 1
+        rotulo = f"lives do canal {f['canal']}, acompanhadas inteiras" if um_tipo or f["tipo"] == "jogo" \
+            else _PARECIDAS[f["tipo"]].format(f["canal"])
+        # quem comecou com o publico de outra parte contra quem tambem comecou, e quem
+        # comecou do zero contra quem comecou do zero: a media tipica de um programa da
+        # CazeTV e 16 mil num caso e 5,5 mil no outro (30/12/2026)
+        mesmos = [x for x in grupo if _recebeu(x) == _recebeu(f)]
+        if f["tipo"] != "jogo" and MIN_PARECIDAS <= len(mesmos) < len(grupo):
+            grupo = mesmos
+            canal = f"canal {f['canal']}"
+            rotulo = rotulo.replace(canal, canal + (" que começaram com o público da parte anterior" if _recebeu(f) else " com público próprio"), 1)
+        if f["tipo"] == "jogo":
             comp, times = _competicao(f["titulo"]), _times(f)
             mesma = [x for x in grupo if comp and _competicao(x["titulo"]) == comp]
             com_time = [x for x in grupo if _times(x) & times]
@@ -561,27 +590,28 @@ def _comparacao(f, grupo, rotulo, modo):
     Fama le delas (cada metrica com nome e unidade, ja arredondada). Sem o
     texto: ele vem do relatorio ou da comparacao refeita.
     """
+    metricas = METRICAS_HERDEIRA if _recebeu(f) else METRICAS
     medianas, posicoes = {}, {}
-    for k, _ in METRICAS:
+    for k, _ in metricas:
         vals = [x["valores"].get(k) for x in grupo if x["valores"].get(k) is not None]
         medianas[k] = statistics.median(vals) if vals else None
         meu = f["valores"].get(k)
         posicoes[k] = (1 + sum(1 for x in vals if x > meu), len(vals) + 1) if meu is not None and vals else None
     recentes = sorted(grupo, key=lambda x: x["inicio"] or "", reverse=True)[:8]
     linhas = [{"id": x["id"], "nome": _rotulo(x), "canal": x["canal"], "data": (_data(x["inicio"]) or "")[:5], "eu": x is f,
-               **{k: x["valores"].get(k) for k, _ in METRICAS}} for x in [f, *recentes]]
-    rot = dict(METRICAS)
+               **{k: x["valores"].get(k) for k, _ in metricas}} for x in [f, *recentes]]
+    rot = dict(metricas)
     def arred(k, x):
         return None if x is None else round(x, 1) if k == "mpm" else round(x)
     def legivel(l):
-        return {"nome": l["nome"], "data": l["data"], **{rot[k]: arred(k, l[k]) for k, _ in METRICAS}}
+        return {"nome": l["nome"], "data": l["data"], **{rot[k]: arred(k, l[k]) for k, _ in metricas}}
     leitura = {"live": legivel(linhas[0]), "grupo": rotulo, "lives_no_grupo": len(grupo),
                "medianas_do_grupo": {rot[k]: arred(k, v) for k, v in medianas.items()},
                "posicao_da_live": {rot[k]: f"{p[0]}º de {p[1]}" for k, p in posicoes.items() if p},
                "algumas_lives_do_grupo": [legivel(l) for l in linhas[1:]]}
     nomes = [{"nome": _rotulo(x), "data": (_data(x["inicio"]) or "")[:5]} for x in sorted(grupo, key=lambda x: x["inicio"] or "", reverse=True)]
     comp = {"modo": modo, "grupo": rotulo, "n": len(grupo), "linhas": linhas, "nomes": nomes, "medianas": medianas,
-            "posicoes": {k: list(p) for k, p in posicoes.items() if p}, "metricas": [{"chave": k, "rotulo": r} for k, r in METRICAS],
+            "posicoes": {k: list(p) for k, p in posicoes.items() if p}, "metricas": [{"chave": k, "rotulo": r} for k, r in metricas],
             "texto": "", "ids_comparar": [f["id"], *[x["id"] for x in recentes[:3]]], "criado_em": db.agora()}
     # a Fama repete o veredito e usa as diferencas prontas: nao faz conta
     v = veredito(comp)

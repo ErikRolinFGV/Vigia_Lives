@@ -258,6 +258,44 @@ def preparar(con, tid):
     return tid
 
 
+# a parte cujo maior numero de espectadores esta nos 2 primeiros minutos nao teve
+# pico: so recebeu quem ja assistia (47 de 81 partes, 30/12/2026). E a mesma
+# janela da queda herdada (secoes.QUEDA_DEPOIS_S)
+HERDADO_ATE_S = 120
+# quanto dessa audiencia ainda assistia depois de um tempo; a parte mais curta usa a ultima leitura
+FICARAM_S = 900
+FICARAM_MIN_S = 300
+
+
+def heranca(leituras):
+    """
+    O publico que uma parte recebeu do que passava antes no link: {recebeu,
+    ficaram (%), ficaram_min}, ou None se a audiencia subiu depois da troca (a
+    parte tem pico proprio). `leituras`: [(segundos desde o inicio da parte,
+    espectadores)], na ordem do tempo, so de partes depois da primeira.
+    Sem isto o pos-jogo levava o pico do jogo ("Mercado da Bola" com 489 mil).
+    """
+    if not leituras:
+        return None
+    t, recebeu = max(leituras, key=lambda x: x[1])
+    if t >= HERDADO_ATE_S or not recebeu:
+        return None
+    ate, resta = next((x for x in leituras if x[0] >= FICARAM_S), leituras[-1])
+    tem = ate >= FICARAM_MIN_S
+    return {"recebeu": recebeu, "ficaram": round(100 * resta / recebeu) if tem else None,
+            # a leitura chega de minuto em minuto: a de 15 min e 40 s ainda e a de 15
+            "ficaram_min": (ate if ate >= FICARAM_S + 120 else min(ate, FICARAM_S)) // 60 if tem else None}
+
+
+def heranca_da(con, tid):
+    """A heranca de uma live com as visoes ja preparadas; None fora das partes depois da primeira."""
+    if (separar(tid)[1] or 1) < 2:
+        return None
+    return heranca([tuple(r) for r in con.execute(
+        """SELECT offset_segundos, espectadores FROM snapshot_audiencia
+           WHERE video_id = ? AND espectadores IS NOT NULL ORDER BY offset_segundos""", (tid,))])
+
+
 def gravar(con, video_id, cortes, nomes=None):
     """
     cortes=None volta para a deteccao automatica; [] = sem divisao.

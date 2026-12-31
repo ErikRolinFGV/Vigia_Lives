@@ -13,6 +13,7 @@ import { AcompanharModal } from "../components/AcompanharCanal";
 import { ConectarModal } from "../components/ConectarCanal";
 import { diaCapacidade, horaAprox, pctDia, renovaAs, rotuloDia, situacaoDia, usoDaLive } from "../components/Capacidade";
 import { avisarCreditos } from "../components/Creditos";
+import { Pico } from "../components/Pico";
 import { CHIP, chipDa } from "../lib/estados";
 import type { Chip } from "../lib/estados";
 import { compacto, duracao, falta, ha, hora, n, nomeLive } from "../lib/format";
@@ -231,7 +232,7 @@ export function Inicio() {
                 titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
                 selo={<Selo ch={sim ? CHIP.no_ar : chipDa(l)} vivo={sim} />}
                 meta={sim
-                  ? <>pico <b>{compacto(l.pico)}</b> até agora<br />{n(l.mensagens)} {l.mensagens === 1 ? "mensagem" : "mensagens"}</>
+                  ? <><Pico l={l} formato={compacto} agora /><br />{n(l.mensagens)} {l.mensagens === 1 ? "mensagem" : "mensagens"}</>
                   : usoDaLive(l.custo, acabouHoje ? "nao" : undefined, limite).texto || null}>
                 {sim
                   ? <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
@@ -261,7 +262,7 @@ export function Inicio() {
               sub={ini ? `${hora(ini, tz)}${l.duracao_s ? ` · ${duracao(l.duracao_s)}` : ""}` : undefined}
               titulo={l.titulo} canal={l.canal + (l.avulsa ? " · pelo link" : "")}
               selo={<Selo ch={chipDa(l)} />}
-              meta={<>pico <b>{compacto(l.pico)}</b><br />{n(l.mensagens)} {l.mensagens === 1 ? "mensagem" : "mensagens"}</>}>
+              meta={<><Pico l={l} formato={compacto} /><br />{n(l.mensagens)} {l.mensagens === 1 ? "mensagem" : "mensagens"}</>}>
               {erroRel?.id === l.id && <span className={h.erro}>{erroRel.msg}</span>}
               {temFama && rels.dados && (rel
                 ? <Link to={`/yt/relatorios/${rel.id}`} className="botao-claro">Ver relatório</Link>

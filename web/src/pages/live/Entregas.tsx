@@ -127,12 +127,14 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
   };
 
   const pico = p ? p.audiencia.pico : live.pico;
+  const recebeu = p ? p.audiencia.recebeu : live.recebeu;
   const pessoas = p?.conversa ? p.conversa.pessoas : live.pessoas;
   const mensagens = p?.conversa ? p.conversa.mensagens : live.mensagens_live;
   const momentos = p ? p.momentos.lista.length : live.momentos.length;
   const acomp = pct(live.acompanhada ?? live.cobertura, 0);
   const inclui = [
-    pico != null && `Pico de ${n(pico)} e a curva de audiência minuto a minuto`,
+    pico != null ? `Pico de ${n(pico)} e a curva de audiência minuto a minuto`
+      : recebeu != null && `${n(recebeu)} pessoas recebidas da parte anterior e a curva de audiência minuto a minuto`,
     `${n(pessoas)} pessoas escreveram no chat, ${n(mensagens)} mensagens`,
     momentos > 0 && `${momentos === 1 ? "O momento" : `Os ${momentos} momentos`} da live, com link para o instante no vídeo`,
     `Quanto da live foi acompanhado: ${acomp}`,
@@ -141,7 +143,7 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
   // o que o link público não mostra, sem os itens de operação (capacidade, saúde, lives perdidas), que não são do cliente (25/12/2026)
   const exclui = ["Os momentos que você marcou", "As palavras e os emojis mais usados no chat", "Comparação com outras transmissões do canal",
     "Texto do chat e qualquer identificador de autor"];
-  const texto = `${live.canal.nome} — ${apelido(live.titulo, 80)}, ${dataCurta(live.inicio, conta.tz)}\n\n${pico != null ? `Pico de ${n(pico)} pessoas assistindo. ` : ""}${n(pessoas)} pessoas escreveram no chat, ${n(mensagens)} mensagens.\nAcompanhada: ${acomp} da transmissão.\nRelatório completo: ${url}`;
+  const texto = `${live.canal.nome} — ${apelido(live.titulo, 80)}, ${dataCurta(live.inicio, conta.tz)}\n\n${pico != null ? `Pico de ${n(pico)} pessoas assistindo. ` : recebeu != null ? `Começou com ${n(recebeu)} pessoas assistindo. ` : ""}${n(pessoas)} pessoas escreveram no chat, ${n(mensagens)} mensagens.\nAcompanhada: ${acomp} da transmissão.\nRelatório completo: ${url}`;
 
   return (
     <Modal fechar={fechar} largura={720} estilo={modalEstilo}>

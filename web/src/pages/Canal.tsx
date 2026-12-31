@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { CanalDetalhe, LiveResumo } from "../api/types";
+import type { CanalDetalhe, LiveResumo, TipoLive } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
 import { CanalAvatar, useTrocarFoto } from "../components/CanalFoto";
 import { ConectarModal, DesconectarModal, useVoltaDoGoogle } from "../components/ConectarCanal";
@@ -16,12 +16,15 @@ import { Dica } from "../components/Dica";
 import { EsqCanal } from "../components/Esqueleto";
 import { Filtros, grupo, NOMES_GRUPO } from "../components/Filtro";
 import type { Grupo } from "../components/Filtro";
+import { Pico } from "../components/Pico";
 import { curto } from "../components/RelatorioVista";
+import { usePolegar } from "../components/Segmentos";
 import { CHIP, chipDa } from "../lib/estados";
 import type { Chip } from "../lib/estados";
 import { DEFINICAO } from "../lib/ficha";
 import { definicao } from "../lib/guia";
 import { apelido, dataCurta, duracao, falta, ha, hora, n, nomeLive, origemTrecho, pct } from "../lib/format";
+import { TIPOS } from "../lib/tipos";
 import { useSessao } from "../state/sessao";
 import { rotaLive } from "./Canais";
 import s from "./canais.module.css";
@@ -184,7 +187,7 @@ function Agora({ c, recarregar }: { c: CanalDetalhe; recarregar: () => void }) {
       <div className={s.agoraFim}>
         <Selo ch={acompanhando ? CHIP.no_ar : chipDa(l)} vivo={acompanhando} />
         {(acompanhando || ouvida(l)) && (
-          <span className={s.agoraNum}>pico <b className="tnum">{n(l.pico)}</b>{acompanhando ? " até agora" : ""} · <span className="tnum">{mensagens(l.mensagens)}</span></span>
+          <span className={s.agoraNum}><Pico l={l} agora={acompanhando} /> · <span className="tnum">{mensagens(l.mensagens)}</span></span>
         )}
         <span className={s.agoraAcao}>
           {tipo === "proxima" || (tipo === "no_ar" && !acompanhando)
@@ -211,19 +214,37 @@ function Agora({ c, recarregar }: { c: CanalDetalhe; recarregar: () => void }) {
   );
 }
 
-/** A live típica do canal (mediana das acompanhadas inteiras) e as maiores audiências dele. */
+/** A live típica do canal, uma por tipo (mediana das acompanhadas inteiras), e as maiores audiências dele. */
 function Numeros({ c }: { c: CanalDetalhe }) {
   const { conta, admin } = useSessao();
+  const [tipo, setTipo] = useState<TipoLive | null>(null);
+  const pilulas = usePolegar<HTMLDivElement>('[aria-checked="true"]', [tipo, c.tipica?.tipos.length], "pilula");
   const maiores = c.lives.filter(l => ouvida(l) && l.pico).sort((a, b) => (b.pico ?? 0) - (a.pico ?? 0)).slice(0, MAIORES);
-  const t = c.tipica;
+  // o tipo escolhido; sem escolha, o principal do canal (o jogo, quando há jogos)
+  const t = c.tipica?.tipos.find(x => x.tipo === tipo) ?? c.tipica;
+  const tipos = c.tipica?.tipos ?? [];
   if (!t && maiores.length === 0) return null;
   return (
     <section className={`${s.cartao} ${s.numeros}`} aria-label="Números do canal">
       {t && (
         <>
-          <div className={s.rotulo}>Numa live típica <small>· {n(t.n)} lives acompanhadas inteiras</small></div>
-          <div className={s.kpis}>
-            {NUMEROS.map(x => {
+          <div className={s.rotulo}>
+            <Dica texto={DEFINICAO.tipica}>Numa live típica</Dica>
+            {tipos.length < 2 && <small>· {n(t.n)} lives acompanhadas inteiras</small>}
+          </div>
+          {tipos.length > 1 && (
+            <div ref={pilulas.caixa} role="radiogroup" aria-label="Tipo de live" className={s.tipos}>
+              {pilulas.polegar}
+              {tipos.map(x => (
+                <button key={x.tipo} type="button" role="radio" aria-checked={x.tipo === t.tipo} onClick={() => setTipo(x.tipo)}>
+                  {TIPOS.find(y => y.tipo === x.tipo)?.varios} <span className="tnum">{n(x.n)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {/* o tipo em que a maioria começa com o público da live anterior não tem pico típico: fica sem o cartão */}
+          <div className={s.kpis} style={{ ["--n" as string]: NUMEROS.filter(x => t.medianas[x.chave] != null).length }}>
+            {NUMEROS.filter(x => t.medianas[x.chave] != null).map(x => {
               const v = t.medianas[x.chave];
               const corpo = <><span>{x.k}</span><b>{v == null ? "—" : <Contador valor={v} formato={x.fmt} />}</b></>;
               return x.def
@@ -286,7 +307,7 @@ function Linha({ l, recarregar }: { l: LiveResumo; recarregar: () => void }) {
       </div>
       <div className={s.seloCol}><Selo ch={vivo ? CHIP.no_ar : chipDa(l)} vivo={vivo} /></div>
       <div className={s.meta}>
-        {(ouvida(l) || vivo) && <>pico <b>{n(l.pico)}</b><br />{mensagens(l.mensagens)}</>}
+        {(ouvida(l) || vivo) && <><Pico l={l} /><br />{mensagens(l.mensagens)}</>}
         {l.estado === "agendada" && falta(l.agendada_para)}
       </div>
       <div className={s.acao} onClick={e => e.stopPropagation()}><BotaoColetar l={l} mudou={recarregar} /></div>

@@ -176,7 +176,8 @@ function Faixa({ p, relogio }: { p: Pilares; relogio: (t: number) => string }) {
   const a = p.audiencia, c = p.conversa, v = p.visualizacoes;
   const views = v.h24 ?? v.ultima;
   const itens: { k: string; v: ReactNode; cor: string; def: string }[] = [
-    { k: "Pico de espectadores", v: <Contador valor={a.pico} formato={compacto} />, cor: "var(--aud)",
+    a.recebeu ? { k: "Recebeu da parte anterior", v: <Contador valor={a.recebeu} formato={compacto} />, cor: "var(--aud)", def: DEFINICAO.recebeu }
+    : { k: "Pico de espectadores", v: <Contador valor={a.pico} formato={compacto} />, cor: "var(--aud)",
       def: a.pico_t != null ? DEFINICAO.pico.replace(".", `, às ${relogio(a.pico_t)}.`) : DEFINICAO.pico },
     { k: "Média de espectadores", v: <Contador valor={a.media} formato={compacto} />, cor: "var(--aud)", def: DEFINICAO.media },
     ...(c ? [
@@ -184,7 +185,8 @@ function Faixa({ p, relogio }: { p: Pilares; relogio: (t: number) => string }) {
       // abaixo de 10, com uma casa ("1,9", não "2"), como na tabela das partes (25/12/2026)
       { k: "Mensagens por minuto", v: <Contador valor={c.mpm} formato={x => n(x, c.mpm != null && c.mpm < 10 ? 1 : 0)} />, cor: "var(--msg)", def: DEFINICAO.mpm },
     ] : []),
-    ...(views != null ? [{
+    // as visualizações são do vídeo: aparecem uma vez, na parte de maior audiência dele
+    ...(views != null && !v.contadas_em ? [{
       k: v.h24 != null ? (v.h24_lida_em ? `Visualizações em ${diaMes(v.h24_lida_em)}` : "Visualizações em 24 h") : "Visualizações até agora",
       v: <Contador valor={views} formato={compacto} />, cor: "var(--ink3)",
       def: (v.h24 == null ? "Visualizações do vídeo na leitura mais recente. A de 24 horas depois do fim ainda não chegou."
@@ -384,7 +386,10 @@ function Audiencia({ p, serie, relogio, marcados }: { p: Pilares; serie: Serie |
   return (
     <Bloco id="audiencia" cor="var(--aud)" titulo="Audiência">
       <div className={s.linhaNumeros}>
-        <Num k="Pico" v={n(a.pico)} nota={a.pico_t != null ? `às ${relogio(a.pico_t)}` : undefined} />
+        {a.recebeu
+          ? <Num k="Recebeu da parte anterior" v={n(a.recebeu)}
+              nota={a.ficaram != null ? `${n(a.ficaram)}% ainda assistia ${n(a.ficaram_min)} min depois` : undefined} />
+          : <Num k="Pico" v={n(a.pico)} nota={a.pico_t != null ? `às ${relogio(a.pico_t)}` : undefined} />}
         <Num k="Média" v={n(a.media)} />
         {a.ao_fim != null && <Num k="Ao fim" v={n(a.ao_fim)} nota={a.ao_fim_t != null ? `às ${relogio(a.ao_fim_t)}` : undefined} />}
         <Num k="Começou" v={relogio(0)} nota={atraso(a.atraso_s)} />
@@ -629,7 +634,7 @@ function Depois({ p, relogio }: { p: Pilares; relogio: (t: number) => string }) 
   const mudancas = [...quando].map(([q, tipos]) =>
     (tipos.size > 1 ? "título e thumbnail trocados" : tipos.has("thumbnail") ? "thumbnail trocada" : "título trocado") + q);
   return (
-    <Bloco id="depois" cor="var(--ink3)" titulo="Depois da live" nota={v.video_inteiro ? "números do vídeo inteiro" : undefined}>
+    <Bloco id="depois" cor="var(--ink3)" titulo="Depois da live" nota={v.contadas_em ? `números do vídeo inteiro, com “${nomeLive(v.contadas_em.titulo, 1)}”` : v.video_inteiro ? "números do vídeo inteiro" : undefined}>
       <div className={s.corpo}>
         {v.pontos.length > 0 && (
           <div className={s.barras}>
@@ -700,13 +705,15 @@ function Mudou({ id, m, interno, ajustar }: { id: string; m: MudouPilar; interno
             {m.partes.map(x => (
               <tr key={x.id} data-atual={x.atual || undefined}>
                 <td><span className={s.parteN}>{x.n}ª</span>{nomeLive(x.titulo, 1)}</td>
-                <td className="tnum">{relogio(desde(x.inicio))}–{x.fim ? relogio(desde(x.fim)) : "fim"}</td>
+                <td className="tnum">{relogio(desde(x.inicio))}–{x.fim ? relogio(desde(x.fim)) : x.no_ar ? "agora" : "fim"}</td>
                 <td className={s.nCol}>{x.duracao_s != null ? duracao(x.duracao_s) : "—"}</td>
-                <td className={s.nCol}>{x.pico != null ? n(x.pico) : "—"}</td>
+                <td className={s.nCol}>{x.pico != null ? n(x.pico)
+                  : x.recebeu != null ? <span className={s.recebeu} title={DEFINICAO.recebeu}>recebeu {n(x.recebeu)}</span> : "—"}</td>
                 <td className={s.nCol}>{x.media != null ? n(x.media) : "—"}</td>
                 <td className={s.nCol}>{x.mpm != null ? n(x.mpm, 1) : "—"}</td>
                 <td className={s.nCol}>
                   {x.atual ? <span className={s.estaPagina}>esta página</span>
+                    : x.no_ar ? <><span className={s.estaPagina}>{interno && "acompanhando "}agora</span>{interno && <> · <Link to={`/yt/lives/${encodeURIComponent(x.id)}`} className={s.abrirParte}>Abrir</Link></>}</>
                     : !x.coletada ? <span className={s.estaPagina}>não acompanhada</span>
                     : interno ? <Link to={`/yt/lives/${encodeURIComponent(x.id)}`} className={s.abrirParte}>Abrir</Link> : null}
                 </td>

@@ -1,13 +1,16 @@
 // O relatório do mês (09/12/2026): um por conta, com todos os canais dela,
 // sobre o mês que fechou. Chega sozinho no dia 1º (api/relatorio_mes.py).
 // Os números são da live típica do mês (a mediana das lives acompanhadas
-// inteiras) e só se comparam com o mês anterior quando os dois meses têm lives
-// suficientes; a Fama escreve o topo e o assunto dos maiores momentos.
+// inteiras do tipo principal do canal: o jogo, quando há jogos) e só se comparam
+// com o mês anterior quando os dois meses têm lives suficientes; a Fama escreve
+// o topo e o assunto dos maiores momentos. Relatórios de antes de 30/12/2026 não
+// têm tipo, e as acompanhadas em parte vinham só com o nome, em `parciais`.
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { MesCanal, RelatorioMes } from "../api/types";
+import type { MesCanal, MesLive, RelatorioMes } from "../api/types";
 import { DEFINICAO } from "../lib/ficha";
 import { n } from "../lib/format";
+import { nomeTipo } from "../lib/tipos";
 import { Dica } from "./Dica";
 import { curto, SETA, tomDe } from "./RelatorioVista";
 import s from "./RelatorioVista.module.css";
@@ -71,6 +74,32 @@ function Secao({ titulo, sub, children }: { titulo: string; sub?: ReactNode; chi
   );
 }
 
+// os números que crescem com o tempo acompanhado: numa live acompanhada em parte, são "pelo menos"
+const SOMAM: Chave[] = ["pico", "pessoas"];
+/** "Pelo menos" arredonda para baixo: 2.960.027 é "2,96 mi", não "3,0 mi". */
+function piso(v: number | null): string {
+  if (v == null) return "—";
+  if (v >= 1e6) return n(Math.floor(v / 1e4) / 100, 2) + " mi";
+  if (v >= 1e5) return n(Math.floor(v / 1e3)) + " mil";
+  if (v >= 1e4) return n(Math.floor(v / 100) / 10, 1) + " mil";
+  return n(Math.floor(v));
+}
+// "jogo típico", "live típica com som ambiente"
+const tipica = (c: MesCanal) => c.tipica ?? "live típica";
+const base = (c: MesCanal) => c.n_tipica ?? c.n_inteiras;
+
+function Celula({ l, chave }: { l: MesLive; chave: Chave }) {
+  const v = l[chave];
+  if (v == null) {
+    return chave === "pico" && l.recebeu
+      ? <td className={s.n} title={DEFINICAO.recebeu}><small className={m.piso}>recebeu</small>{curto(l.recebeu)}</td>
+      : <td className={s.n}>—</td>;
+  }
+  return l.parcial && SOMAM.includes(chave)
+    ? <td className={s.n}><small className={m.piso}>pelo menos</small>{piso(v)}</td>
+    : <td className={s.n}>{fmtDe(chave)(v)}</td>;
+}
+
 function Lives({ c, publico }: { c: MesCanal; publico: boolean }) {
   const [todas, setTodas] = useState(false);
   const lista = todas ? c.lives : c.lives.slice(0, RANKING);
@@ -90,9 +119,12 @@ function Lives({ c, publico }: { c: MesCanal; publico: boolean }) {
               {lista.map((l, i) => (
                 <tr key={l.id}>
                   <td className={s.n}>{i + 1}</td>
-                  <td className={m.live}>{publico ? l.nome : <Link to={`/yt/lives/${encodeURIComponent(l.id)}`}>{l.nome}</Link>}</td>
+                  <td className={m.live}>
+                    {publico ? l.nome : <Link to={`/yt/lives/${encodeURIComponent(l.id)}`}>{l.nome}</Link>}
+                    {l.tipo && c.tipo && <small>{nomeTipo(l.tipo)}{l.parcial && l.acompanhada != null && ` · ${n(l.acompanhada)}% acompanhada`}</small>}
+                  </td>
                   <td className="tnum">{l.data}</td>
-                  {NUMEROS.map(x => <td key={x.chave} className={s.n}>{l[x.chave] == null ? "—" : fmtDe(x.chave)(l[x.chave]!)}</td>)}
+                  {NUMEROS.map(x => <Celula key={x.chave} l={l} chave={x.chave} />)}
                   {!publico && <td>{l.relatorio_id && <Link to={`/yt/relatorios/${l.relatorio_id}`} className={m.rel}>Relatório</Link>}</td>}
                 </tr>
               ))}
@@ -116,9 +148,34 @@ function Lives({ c, publico }: { c: MesCanal; publico: boolean }) {
   );
 }
 
+/** A mediana de cada tipo: jogo, reprise e som ambiente não se misturam. */
+function PorTipo({ c }: { c: MesCanal }) {
+  return (
+    <Secao titulo="Por tipo de live" sub="mediana de cada um">
+      <div className={s.rolar}>
+        <table className={s.tabela}>
+          <thead>
+            <tr><th>Tipo</th><th className={s.n}>Lives</th>
+              {NUMEROS.map(x => <th key={x.chave} className={s.n}>{x.k.replace(" de espectadores", "").replace("Visualizações", "Views")}</th>)}</tr>
+          </thead>
+          <tbody>
+            {c.por_tipo!.map(t => (
+              <tr key={t.tipo}>
+                <td className={m.comp}><b>{t.nome}</b></td>
+                <td className={s.n}>{t.n}</td>
+                {NUMEROS.map(x => <td key={x.chave} className={s.n}>{t.medianas[x.chave] == null ? "—" : fmtDe(x.chave)(t.medianas[x.chave]!)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Secao>
+  );
+}
+
 function Competicoes({ c }: { c: MesCanal }) {
   return (
-    <Secao titulo="Por competição" sub="a live típica de cada uma (mediana)">
+    <Secao titulo="Por competição" sub="mediana dos jogos de cada uma">
       <div className={s.rolar}>
         <table className={s.tabela}>
           <thead>
@@ -129,9 +186,9 @@ function Competicoes({ c }: { c: MesCanal }) {
               <tr key={x.nome}>
                 <td className={m.comp}><b>{x.nome}</b><small>{x.lives.join(", ")}</small></td>
                 <td className={s.n}>{x.n}</td>
-                <td className={s.n}>{curto(x.pico)}</td>
+                <td className={s.n}>{x.pelo_menos ? <><small className={m.piso}>pelo menos</small>{piso(x.pico)}</> : curto(x.pico)}</td>
                 <td className={s.n}>{x.mpm == null ? "—" : n(x.mpm, 1)}</td>
-                <td className={s.n}>{curto(x.pessoas)}</td>
+                <td className={s.n}>{x.pelo_menos ? <><small className={m.piso}>pelo menos</small>{piso(x.pessoas)}</> : curto(x.pessoas)}</td>
               </tr>
             ))}
           </tbody>
@@ -167,12 +224,13 @@ function Canal({ c, r, varios, publico }: { c: MesCanal; r: RelatorioMes; varios
       {varios && (
         <div className={m.canalCab} id={`canal-${c.canal_id}`}>
           <h2>{c.canal}</h2>
-          <span>{c.n} {c.n === 1 ? "live" : "lives"} · {n(c.horas, 1)} h no ar{c.desde ? ` · acompanhado desde ${c.desde}` : ""}</span>
+          <span>{c.n} {c.n === 1 ? "live" : "lives"} · {n(c.horas, 1)} h no ar{c.tipo ? ` · ${tipica(c)}` : ""}{c.desde ? ` · acompanhado desde ${c.desde}` : ""}</span>
           <Selo selo={c.selo} />
         </div>
       )}
       {varios && c.n_inteiras > 0 && <Numeros c={c} ant={r.anterior_rotulo} />}
       <Lives c={c} publico={publico} />
+      {!!c.por_tipo?.length && c.por_tipo.length > 1 && <PorTipo c={c} />}
       {c.competicoes.length > 0 && <Competicoes c={c} />}
       {c.momentos.length > 0 && <Momentos c={c} />}
       {c.palavras.length > 0 && (
@@ -214,7 +272,7 @@ export function RelatorioMesVista({ r, topo, publico = false }: { r: RelatorioMe
           {um && <Selo selo={um.selo} />}
           <span className={s.heroGrupo}>
             {um
-              ? <><b>{um.canal}</b> · live típica de {um.n_inteiras} {um.n_inteiras === 1 ? "live acompanhada inteira" : "lives acompanhadas inteiras"}{um.desde ? `, desde ${um.desde}` : ""}</>
+              ? <><b>{um.canal}</b> · {um.tipo ? tipica(um) : "live típica"}: mediana de {base(um)} {base(um) === 1 ? (um.tipo === "jogo" ? "jogo acompanhado inteiro" : "live acompanhada inteira") : um.tipo === "jogo" ? "jogos acompanhados inteiros" : "lives acompanhadas inteiras"}{um.desde ? `, desde ${um.desde}` : ""}</>
               : <><b>{r.canais.length} canais</b> · {r.n_lives} lives acompanhadas</>}
           </span>
           {temFama && <span className={s.porFama}><img src="/logo.svg" alt="" />Análise da Fama</span>}
@@ -233,7 +291,7 @@ export function RelatorioMesVista({ r, topo, publico = false }: { r: RelatorioMe
       </section>
 
       {varios && (
-        <Secao titulo="Canais lado a lado" sub="a live típica de cada um (mediana)">
+        <Secao titulo="Canais lado a lado" sub={r.canais.some(c => c.tipo) ? "a mediana do tipo principal de cada um" : "a live típica de cada um (mediana)"}>
           <div className={s.rolar}>
             <table className={s.tabela}>
               <thead>
@@ -246,7 +304,7 @@ export function RelatorioMesVista({ r, topo, publico = false }: { r: RelatorioMe
               <tbody>
                 {r.canais.map(c => (
                   <tr key={c.canal_id}>
-                    <td className={m.live}><a href={`#canal-${c.canal_id}`}>{c.canal}</a></td>
+                    <td className={m.live}><a href={`#canal-${c.canal_id}`}>{c.canal}</a>{c.tipo && <small>{tipica(c)}</small>}</td>
                     <td className={s.n}>{c.n}</td>
                     {NUMEROS.map(x => <td key={x.chave} className={s.n}>{c.medianas[x.chave] == null ? "—" : fmtDe(x.chave)(c.medianas[x.chave]!)}</td>)}
                     {comparou && <td>{c.selo ? <span className={m.seloPeq} data-tom={c.selo.tom}>{SETA[c.selo.tom]} {c.selo.rotulo}</span> : "—"}</td>}

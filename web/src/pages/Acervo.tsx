@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { Ficha, ListaFichas } from "../api/types";
+import type { Ficha, ListaFichas, TipoLive } from "../api/types";
 import { useCrumbs } from "../components/AppLayout";
-import { valorMetrica } from "../lib/ficha";
+import { DEFINICAO, valorMetrica } from "../lib/ficha";
 import { dataCurta, nomeLive } from "../lib/format";
+import { TIPOS, nomeTipo } from "../lib/tipos";
 import { useSessao } from "../state/sessao";
 import s from "./v2.module.css";
 import { EsqLinhas } from "../components/Esqueleto";
@@ -23,7 +24,6 @@ const COLUNAS: Coluna[] = ["data", "pico", "pessoas", "momentos", "views_24h"];
 /** O número pelo qual a coluna ordena; sem número, a live vai para o fim nos dois sentidos. */
 function chave(f: Ficha, c: Coluna): number | null {
   if (c === "data") return f.inicio ? Date.parse(f.inicio) : null;
-  if (c === "views_24h" && f.trecho) return null;   // views do vídeo inteiro (aparece em cinza), não desta live
   return f.valores[c] ?? null;
 }
 
@@ -35,6 +35,7 @@ export function Acervo() {
   const lista = useApi<ListaFichas>("/fichas");
   const [busca, setBusca] = useState(q.get("q") ?? "");
   const [canal, setCanal] = useState("");
+  const [tipo, setTipo] = useState<TipoLive | "">("");
   const [sel, setSel] = useState<string[]>([]);
   // a busca do topo, com o Acervo já aberto, troca o filtro daqui
   const pedida = q.get("q") ?? "";
@@ -55,8 +56,9 @@ export function Acervo() {
 
   const fichas = lista.dados?.fichas ?? [];
   const canais = useMemo(() => [...new Set(fichas.map(f => f.canal))].sort(), [fichas]);
+  const tipos = useMemo(() => TIPOS.filter(t => fichas.some(f => f.tipo === t.tipo)), [fichas]);
   const termo = normalizar(busca.trim());
-  const linhas = fichas.filter(f => (!canal || f.canal === canal)
+  const linhas = fichas.filter(f => (!canal || f.canal === canal) && (!tipo || f.tipo === tipo)
     && (!termo || [f.titulo, f.nucleo, f.canal, f.categoria].some(x => normalizar(x).includes(termo))))
     .sort((a, b) => {
       const x = chave(a, ordem), y = chave(b, ordem);
@@ -100,14 +102,20 @@ export function Acervo() {
             <option value="">Todos os canais</option>
             {canais.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
+          {tipos.length > 1 && (
+            <select className={s.inp} style={{ flex: "1 1 160px" }} value={tipo} onChange={e => setTipo(e.target.value as TipoLive | "")} aria-label="Tipo de live">
+              <option value="">Todos os tipos</option>
+              {tipos.map(t => <option key={t.tipo} value={t.tipo}>{t.varios}</option>)}
+            </select>
+          )}
           <span key={linhas.length} className={s.sub} style={{ marginLeft: "auto", animation: "fadeIn .3s ease both" }}>{linhas.length} {linhas.length === 1 ? "live" : "lives"}</span>
         </div>
         {lista.erro && <div className={s.vazio}>Não consegui ler o acervo: {lista.erro.message}</div>}
         {!lista.dados && !lista.erro && <EsqLinhas n={8} />}
         {lista.dados && linhas.length === 0 && (fichas.length === 0
           ? <Vazio icone="acervo">Nenhuma live acompanhada ainda.</Vazio>
-          : <Vazio icone="busca" acao={<button type="button" className="botao-claro" onClick={() => { setBusca(""); setCanal(""); if (pedida) mudar(x => x.delete("q")); }}>Limpar a busca</button>}>
-              Nenhuma live com {busca.trim() ? <b>“{busca.trim()}”</b> : "esse filtro"}{canal && <> em <b>{canal}</b></>}.
+          : <Vazio icone="busca" acao={<button type="button" className="botao-claro" onClick={() => { setBusca(""); setCanal(""); setTipo(""); if (pedida) mudar(x => x.delete("q")); }}>Limpar a busca</button>}>
+              Nenhuma live com {busca.trim() ? <b>“{busca.trim()}”</b> : "esse filtro"}{canal && <> em <b>{canal}</b></>}{tipo && <> em <b>{TIPOS.find(t => t.tipo === tipo)?.varios}</b></>}.
             </Vazio>)}
         {linhas.length > 0 && (
           <div className={s.rolar}>
@@ -133,13 +141,15 @@ export function Acervo() {
                       <td>
                         <span className={s.nome}>{nomeLive(f.titulo)}</span>{" "}
                         {f.parcial && <span className={`${s.st} ${s.parte}`}>Acompanhada em parte · {valorMetrica(v.acompanhada, "pct")}</span>}{" "}
-                        <span className={s.sub}>{f.canal}{f.categoria && ` · ${f.categoria}`}{v.duracao ? ` · ${valorMetrica(v.duracao, "dur")}` : ""}</span>
+                        <span className={s.sub}>{f.canal}{tipos.length > 1 && ` · ${nomeTipo(f.tipo)}`}{f.categoria && ` · ${f.categoria}`}{v.duracao ? ` · ${valorMetrica(v.duracao, "dur")}` : ""}</span>
                       </td>
-                      <td className={s.n} style={{ fontWeight: 600 }}>{valorMetrica(v.pico, "int")}</td>
+                      {v.pico == null && v.recebeu
+                        ? <td className={s.n} title={DEFINICAO.recebeu} style={{ color: "var(--ink3)" }}>recebeu {valorMetrica(v.recebeu, "int")}</td>
+                        : <td className={s.n} style={{ fontWeight: 600 }}>{valorMetrica(v.pico, "int")}</td>}
                       <td className={s.n}>{valorMetrica(v.pessoas, "int")}</td>
                       <td className={s.n}>{valorMetrica(v.momentos, "int")}</td>
-                      <td className={s.n} title={f.trecho ? "do vídeo inteiro: o YouTube não separa views por parte" : undefined}
-                        style={f.trecho ? { color: "var(--ink4)" } : undefined}>{valorMetrica(v.views_24h, "int")}</td>
+                      <td className={s.n} title={f.views_em ? `As visualizações são do vídeo inteiro e ficam em “${nomeLive(f.views_em.titulo, 1)}”` : f.trecho ? "do vídeo inteiro, com todas as partes" : undefined}
+                        style={f.views_em ? { color: "var(--ink4)" } : undefined}>{valorMetrica(v.views_24h, "int")}</td>
                     </tr>
                   );
                 })}

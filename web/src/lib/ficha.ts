@@ -22,7 +22,8 @@ export function foraDoRanking(f: Ficha, m: MetricaDef): string | null {
   if (m.escopo === "contexto") return "contexto, não ranqueia";
   if (f.curta) return "acompanhada por menos de 15 min";
   if (m.escopo === "total" && f.parcial) return "acompanhada em parte: o total é só do que foi acompanhado";
-  if (m.escopo === "video" && f.trecho) return "número do vídeo inteiro, não da parte";
+  if (m.escopo === "video" && f.views_em) return "número do vídeo inteiro: fica na parte de maior audiência";
+  if ((m.chave === "pico" || m.chave === "pico_em") && f.valores.recebeu) return "começou com o público da parte anterior e não passou disso";
   if (f.valores[m.chave] == null) return "sem dado";
   return null;
 }
@@ -38,7 +39,7 @@ export const CORES_COMPARAR = ["var(--aud)", "var(--msg)", "var(--part)", "var(-
  * `soComValor`: a linha (true: o grupo todo) só aparece quando alguma live tem o número.
  */
 export const PILARES: { titulo: string; chaves: string[]; soComValor?: boolean | string[] }[] = [
-  { titulo: "Audiência", chaves: ["pico", "media", "ao_fim", "pico_em"] },
+  { titulo: "Audiência", chaves: ["pico", "recebeu", "ficaram", "media", "ao_fim", "pico_em"], soComValor: ["recebeu", "ficaram"] },
   { titulo: "Conversa", chaves: ["pessoas", "mensagens", "mpm", "msgs_pessoa"] },
   { titulo: "Momentos", chaves: ["momentos", "concentracao", "enquetes"], soComValor: ["enquetes"] },
   { titulo: "Visualizações", chaves: ["views_24h", "views_7d", "curtidas_24h"] },
@@ -57,6 +58,8 @@ export const soComValor = (p: (typeof PILARES)[number], chave: string) =>
  */
 export const DEFINICAO = {
   pico: definicao("pico"),
+  recebeu: definicao("recebeu"),
+  tipica: definicao("tipica"),
   media: definicao("media"),
   mensagens: definicao("mensagens"),
   pessoas: definicao("pessoas"),

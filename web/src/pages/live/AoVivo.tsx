@@ -18,6 +18,7 @@ import { Contador } from "../../components/Contador";
 import { useHoverSync } from "../../components/blocos";
 import { ListaMarcados, MarcarAgora, MarcarMomento, MarcasMarcados, perguntaMarcado, useMarcados } from "../../components/Marcados";
 import { px } from "../../lib/chart";
+import { DEFINICAO } from "../../lib/ficha";
 import { perguntarFama, useRelogio } from "./Pilares";
 import { useTemFama } from "./useRelatorio";
 
@@ -171,7 +172,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
           <div style={kpi("var(--audT)", "var(--audLine)")}>
             <div style={rot}>{replay ? "Assistindo" : "Assistindo agora"}</div>
             <div style={valor("var(--aud)")}><Contador valor={espNow} formato={v => n(v)} duracao={replay ? 700 : 900} /></div>
-            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>pico até agora {n(pico)}</div>
+            <div style={{ fontSize: 12.5, color: "var(--ink3)", marginTop: 6 }}>{live.recebeu ? <span title={DEFINICAO.recebeu}>recebeu {n(live.recebeu)} da parte anterior</span> : <>pico até agora {n(pico)}</>}</div>
           </div>
           <div style={kpi("var(--msgT)", "var(--msgLine)")}>
             <div style={rot}>Mensagens</div>

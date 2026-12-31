@@ -67,14 +67,20 @@ export function tituloBonito(t: string | null | undefined): string {
   }).join(" ");
 }
 
+// o que o prefixo tirado do título diz e o nome precisa guardar: o mesmo jogo passa com
+// narração, com som ambiente e, depois, completo (30/12/2026)
+const PREFIXO = /^\s*(AO VIVO|JOGO COMPLETO)?\s*(\([^)]*\))?\s*:\s*/i;
+
 /**
  * O título do YouTube é longo e cheio de qualificador; o que identifica a
  * transmissão para uma pessoa é o confronto ou a fase. Porte de nome_live().
  */
 export function apelido(t: string | null | undefined, max = 26): string {
   if (!t) return "—";
-  const s = tituloBonito(String(t).split("|")[0].replace(/^\s*(AO VIVO|JOGO COMPLETO)\s*(\([^)]*\))?\s*:\s*/i, ""));
-  return s.length > max ? s.slice(0, max - 1).trim() + "…" : s;
+  const inteiro = String(t).split("|")[0], prefixo = inteiro.match(PREFIXO)?.[0] ?? "";
+  const marca = /SOM AMBIENTE/i.test(prefixo) ? " (som ambiente)" : /JOGO COMPLETO/i.test(prefixo) ? " (jogo completo)" : "";
+  const s = tituloBonito(inteiro.slice(prefixo.length));
+  return (s.length > max ? s.slice(0, max - 1).trim() + "…" : s) + marca;
 }
 
 export function slug(s: string): string {

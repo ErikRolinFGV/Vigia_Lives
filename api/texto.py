@@ -287,8 +287,17 @@ def trocar_no_texto(obj, trocas):
     return obj
 
 
+# o que o prefixo tirado do titulo diz e o nome precisa guardar: o mesmo jogo passa
+# com narracao, com som ambiente e, depois, completo (30/12/2026)
+_PREFIXO = re.compile(r"^\s*(AO VIVO|JOGO COMPLETO)?\s*(\([^)]*\))?\s*:\s*", re.I)
+_MARCAS = (("SOM AMBIENTE", "som ambiente"), ("JOGO COMPLETO", "jogo completo"))
+
+
 def nome_live(titulo):
-    """O nome curto da live, como nas telas: o trecho antes do "|", sem "AO VIVO:"."""
+    """O nome curto da live, como nas telas (lib/format.ts apelido): o trecho antes do "|", sem "AO VIVO:"."""
     s = (titulo or "").split("|")[0]
-    s = re.sub(r"^\s*(AO VIVO|JOGO COMPLETO)\s*(\([^)]*\))?\s*:\s*", "", s, flags=re.I)
-    return titulo_bonito(s)
+    m = _PREFIXO.match(s)
+    if not m:
+        return titulo_bonito(s)
+    marca = next((nome for chave, nome in _MARCAS if chave in m.group(0).upper()), None)
+    return titulo_bonito(s[m.end():]) + (f" ({marca})" if marca else "")

@@ -95,8 +95,12 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
   const views = k.views_24h ?? (typeof eu?.views_24h === "number" ? eu.views_24h : null);
   // os números que provam o veredito, cada um contra a mediana do grupo; a
   // definição aparece ao passar o mouse (no PDF ficam só os nomes)
-  const kpis: { k: string; chave?: string; v: number | null; fmt?: (x: number) => string; def: string }[] = [
-    { k: "Pico de espectadores", chave: "pico", v: k.pico, def: DEFINICAO.pico },
+  const kpis: { k: string; chave?: string; v: number | null; fmt?: (x: number) => string; def: string; nota?: string }[] = [
+    // a parte que começou com o público da anterior não tem pico: diz quanto recebeu, sem comparar
+    k.recebeu_da_parte_anterior
+      ? { k: "Recebeu da parte anterior", v: k.recebeu_da_parte_anterior, def: DEFINICAO.recebeu,
+          nota: k.ficaram_pct != null ? `${n(k.ficaram_pct)}% ainda assistia ${n(k.ficaram_depois_de_min)} min depois${comp?.medianas.ficaram ? ` · mediana ${n(comp.medianas.ficaram)}%` : ""}` : undefined }
+      : { k: "Pico de espectadores", chave: "pico", v: k.pico, def: DEFINICAO.pico },
     { k: "Média de espectadores", chave: "media", v: k.media, def: DEFINICAO.media },
     { k: "Mensagens por minuto", chave: "mpm", v: k.mpm, fmt: x => n(x, 1), def: DEFINICAO.mpm },
     { k: "Escreveram no chat", chave: "pessoas", v: k.pessoas, def: DEFINICAO.pessoas },
@@ -104,7 +108,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
       ? { k: "Visualizações em 24 h", chave: "views_24h", v: views, def: DEFINICAO.views24 }
       : { k: "Live acompanhada", v: k.acompanhada, fmt: x => pct(x, 0), def: DEFINICAO.ouvida },
   ];
-  const posPico = comp?.posicoes.pico;
+  const posPico = comp?.posicoes.pico, posFicaram = comp?.posicoes.ficaram;
   // quem está no grupo, para quem lê julgar se a comparação é justa; os relatórios antigos só guardaram as 8 mais recentes
   const nomes = comp ? (comp.nomes ?? comp.linhas.filter(l => !l.eu).map(l => ({ nome: l.nome, data: l.data }))) : [];
   const mostrados = nomes.slice(0, 8);
@@ -143,7 +147,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
           {vd && <span className={s.selo} data-tom={vd.tom}>{SETA[vd.tom]} {vd.rotulo}</span>}
           {comp && (
             <span className={s.heroGrupo}>
-              {posPico && <b>{posPico[0]}º de {posPico[1]} em pico</b>} contra {comp.grupo} · {comp.n} {comp.n === 1 ? "outra live" : "outras lives"}
+              {posPico ? <b>{posPico[0]}º de {posPico[1]} em pico</b> : posFicaram && <b>{posFicaram[0]}º de {posFicaram[1]} em audiência que ficou</b>} contra {comp.grupo} · {comp.n} {comp.n === 1 ? "outra live" : "outras lives"}
             </span>
           )}
           <span className={s.porFama}><img src="/logo.svg" alt="" />Análise da Fama</span>
@@ -174,6 +178,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
                 <b>{x.v == null ? "—" : <Contador valor={x.v} formato={fmt} />}</b>
                 {dif != null && <Seta dif={dif} />}
                 {med != null && <small>{pos ? `${pos[0]}º de ${pos[1]} · ` : ""}mediana {fmt(med)}</small>}
+                {x.nota && <small>{x.nota}</small>}
               </Dica>
             );
           })}
@@ -228,7 +233,7 @@ export function RelatorioVista({ r, publico = false, topo, comparar }: { r: Rela
                     <td>{x.n}ª · {x.nome}{x.atual && <span className={s.secSub}> · este relatório</span>}</td>
                     <td className="tnum">{x.inicio}–{x.fim ?? "fim"}</td>
                     <td className={s.n}>{x.duracao_s != null ? duracao(x.duracao_s) : "—"}</td>
-                    <td className={s.n}>{curto(x.pico)}</td>
+                    <td className={s.n}>{x.pico == null && x.recebeu_da_parte_anterior ? `recebeu ${curto(x.recebeu_da_parte_anterior)}` : curto(x.pico)}</td>
                     <td className={s.n}>{curto(x.media)}</td>
                     <td className={s.n}>{x.mpm != null ? n(x.mpm, 1) : "—"}</td>
                     <td className={s.n}>{curto(x.pessoas)}</td>

@@ -179,5 +179,6 @@
 .partes .nCol { text-align: right; font-variant-numeric: tabular-nums; }
 .parteN { display: inline-block; min-width: 26px; color: var(--ink3); font-weight: 600; }
 .estaPagina { font-size: 12px; color: var(--ink3); }
+.recebeu { color: var(--ink3); }
 .abrirParte { font-size: 13px; color: var(--marcaInk); text-decoration: none; }
 .abrirParte:hover { text-decoration: underline; }

@@ -119,6 +119,13 @@ def _mudou(video_id, todas):
         if len(ts) < 2:
             return None
         s = serie_live(c, v)
+        aberta = coleta_aberta(c, v)
+        # as leituras da parte no ar, e nao a serie por minuto (que e a media
+        # delas): o mesmo numero do Inicio e da pagina do canal
+        agora = [tuple(r) for r in c.execute(
+            """SELECT offset_segundos - ?, espectadores FROM snapshot_audiencia
+               WHERE video_id=? AND espectadores IS NOT NULL AND offset_segundos >= ? ORDER BY offset_segundos""",
+            (ts[-1]["ini"], v, ts[-1]["ini"]))] if aberta else []
     ini = yt.parse_ts(l["inicio_real"])
     fim_link = trechos._off(l, l["fim_real"]) if l["fim_real"] else None
     fichas = {f["id"]: f for f in todas}
@@ -130,15 +137,27 @@ def _mudou(video_id, todas):
         xs = [e for t, e in zip(s["t"], s["esp"]) if a <= t < b and e is not None] if s else []
         return round(sum(xs) / len(xs)) if xs else None
 
+    def ate_agora(t):
+        """A parte no ar ainda nao tem ficha: os numeros dela ate aqui."""
+        esp = [e for x, e in zip(s["t"], s["esp"]) if x >= t["ini"] and e is not None] if s else []
+        msgs = [m for x, m in zip(s["t"], s["mpm"]) if x >= t["ini"]] if s else []
+        h = trechos.heranca(agora) or {}
+        return {"pico": None if h else max((e for _, e in agora), default=None), "recebeu": h.get("recebeu"),
+                "media": round(sum(esp) / len(esp)) if esp else None,
+                "mpm": round(sum(msgs) / len(msgs), 1) if msgs else None}
+
     partes = []
     for t in ts:
         tid = f"{v}{trechos.SEP}{t['n']}"
-        vals = (fichas.get(tid) or {}).get("valores") or {}
+        # a ultima parte, com a coleta aberta, esta sendo acompanhada agora
+        no_ar = aberta and t["fim"] is None and tid not in fichas
+        vals = ate_agora(t) if no_ar else (fichas.get(tid) or {}).get("valores") or {}
         fim = t["fim"] if t["fim"] is not None else fim_link
         partes.append({"id": tid, "n": t["n"], "titulo": t["titulo"], "inicio": iso(t["ini"]), "fim": iso(t["fim"]),
                        "duracao_s": fim - t["ini"] if fim is not None else None,
-                       "pico": vals.get("pico"), "media": vals.get("media"), "mpm": vals.get("mpm"),
-                       "pessoas": vals.get("pessoas"), "coletada": tid in fichas, "atual": tid == video_id,
+                       "pico": vals.get("pico"), "recebeu": vals.get("recebeu"),
+                       "media": vals.get("media"), "mpm": vals.get("mpm"),
+                       "pessoas": vals.get("pessoas"), "coletada": tid in fichas, "no_ar": no_ar, "atual": tid == video_id,
                        "nomeada": bool(t["nome"])})
     cortes = [{"t": b["ini"], "de": a["titulo"], "para": b["titulo"],
                "antes": media(b["ini"] - LADO[1], b["ini"] - LADO[0]), "depois": media(b["ini"] + LADO[0], b["ini"] + LADO[1])}
@@ -158,7 +177,7 @@ def _atrasada(p):
     return bool(alvo and d is not None and d > alvo * 1.5 and d - alvo > 3600)
 
 
-def _visualizacoes(con, video_id, mudancas):
+def _visualizacoes(con, video_id, mudancas, views_em=None):
     d = secoes.depois(con, video_id, "publica")
     por = {p["rotulo"]: p for p in d["pontos"]}
     likes = con.execute(
@@ -190,6 +209,8 @@ def _visualizacoes(con, video_id, mudancas):
         "comentarios": d["comentarios"],
         "mudancas": [{"t": m["t"], "tipo": m["tipo"], "depois_da_live": m["depois_da_live"]} for m in mudancas],
         "video_inteiro": d["video_inteiro"],
+        # a parte do video que leva as visualizacoes no topo da pagina, quando nao e esta (ficha.DO_VIDEO)
+        "contadas_em": views_em,
     }
 
 
@@ -252,7 +273,7 @@ def calcular(con, video_id, publica=False):
 # O codigo que faz a pagina: editado, as paginas do banco deixam de valer e
 # sao refeitas (na abertura, ou pela API ao subir: guardar_todas).
 _FONTES = [Path(__file__).with_name(f"{m}.py") for m in
-           ("pilares", "secoes", "ficha", "dossie", "transmissoes", "trechos", "texto", "cambio")] + \
+           ("pilares", "secoes", "ficha", "dossie", "transmissoes", "trechos", "texto", "cambio", "tipos")] + \
           [config.RAIZ / "collector" / f"{m}.py" for m in ("report", "gemeas", "yt")]
 CODIGO = hashlib.sha1(b"".join(p.read_bytes() for p in _FONTES)).hexdigest()[:12]
 
@@ -367,7 +388,9 @@ def _calcular(con, video_id, publica):
     pico_t = recorde.get("t")
     # sem ficha (o link inteiro de um link dividido em partes): da serie, com a mesma conta
     esp = [x for x in (s["esp"] if s else []) if x is not None]
-    pico = v.get("pico") if f else recorde.get("valor")
+    # a parte que so recebeu o publico da anterior mostra isso no lugar do pico
+    h = trechos.heranca_da(con, video_id) or {}
+    pico = None if h else v.get("pico") if f else recorde.get("valor")
     media = v.get("media") if f else (round(sum(esp) / len(esp)) if esp else None)
     mpm = v.get("mpm") if f else (round(sum(s["mpm"]) / len(s["mpm"]), 1) if s and s["mpm"] else None)
     pessoas = v.get("pessoas") if f else pes.get("pessoas")
@@ -400,7 +423,8 @@ def _calcular(con, video_id, publica):
         "id": video_id,
         "inicio": l["inicio_real"],
         "audiencia": {
-            "pico": pico, "pico_t": pico_t, "media": media,
+            "pico": pico, "pico_t": None if h else pico_t, "media": media,
+            "recebeu": h.get("recebeu"), "ficaram": h.get("ficaram"), "ficaram_min": h.get("ficaram_min"),
             "ao_fim": s["esp"][fim_i] if fim_i is not None else None,
             "ao_fim_t": s["t"][fim_i] if fim_i is not None else None,
             # trecho: o horario e a duracao sao do trecho, nao do video
@@ -430,7 +454,7 @@ def _calcular(con, video_id, publica):
             "enquetes": _enquetes(con, video_id),
         },
         "publico": _publico(pes, apo) if tem_chat else None,
-        "visualizacoes": _visualizacoes(con, video_id, vid["mudancas"]),
+        "visualizacoes": _visualizacoes(con, video_id, vid["mudancas"], (f or {}).get("views_em")),
         # so a live que esta no Comparar (coleta encerrada, nao descartada, nao o link inteiro dividido) ganha o botao
         "comparavel": any(x["id"] == video_id for x in todas),
         "mudou": _mudou(video_id, todas),
