@@ -201,6 +201,12 @@ QUEDA_JANELA = 3
 # embora (3 quedas assim, todas em 0:02 ou 0:03): como o recorde herdado
 # (pilares.selecionar_momentos), nao e momento dela
 QUEDA_HERDADA = 0.05
+# a queda que vai ate o fim e encerramento, como os 2 ultimos minutos (pedido
+# do Erik, 30/12/2026): depois dela a audiencia nunca volta a subir QUEDA_VOLTA
+# acima do menor valor ate ali. E a saida no fim do jogo, com o pos-jogo
+# esvaziando: 28 das 81 quedas das coletas fechadas, 21 delas nos 10 min
+# finais. So com a coleta fechada (no ar, a audiencia ainda pode voltar)
+QUEDA_VOLTA = 0.02
 
 
 def mediana_mpm(s):
@@ -256,7 +262,8 @@ def quedas(s, fim=None):
     alto antes dela ao mais baixo dentro dela: `t` e o minuto em que comecou a
     cair, `espectadores` quantos ficaram. A referencia so depois dos 2
     primeiros minutos; com `fim` (a coleta fechada), os 2 ultimos ficam fora
-    da conta, para o encerramento nao inflar a queda de antes. Se e momento,
+    da conta, para o encerramento nao inflar a queda de antes, e a queda que
+    vai ate o fim (QUEDA_VOLTA) e encerramento, nao queda. Se e momento,
     queda_conta diz depois. A queda gravada na tabela momento (a do coletor,
     minuto contra minuto) nao e lida.
     """
@@ -299,9 +306,20 @@ def quedas(s, fim=None):
             continue
         if j <= herdada_ate:
             continue
-        atual = {"t": t[j + 1], "magnitude": (ref - e[i]) / ref, "espectadores": e[i], "_ref": ref}
+        atual = {"t": t[j + 1], "magnitude": (ref - e[i]) / ref, "espectadores": e[i], "_ref": ref, "_i": j + 1}
         out.append(atual)
         ult = i
+
+    def ate_o_fim(k):
+        menor = None
+        for x in e[k:]:
+            if x:
+                menor = x if menor is None else min(menor, x)
+                if x > menor * (1 + QUEDA_VOLTA):
+                    return False
+        return True
+    if fim:
+        out = [x for x in out if not ate_o_fim(x["_i"])]
     return [{"t": x["t"], "magnitude": x["magnitude"], "espectadores": x["espectadores"]} for x in out]
 
 
