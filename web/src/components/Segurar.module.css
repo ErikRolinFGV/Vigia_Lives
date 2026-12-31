@@ -1,0 +1,27 @@
+/* O vermelho enche da esquerda enquanto se segura e recua depressa quando se solta. */
+.botao {
+  position: relative; overflow: hidden; display: inline-grid; place-items: center; font-size: 14px; font-weight: 700; color: var(--redInk); background: var(--redT);
+  border: 1px solid var(--redLine); border-radius: var(--r1); padding: 9px 17px; cursor: pointer;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  transition: transform var(--t2) var(--ease), border-color var(--t2) ease;
+}
+.botao:hover { border-color: var(--red); }
+.rotulo { grid-area: 1 / 1; white-space: nowrap; }
+.rotulo[data-some] { visibility: hidden; }
+.cheia {
+  position: absolute; inset: -1px; display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  background: var(--red); color: #FFFFFF; clip-path: inset(0 100% 0 0); transition: clip-path .22s var(--ease);
+}
+.botao[data-segura] { transform: scale(.97); }
+.botao[data-segura] .cheia { clip-path: inset(0); transition: clip-path var(--dura) linear; }
+.botao[data-feito] { cursor: progress; }
+.botao[data-feito] .cheia { clip-path: inset(0); }
+
+/* só texto: o vermelho enche um fundo claro */
+.botao[data-discreto] { background: none; border-color: transparent; padding: 7px 12px; margin-left: -12px; font-size: 13.5px; font-weight: 600; }
+.botao[data-discreto]:hover { background: var(--redT); }
+
+/* "reduzir movimento": sem o preenchimento correndo, o botão fica vermelho enquanto se segura */
+@media (prefers-reduced-motion: reduce) {
+  .botao[data-segura] .cheia { clip-path: inset(0); }
+}

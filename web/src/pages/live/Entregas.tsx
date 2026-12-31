@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, useApi } from "../../api/client";
 import type { EstadoPublicacao, LiveDetalhe, Pilares, Publicacao } from "../../api/types";
 import { Modal } from "../../components/Modal";
+import { Segurar } from "../../components/Segurar";
 import { apelido, dataCurta, n, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
 import { avisar, copiarComAviso } from "../../components/Avisos";
@@ -119,11 +120,16 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
       await copiar(location.origin + p.caminho, "Publicado. Link copiado.");
     } catch (e) { setMsg((e as Error).message); }
   };
+  const [revogando, setRevogando] = useState(false);
   const revogar = async () => {
-    await api(`/lives/${live.id}/publicacao`, { method: "DELETE" });
-    setFeito(null);
-    est.recarregar();
-    avisar("Publicação revogada: o link saiu do ar.");
+    setRevogando(true);
+    try {
+      await api(`/lives/${live.id}/publicacao`, { method: "DELETE" });
+      setFeito(null);
+      est.recarregar();
+      avisar("Publicação revogada: o link saiu do ar.");
+    } catch (e) { setMsg((e as Error).message); }
+    setRevogando(false);
   };
 
   const pico = p ? p.audiencia.pico : live.pico;
@@ -176,9 +182,9 @@ export function PublicarModal({ live, fechar }: { live: LiveDetalhe; fechar: () 
         </div>
         <div style={{ background: "var(--dosT)", border: "1px solid var(--dosLine)", borderRadius: "var(--r1)", padding: "15px 16px", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-line" }}>{texto}</div>
       </div>
-      {msg && <div style={{ fontSize: 13, color: "var(--okInk)", marginBottom: 12 }}>{msg}</div>}
+      {msg && <div role="alert" style={{ fontSize: 13, color: "var(--redInk)", marginBottom: 12 }}>{msg}</div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end", flexWrap: "wrap" }}>
-        {pub && <button type="button" className="botao-claro" style={{ color: "var(--redInk)", borderColor: "var(--redLine)" }} onClick={revogar}>Revogar publicação</button>}
+        {pub && <Segurar rotulo="Segure para revogar" fazendo="Revogando…" ocupado={revogando} aoConfirmar={revogar} />}
         {pub && <a className="botao-claro" href={caminho} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>Abrir link ↗</a>}
         <button type="button" className="botao-claro" onClick={fechar}>Fechar</button>
         {!pub && <button type="button" className="botao-escuro" style={{ fontSize: 14, padding: "10px 18px", borderRadius: "var(--r1)" }} onClick={publicar} disabled={!est.dados}>Publicar e copiar link</button>}

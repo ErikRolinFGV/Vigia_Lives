@@ -3,17 +3,17 @@
 // quando a versão de 04/12 ficou simples demais e só o relatório mostrava
 // tom, palavras e pessoas). Interpretar e comparar fica com o relatório e a
 // Fama. Os mesmos blocos servem ao link público (pages/Publico.tsx).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../../api/client";
 import type { EnquetePilar, FamaEstado, LiveDetalhe, MomentoMarcado, MomentoPilar, MudouPilar, Pilares, Serie } from "../../api/types";
 import { SerieChart, type Marca } from "../../components/charts";
 import { BarraH, useHoverSync } from "../../components/blocos";
-import { Carregando } from "../../components/Carregando";
 import { Dica } from "../../components/Dica";
+import { BotaoProgresso } from "../../components/BotaoProgresso";
 import { Contador } from "../../components/Contador";
-import { useDeslizante, useRevelar } from "../../lib/movimento";
-import { px, type Geo } from "../../lib/chart";
+import { useDeslizante, useInclinacao, useRevelar } from "../../lib/movimento";
+import { barrasDentro, gbox, px, type Geo } from "../../lib/chart";
 import { DEFINICAO } from "../../lib/ficha";
 import { brl, compacto, duracao, hhmm, hora, n, nomeLive, pct } from "../../lib/format";
 import { useSessao } from "../../state/sessao";
@@ -353,9 +353,18 @@ function Grafico({ sr, vals, tipo, cor, H, unidade, relogio, momentos, enquetes 
     );
   };
   const v = i >= 0 ? vals[i] : null;
+  const pender = useInclinacao<HTMLSpanElement>("baixo");
+  const caixa = gbox(H, 13, GEO);
+  const em = i >= 0 ? px(i, sr.t.length, tipo === "barras" ? barrasDentro(caixa, sr.t.length) : caixa) / 10 : 0;
   return (
-    <div className={s.grafico}>
-      <div className={s.leitura}>{i >= 0 ? <>{relogio(sr.t[i])} · <b>{v == null ? "sem leitura" : n(v)}</b> {v == null ? "" : unidade}</> : " "}</div>
+    <div className={s.grafico} data-inclina>
+      <div className={s.leitura}>
+        {i >= 0 && (
+          <span ref={pender} style={{ "--em": `${em.toFixed(2)}%` } as CSSProperties}>
+            {relogio(sr.t[i])} · <b>{v == null ? "sem leitura" : n(v)}</b> {v == null ? "" : unidade}
+          </span>
+        )}
+      </div>
       <div {...hover.area}>
         <SerieChart vals={vals} times={sr.t} H={H} tipo={tipo} cor={cor} fs={13} geo={GEO}
           hoverIdx={i} marcas={linhas} extra={numeros} rotuloX={relogio} />
@@ -734,13 +743,12 @@ function RelatorioDaMudanca({ id }: { id: string }) {
   const temFama = useTemFama();
   const r = useRelatorio(temFama ? id : null);
   if (!temFama || !r.pronto) return null;
-  if (r.gerando) return <Carregando compacto texto="A Fama está escrevendo o relatório…" />;
   return (
     <>
       {r.erro && <span className={s.erroAcao}>{r.erro}</span>}
       {r.ultima?.mudou
         ? <Link to={`/yt/relatorios/${r.ultima.id}#mudou`} className="botao-claro">Ver no relatório</Link>
-        : <button type="button" className="botao-claro" onClick={() => r.gerar("#mudou")}>Gerar relatório</button>}
+        : <BotaoProgresso fase={r.fase} className="botao-claro" onClick={() => r.gerar("#mudou")}>Gerar relatório</BotaoProgresso>}
     </>
   );
 }

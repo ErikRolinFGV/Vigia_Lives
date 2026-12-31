@@ -115,21 +115,6 @@ label.foto:hover .fotoAcao, label.foto:focus-within .fotoAcao { opacity: 1; }
 .topoAcoes :global(.botao-claro) { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
 .topoAcoes .botaoMais { width: 38px; justify-content: center; padding: 8px 0; font-size: 16px; line-height: 1; }
 
-/* o menu "⋯" desce do botão, do canto direito (como o "Mais" da página da live) */
-.menuWrap { position: relative; }
-.menuFundo { position: fixed; inset: 0; z-index: 20; }
-.menu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 21; min-width: 200px; padding: 4px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: var(--popShadow);
-  display: flex; flex-direction: column; transform-origin: top right; animation: descer var(--t2) var(--ease) both;
-}
-.menu > button, .menu > label {
-  text-align: left; background: none; border: 0; padding: 8px 12px; border-radius: var(--r1); font-size: 14px; cursor: pointer;
-  color: var(--ink); white-space: nowrap; transition: background var(--t1) ease, color var(--t1) ease;
-}
-.menu > button:hover, .menu > label:hover, .menu > button:focus-visible { background: var(--s3); }
-.menu > .menuPerigo:hover, .menu > .menuPerigo:focus-visible { background: var(--redT); color: var(--redInk); }
-
 .cartao { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: var(--cardShadow); }
 .resumoCanal { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; margin-bottom: 16px; }
 .resumoCanal > :only-child { grid-column: 1 / -1; }

@@ -14,6 +14,7 @@ import { avisar } from "./Avisos";
 import { Erro } from "./basicos";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
 import { usePolegar } from "./Segmentos";
+import { Segurar } from "./Segurar";
 import s from "./Marcados.module.css";
 
 export type CorpoMarcado = {
@@ -202,16 +203,17 @@ export function MarcarMomento({ inicio, serie, fimLive, editar, salvar, apagar, 
       setEnviando(false);
     }
   };
+  const [apagando, setApagando] = useState(false);
   const tirar = async () => {
     if (!apagar) return;
-    setEnviando(true);
+    setApagando(true);
     try {
       await apagar();
       avisar("Momento apagado.");
       fechar();
     } catch (e) {
       setErro((e as Error).message);
-      setEnviando(false);
+      setApagando(false);
     }
   };
 
@@ -263,7 +265,7 @@ export function MarcarMomento({ inicio, serie, fimLive, editar, salvar, apagar, 
 
         {erro && <Erro texto={erro} />}
         <div className={s.acoes}>
-          {apagar && <button type="button" className={s.apagar} disabled={enviando} onClick={tirar}>Apagar</button>}
+          {apagar && <Segurar discreto rotulo="Segure para apagar" fazendo="Apagando…" ocupado={apagando} aoConfirmar={tirar} />}
           <span style={{ flex: 1 }} />
           <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
           <button type="button" aria-busy={enviando || undefined} disabled={enviando} style={btnAcao(!enviando)} onClick={enviar}>

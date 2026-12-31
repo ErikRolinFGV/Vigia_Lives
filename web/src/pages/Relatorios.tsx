@@ -17,6 +17,7 @@ import s from "./v2.module.css";
 import r from "./Relatorios.module.css";
 import { avisar } from "../components/Avisos";
 import { EsqDocumento, EsqLinhas } from "../components/Esqueleto";
+import { BotaoProgresso, mostrarPronto, type Fase } from "../components/BotaoProgresso";
 import { Vazio } from "../components/Vazio";
 
 export function Relatorios() {
@@ -85,7 +86,7 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
   const [modo, setModo] = useState<Modo>(rel.comparacao ? "canal" : "parecidas");
   const [ids, setIds] = useState<string[]>([]);
   const [busca, setBusca] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [fase, setFase] = useState<Fase>("parado");
   const [erro, setErro] = useState("");
   const fichas = useApi<ListaFichas>(aberto && modo === "escolhidas" ? "/fichas" : null);
   const lista = useMemo(() => {
@@ -96,13 +97,15 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
   }, [fichas.dados, busca, rel.video_id]);
 
   const pedir = async () => {
-    setEnviando(true); setErro("");
+    setFase("fazendo"); setErro("");
     try {
       await api(`/relatorios/${rel.id}/comparacao`, { method: "POST", body: JSON.stringify({ modo, ids }) });
       avisarCreditos();
+      setFase("pronto");
+      await mostrarPronto();
       setAberto(false);
       mudou();
-    } catch (e) { setErro((e as Error).message); } finally { setEnviando(false); }
+    } catch (e) { setErro((e as Error).message); } finally { setFase("parado"); }
   };
 
   if (!aberto) {
@@ -145,12 +148,10 @@ function Comparar({ rel, mudou }: { rel: Relatorio; mudou: () => void }) {
         </div>
       )}
       {erro && <div className={r.erro}>{erro}</div>}
-      {enviando ? <Carregando compacto texto="A Fama está comparando…" /> : (
-        <div className={r.acoes}>
-          <button type="button" className="botao-escuro" disabled={modo === "escolhidas" && !ids.length} onClick={pedir}>Comparar · 2 créditos</button>
-          <button type="button" className="botao-claro" onClick={() => setAberto(false)}>Cancelar</button>
-        </div>
-      )}
+      <div className={r.acoes}>
+        <BotaoProgresso fase={fase} fazendo="Comparando…" className="botao-escuro" disabled={modo === "escolhidas" && !ids.length} onClick={pedir}>Comparar · 2 créditos</BotaoProgresso>
+        {fase === "parado" && <button type="button" className="botao-claro" onClick={() => setAberto(false)}>Cancelar</button>}
+      </div>
     </section>
   );
 }
@@ -175,7 +176,7 @@ export function RelatorioPagina() {
   const { conta } = useSessao();
   const rel = useApi<Relatorio>(`/relatorios/${id}`);
   useCrumbs(rel.dados ? [{ label: `Relatório · ${rel.dados.cab.nome}` }] : []);
-  const [gerando, setGerando] = useState(false);
+  const [fase, setFase] = useState<Fase>("parado");
   const [aviso, setAviso] = useState("");
 
   if (rel.erro) return <div className={s.pagina}><section className={s.cartao}><div className={s.vazio}>{rel.erro.message}</div></section></div>;
@@ -183,12 +184,14 @@ export function RelatorioPagina() {
   const x = rel.dados;
 
   const gerarNovo = async () => {
-    setGerando(true); setAviso("");
+    setFase("fazendo"); setAviso("");
     try {
       const novo = await api<Relatorio>(`/lives/${encodeURIComponent(x.video_id)}/relatorios`, { method: "POST" });
       avisarCreditos();
+      setFase("pronto");
+      await mostrarPronto();
       nav(`/yt/relatorios/${novo.id}`);
-    } catch (e) { setAviso((e as Error).message); } finally { setGerando(false); }
+    } catch (e) { setAviso((e as Error).message); } finally { setFase("parado"); }
   };
   const publicar = async () => {
     setAviso("");
@@ -208,14 +211,13 @@ export function RelatorioPagina() {
       )}
       <button type="button" className="botao-claro" onClick={() => window.print()}>Baixar PDF</button>
       <button type="button" className="botao-claro" onClick={publicar}>Publicar link</button>
-      <button aria-busy={gerando || undefined} type="button" className="botao-escuro" disabled={gerando} onClick={gerarNovo}>{gerando ? "Gerando…" : "Gerar um novo"}</button>
+      <BotaoProgresso fase={fase} className="botao-escuro" onClick={gerarNovo}>Gerar um novo</BotaoProgresso>
     </div>
   );
 
   return (
     <div className={s.pagina}>
       {aviso && <div className={r.aviso} data-imprimir="nao">{aviso}</div>}
-      {gerando && <Carregando texto="A Fama está escrevendo o relatório…" />}
       <RelatorioVista r={x} topo={acoes} comparar={<Comparar rel={x} mudou={rel.recarregar} />} />
     </div>
   );

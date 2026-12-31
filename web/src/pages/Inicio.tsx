@@ -23,6 +23,8 @@ import { useSaude } from "../state/saude";
 import s from "./v2.module.css";
 import h from "./inicio.module.css";
 import { EsqInicio } from "../components/Esqueleto";
+import { BotaoMagnetico } from "../components/BotaoMagnetico";
+import { BotaoProgresso, mostrarPronto, type Fase } from "../components/BotaoProgresso";
 
 const RELER_MS = 30_000;
 const DIA_MS = 86_400_000;
@@ -117,6 +119,7 @@ export function Inicio() {
   const [reconectar, setReconectar] = useState<Canal | null>(null);
   const [porLink, setPorLink] = useState(false);
   const [gerando, setGerando] = useState("");
+  const [fase, setFase] = useState<Fase>("parado");
   const [erroRel, setErroRel] = useState<{ id: string; msg: string } | null>(null);
   const { recarregar: reler } = agenda;
   useEffect(() => {
@@ -158,10 +161,12 @@ export function Inicio() {
   const atual = passos.indexOf(false);
 
   const gerar = async (id: string) => {
-    setGerando(id); setErroRel(null);
+    setGerando(id); setFase("fazendo"); setErroRel(null);
     try {
       const r = await api<{ id: number }>(`/lives/${encodeURIComponent(id)}/relatorios`, { method: "POST" });
       avisarCreditos();
+      setFase("pronto");
+      await mostrarPronto();
       nav(`/yt/relatorios/${r.id}`);
     } catch (e) { setErroRel({ id, msg: (e as Error).message }); setGerando(""); }
   };
@@ -176,7 +181,7 @@ export function Inicio() {
       </div>
 
       <div className={h.rapido} role="group" aria-label="Atalhos">
-        <button type="button" className="botao-escuro" onClick={() => setAdd(true)}><Icone i="mais" />Acompanhar canal</button>
+        <BotaoMagnetico className="botao-escuro" onClick={() => setAdd(true)}><Icone i="mais" />Acompanhar canal</BotaoMagnetico>
         <button type="button" className="botao-claro" onClick={() => setPorLink(true)}><Icone i="link" />Acompanhar live pelo link</button>
         <button type="button" className="botao-claro" onClick={() => nav("/yt/comparar")} disabled={(dados?.ouvidas ?? 0) < 2}><Icone i="comparar" />Comparar lives</button>
         {temFama && <button type="button" className="botao-claro" onClick={abrirFama}><Icone i="fama" />Perguntar à Fama</button>}
@@ -266,9 +271,7 @@ export function Inicio() {
               {erroRel?.id === l.id && <span className={h.erro}>{erroRel.msg}</span>}
               {temFama && rels.dados && (rel
                 ? <Link to={`/yt/relatorios/${rel.id}`} className="botao-claro">Ver relatório</Link>
-                : <button aria-busy={gerando === l.id || undefined} type="button" className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando}>
-                    {gerando === l.id ? "Gerando…" : "Gerar relatório"}
-                  </button>)}
+                : <BotaoProgresso fase={gerando === l.id ? fase : "parado"} className="botao-claro" onClick={() => gerar(l.id)} disabled={!!gerando}>Gerar relatório</BotaoProgresso>)}
               <Link to={`/yt/lives/${l.id}`} className="botao-claro">Abrir</Link>
             </Linha>
           );

@@ -12,8 +12,8 @@
   box-shadow: var(--popShadow); animation: balaoBaixo .18s var(--ease) both;
 }
 .balao[data-lado="cima"] { animation-name: balaoCima; }
-@keyframes balaoBaixo { from { opacity: 0; transform: translateY(-4px) scale(.98) } to { opacity: 1; transform: none } }
-@keyframes balaoCima { from { opacity: 0; transform: translateY(4px) scale(.98) } to { opacity: 1; transform: none } }
+@keyframes balaoBaixo { from { opacity: 0; transform: translateY(-4px) scale(.9) } to { opacity: 1; transform: none } }
+@keyframes balaoCima { from { opacity: 0; transform: translateY(4px) scale(.9) } to { opacity: 1; transform: none } }
 
 @media print {
   .sublinhado { text-decoration: none; }

@@ -1,6 +1,7 @@
 // A busca do topo (20/12/2026): resultados enquanto se digita (páginas,
 // canais e lives do acervo), setas para escolher e Enter para abrir.
-// "/" ou Ctrl+K levam até ela de qualquer tela. Sem nada escolhido, o Enter
+// Em repouso é curta e, com o foco, abre espaço para os resultados; no celular
+// é só a lupa, que se expande pela barra. "/" ou Ctrl+K levam até ela de qualquer tela. Sem nada escolhido, o Enter
 // abre o Acervo filtrado, como antes.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
@@ -60,6 +61,8 @@ export function BuscaRapida({ admin, fama }: { admin: boolean; fama: boolean }) 
   // o acervo só é lido na primeira vez que a busca recebe o foco
   const [usada, setUsada] = useState(false);
   const [ativo, setAtivo] = useState(-1);
+  // expandida enquanto tem o foco ou algum texto
+  const [comFoco, setComFoco] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const fichas = useApi<ListaFichas>(usada ? "/fichas" : null);
@@ -149,19 +152,23 @@ export function BuscaRapida({ admin, fama }: { admin: boolean; fama: boolean }) 
   });
 
   return (
-    <div className={s.caixa} ref={caixa} data-aberta={mostrar ? "" : undefined}>
+    <div className={s.caixa} ref={caixa} data-aberta={mostrar ? "" : undefined} data-larga={comFoco || texto ? "" : undefined}
+      onFocus={() => setComFoco(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setComFoco(false); }}>
       <form className={s.busca} onSubmit={enviar} role="search">
         <svg className={s.lupa} width="16" height="16" viewBox="0 0 16 16" aria-hidden>
           <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
           <path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
-        <input ref={campo} type="search" value={texto} placeholder="Pesquisar lives, canais e páginas"
+        <input ref={campo} type="search" value={texto} placeholder={comFoco ? "Pesquisar lives, canais e páginas" : "Pesquisar"}
           role="combobox" aria-label="Pesquisar" aria-expanded={!!mostrar} aria-controls="busca-rapida" aria-autocomplete="list"
           aria-activedescendant={ativo >= 0 ? `busca-${ativo}` : undefined}
           onChange={e => { setTexto(e.target.value); setAberta(true); }}
           onFocus={() => { setUsada(true); setAberta(true); }}
           onKeyDown={teclas} />
         <kbd className={s.atalho} aria-hidden>/</kbd>
+        <button type="button" className={s.fechar} aria-label="Fechar a pesquisa" onMouseDown={e => e.preventDefault()} onClick={() => { setTexto(""); fechar(); }}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+        </button>
       </form>
 
       {mostrar && (

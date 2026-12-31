@@ -1,6 +1,6 @@
-/* A busca do topo: translúcida sobre o azul, abre em branco ao receber o foco. */
-.caixa { position: relative; flex: 0 1 460px; margin: 0 auto; transition: flex-basis var(--t3) var(--ease); }
-.caixa:focus-within { flex-basis: 580px; }
+/* A busca do topo: curta e translúcida sobre o azul; ao receber o foco, cresce e fica branca. */
+.caixa { position: relative; flex: 0 1 280px; min-width: 0; margin: 0 auto; transition: flex-basis .42s cubic-bezier(.22, 1.2, .36, 1); }
+.caixa[data-larga] { flex-basis: 580px; }
 
 .busca {
   height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 11px; border-radius: var(--r1);
@@ -29,6 +29,8 @@
   transition: opacity var(--t2) ease;
 }
 .caixa:focus-within .atalho { opacity: 0; }
+/* no computador, o Esc e o clique fora fecham; o × é do celular */
+.fechar { display: none; }
 
 /* o painel dos resultados, colado embaixo do campo */
 .painel {
@@ -69,6 +71,18 @@
 .rodape:hover { background: var(--s2); }
 .tecla { font-size: 11px; font-weight: 500; color: var(--ink4); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
 
+/* no celular: só a lupa, que se expande pela barra enquanto a logo e a conta dão lugar (layout.module.css) */
 @media (max-width: 860px) {
-  .caixa { display: none; }
+  .caixa { flex: 0 0 36px; margin: 0; transition: flex-grow .36s var(--ease); }
+  .caixa[data-larga] { flex: 1 0 36px; }
+  .busca { height: 36px; padding: 0 10px; overflow: hidden; }
+  .caixa:not([data-larga]) .busca { background: transparent; border-color: transparent; gap: 0; }
+  /* 16px: menos que isso, o iPhone dá zoom na página ao focar */
+  .busca input { font-size: 16px; }
+  .caixa:not([data-larga]) .busca input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .atalho { display: none; }
+  .caixa[data-larga] .fechar {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 30px; height: 30px; margin-right: -6px; padding: 0;
+    border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; animation: fadeIn .2s ease .12s backwards;
+  }
 }

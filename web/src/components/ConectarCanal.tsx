@@ -9,6 +9,7 @@ import { avisar } from "./Avisos";
 import { Erro } from "./basicos";
 import { Item } from "./ModaisCanal";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
+import { Segurar } from "./Segurar";
 
 type CanalConectavel = Pick<Canal, "id" | "nome">;
 
@@ -95,9 +96,7 @@ export function DesconectarModal({ canal, fechar, desconectado }: { canal: Canal
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={botoes}>
         <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-        <button type="button" aria-busy={enviando || undefined} disabled={enviando} style={btnAcao(!enviando, "var(--red)")} onClick={confirmar}>
-          {enviando ? "Desconectando…" : "Desconectar"}
-        </button>
+        <Segurar rotulo="Segure para desconectar" fazendo="Desconectando…" ocupado={enviando} aoConfirmar={confirmar} />
       </div>
     </Modal>
   );

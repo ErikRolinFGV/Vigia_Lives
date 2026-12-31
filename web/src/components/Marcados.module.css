@@ -49,8 +49,6 @@ textarea.inp { resize: vertical; min-height: 64px; line-height: 1.45; }
 .aberto { display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13.5px; color: var(--ink2); background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; align-self: flex-start; }
 
 .acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
-.apagar { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--redInk); background: none; border: 0; padding: 0; cursor: pointer; }
-.apagar:hover { text-decoration: underline; }
 
 /* ---- a lista */
 .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

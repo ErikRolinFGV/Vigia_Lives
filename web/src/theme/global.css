@@ -73,7 +73,8 @@ input, select, textarea { font: inherit; color: inherit; }
   50% { d: path("M0 324 C120 300 180 196 300 222 C420 248 480 212 600 148 C720 84 800 156 900 104 C1000 52 1120 132 1200 62") }
 }
 /* entradas: subir um pouco, crescer do ponto de origem, descer de um botão */
-@keyframes surgir { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+/* --sobe vira 0 quando o conteúdo entra no lugar de um esqueleto (lib/movimento usePassagem) */
+@keyframes surgir { from { opacity: 0; transform: translateY(var(--sobe, 8px)) } to { opacity: 1; transform: none } }
 @keyframes aparecer { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
 @keyframes descer { from { opacity: 0; transform: translateY(-6px) scale(.98) } to { opacity: 1; transform: none } }
 @keyframes sumir { from { opacity: 1 } to { opacity: 0 } }
@@ -121,7 +122,13 @@ input, select, textarea { font: inherit; color: inherit; }
 
 /* realce que desliza entre abas e segmentos (lib/movimento useDeslizante) */
 .deslizante { position: absolute; top: 0; left: 0; pointer-events: none; opacity: 0; }
-.deslizante[data-pronto] { transition: transform var(--t3) var(--ease), width var(--t3) var(--ease), height var(--t3) var(--ease), opacity var(--t2) ease; }
+.deslizante[data-pronto] { transition: opacity var(--t2) ease; }
+
+/* a cópia do esqueleto que se desfaz por cima do conteúdo que chegou */
+.passagem { position: fixed; z-index: 5; overflow: hidden; pointer-events: none; animation: passar .4s ease both; }
+.passagem > * { animation: none !important; margin: 0 !important; }
+.passagem .esq { animation: none; }
+@keyframes passar { 0% { opacity: 1; filter: none } 100% { opacity: 0; filter: blur(4px) } }
 
 /* os polegares dos seletores (components/Segmentos) */
 .polegar-seg { border-radius: var(--r1); background: var(--surface); box-shadow: 0 1px 3px rgba(16, 24, 40, .14), 0 0 0 .5px rgba(16, 24, 40, .05); }
@@ -129,20 +136,24 @@ input, select, textarea { font: inherit; color: inherit; }
 .polegar-marca { border-radius: 0; background: var(--marcaT); }
 .polegar-cheio { border-radius: 99px; background: var(--marca); box-shadow: 0 4px 12px -4px rgba(51, 71, 201, .55); }
 
-/* a chave de ligar e desligar: a bolinha corre com mola e achata no clique */
+/* a chave de ligar e desligar: apertada, a bolinha se achata; solta, a borda da frente sai
+   antes e a de trás vem com mola, então ela estica no caminho e se espreme ao encostar */
 .chave {
   position: relative; width: 40px; height: 20px; border-radius: 10px; flex: 0 0 40px; box-sizing: border-box;
   border: 1px solid var(--ink3); background: var(--surface); transition: background var(--t2) ease, border-color var(--t2) ease, box-shadow var(--t2) ease;
 }
 .chave::after {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 6px; background: var(--ink3);
-  transition: transform var(--t3) var(--mola), width var(--t2) var(--ease), background var(--t2) ease;
+  content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; right: 23px; border-radius: 6px; background: var(--ink3);
+  transition: left .17s cubic-bezier(.3, .6, .3, 1), right .42s var(--mola), top .3s var(--mola), bottom .3s var(--mola), background var(--t2) ease;
 }
 [aria-checked="true"] > .chave { background: var(--marca); border-color: var(--marca); }
-[aria-checked="true"] > .chave::after { transform: translateX(20px); background: #FFFFFF; }
+[aria-checked="true"] > .chave::after {
+  left: 23px; right: 3px; background: #FFFFFF;
+  transition: left .42s var(--mola), right .17s cubic-bezier(.3, .6, .3, 1), top .3s var(--mola), bottom .3s var(--mola), background var(--t2) ease;
+}
 :hover > .chave { box-shadow: 0 0 0 4px color-mix(in srgb, var(--marca) 12%, transparent); }
-:active > .chave::after { width: 16px; }
-[aria-checked="true"]:active > .chave::after { transform: translateX(16px); }
+:active > .chave::after { right: 18px; top: 4px; bottom: 4px; }
+[aria-checked="true"]:active > .chave::after { left: 18px; right: 3px; }
 [aria-busy="true"] > .chave { opacity: .7; }
 
 /* "no ar": o ponto vermelho solta uma onda de tempos em tempos */
@@ -198,7 +209,7 @@ a:hover > .kpi-link { border-color: var(--lineH) !important; transform: translat
 
 /* botão esperando o servidor ("Entrando…", "Parando…"): um giro antes do texto.
    Chaves e opções (role="switch"/"radio") ficam de fora: elas já mudam no clique. */
-button[aria-busy="true"]:not([role])::before {
+button[aria-busy="true"]:not([role]):not([data-fase])::before {
   content: ""; display: inline-block; flex: 0 0 auto; width: .85em; height: .85em; margin-right: .5em; vertical-align: -.1em;
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: .8;
   animation: girar .7s linear infinite;

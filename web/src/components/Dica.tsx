@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { noGuia } from "../lib/guia";
 import s from "./Dica.module.css";
 
-type Pos = { top?: number; bottom?: number; left?: number; right?: number };
+type Pos = { top?: number; bottom?: number; left?: number; right?: number; transformOrigin?: string };
 
 /**
  * Um número (ou o nome dele) com a definição: aparece ao passar o mouse ou
@@ -51,6 +51,9 @@ export function Dica({ texto, children, className, style, bloco = false, sublinh
     const p: Pos = r.left + 300 > W - 8 ? { right: Math.max(8, W - r.right) } : { left: Math.max(8, r.left) };
     if (r.bottom + 90 > H && r.top > 90) p.bottom = H - r.top + 6;
     else p.top = r.bottom + 6;
+    // cresce a partir do que o mouse aponta; num alvo largo (um cartão), do começo dele
+    const meio = Math.min(r.width, 160) / 2;
+    p.transformOrigin = `${p.right != null ? `calc(100% - ${meio}px)` : `${meio}px`} ${p.bottom != null ? "100%" : "0"}`;
     setPos(p);
   };
   const fechar = () => { window.clearTimeout(espera.current); setPos(null); };

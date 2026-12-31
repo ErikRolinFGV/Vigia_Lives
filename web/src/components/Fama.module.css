@@ -4,21 +4,25 @@
   display: flex; align-items: center; gap: 8px; padding: 6px 16px 6px 6px; border: 0; border-radius: 999px; cursor: pointer;
   background: var(--marca); color: #fff; font-size: 13.5px; font-weight: 600; box-shadow: 0 4px 14px rgba(51, 71, 201, .35);
   transition: background .15s ease, transform var(--t2) var(--ease), box-shadow var(--t2) ease;
-  animation: aparecer .45s var(--mola) both;
+  animation: aparecer .45s var(--mola) backwards;
 }
 .botao:hover { background: var(--accentH); transform: translateY(-2px); box-shadow: 0 10px 24px -6px rgba(51, 71, 201, .55); }
 .botao:active { transform: scale(.97); }
 .botao:hover .disco img { animation: acenar .6s var(--ease) both; }
 @keyframes acenar { 0% { transform: rotate(0) } 30% { transform: rotate(-10deg) } 60% { transform: rotate(6deg) } 100% { transform: rotate(0) } }
-.disco { width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, .14); display: grid; place-items: center; overflow: hidden; }
+.disco { translate: var(--ix, 0) var(--iy, 0); width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, .14); display: grid; place-items: center; overflow: hidden; }
 .disco img { width: 40px; height: auto; display: block; }
 
 .painel {
   position: fixed; top: 48px; right: 0; bottom: 0; z-index: 45; width: min(var(--largura, 420px), 100vw);
   background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--popShadow);
-  display: flex; flex-direction: column; animation: daDireita var(--t3) var(--ease) both; container-type: inline-size;
+  display: flex; flex-direction: column; container-type: inline-size;
+  /* abre num círculo que nasce no botão "Perguntar à Fama", no canto de baixo */
+  animation: abrirFama .46s cubic-bezier(.3, .7, .2, 1) backwards;
 }
-[data-saindo] > .painel { animation: paraDireita .2s var(--ease-in) both; }
+@keyframes abrirFama { from { clip-path: circle(24px at calc(100% - 104px) calc(100% - 44px)); opacity: .5 } 35% { opacity: 1 } to { clip-path: circle(150% at calc(100% - 104px) calc(100% - 44px)); opacity: 1 } }
+@keyframes fecharFama { from { clip-path: circle(110% at calc(100% - 104px) calc(100% - 44px)); opacity: 1 } 65% { opacity: 1 } to { clip-path: circle(24px at calc(100% - 104px) calc(100% - 44px)); opacity: 0 } }
+[data-saindo] > .painel { animation: fecharFama .22s cubic-bezier(.5, 0, .8, .5) both; }
 
 .cab { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--div); }
 .cabLogo { height: 28px; width: auto; }

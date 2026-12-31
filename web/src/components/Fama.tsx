@@ -10,6 +10,7 @@ import { useSessao } from "../state/sessao";
 import { avisarCreditos, Creditos } from "./Creditos";
 import s from "./Fama.module.css";
 import { semMovimento } from "../lib/movimento";
+import { BotaoMagnetico } from "./BotaoMagnetico";
 
 type Vista = "conversa" | "historico" | "creditos";
 
@@ -362,11 +363,11 @@ export function Fama() {
   const [saindo, setSaindo] = useState(false);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const abrir = () => { setMontado(true); setSaindo(false); setAberto(true); };
-  // o painel sai deslizando para a direita antes de esconder (a conversa continua montada)
+  // o painel volta para o botão antes de esconder (a conversa continua montada)
   const fecharPainel = useCallback(() => {
     if (semMovimento()) { setAberto(false); return; }
     setSaindo(true);
-    window.setTimeout(() => { setAberto(false); setSaindo(false); }, 200);
+    window.setTimeout(() => { setAberto(false); setSaindo(false); }, 220);
   }, []);
   useEffect(() => {
     const ouvir = (e: Event) => {
@@ -384,10 +385,10 @@ export function Fama() {
   return (
     <>
       {!aberto && (
-        <button type="button" className={s.botao} onClick={abrir} data-imprimir="nao" data-tour="fama">
+        <BotaoMagnetico className={s.botao} onClick={abrir} data-imprimir="nao" data-tour="fama">
           <span className={s.disco}><img src="/logo-azul.svg" alt="" /></span>
           Perguntar à Fama
-        </button>
+        </BotaoMagnetico>
       )}
       {montado && <div hidden={!aberto} data-saindo={saindo || undefined} data-imprimir="nao"><Painel aberto={aberto} fechar={fecharPainel} pedido={pedido} /></div>}
     </>

@@ -19,6 +19,7 @@ import type { Grupo } from "../components/Filtro";
 import { Pico } from "../components/Pico";
 import { curto } from "../components/RelatorioVista";
 import { usePolegar } from "../components/Segmentos";
+import { Menu } from "../components/Menu";
 import { CHIP, chipDa } from "../lib/estados";
 import type { Chip } from "../lib/estados";
 import { DEFINICAO } from "../lib/ficha";
@@ -83,7 +84,6 @@ function Topo({ c, recarregar, parar, conectar, desconectar }: {
 }) {
   const { conta } = useSessao();
   const { onFoto, erro } = useTrocarFoto(c.id, recarregar);
-  const [menu, setMenu] = useState(false);
   const foto = <CanalAvatar id={c.id} nome={c.nome} foto={c.foto} size={64} />;
   const trocar = c.foto ? "Trocar a foto" : "Adicionar a foto";
   return (
@@ -129,27 +129,22 @@ function Topo({ c, recarregar, parar, conectar, desconectar }: {
         {c.conexao?.estado === "nenhuma" && <button type="button" className="botao-claro" onClick={conectar}>Conectar canal</button>}
         <a className="botao-claro" href={c.url} target="_blank" rel="noopener noreferrer">Abrir no YouTube <span aria-hidden>↗</span></a>
         {c.pode_gerenciar && (
-          <div className={s.menuWrap} onKeyDown={e => { if (e.key === "Escape") setMenu(false); }}>
-            <button type="button" className={`botao-claro ${s.botaoMais}`} aria-haspopup="menu" aria-expanded={menu} aria-label="Mais ações"
-              onClick={() => setMenu(m => !m)}>⋯</button>
-            {menu && (
+          <Menu rotulo="⋯" nome="Mais ações" semSeta className={`botao-claro ${s.botaoMais}`}>
+            {fechar => (
               <>
-                <div className={s.menuFundo} onClick={() => setMenu(false)} />
-                <div className={s.menu} role="menu">
-                  <label role="menuitem">
-                    {trocar}
-                    <input type="file" accept="image/*" hidden onChange={e => { setMenu(false); onFoto(e); }} />
-                  </label>
-                  {c.conexao && c.conexao.estado !== "nenhuma" && (
-                    <button type="button" role="menuitem" onClick={() => { setMenu(false); desconectar(); }}>Desconectar do YouTube</button>
-                  )}
-                  {c.acompanhado && (
-                    <button type="button" role="menuitem" className={s.menuPerigo} onClick={() => { setMenu(false); parar(); }}>Parar de acompanhar</button>
-                  )}
-                </div>
+                <label role="menuitem">
+                  {trocar}
+                  <input type="file" accept="image/*" hidden onChange={e => { fechar(); onFoto(e); }} />
+                </label>
+                {c.conexao && c.conexao.estado !== "nenhuma" && (
+                  <button type="button" role="menuitem" onClick={() => { fechar(); desconectar(); }}>Desconectar do YouTube</button>
+                )}
+                {c.acompanhado && (
+                  <button type="button" role="menuitem" data-perigo onClick={() => { fechar(); parar(); }}>Parar de acompanhar</button>
+                )}
               </>
             )}
-          </div>
+          </Menu>
         )}
       </div>
     </header>

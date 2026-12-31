@@ -1,0 +1,23 @@
+/* O botão arredonda, fica claro e enche de azul; o texto troca de cor onde a barra passa. */
+.botao { position: relative; overflow: hidden; display: inline-grid !important; place-items: center; min-width: 118px; }
+.botao { transition: background var(--t2) ease, border-color var(--t2) ease, border-radius var(--t3) var(--ease), color var(--t2) ease, box-shadow var(--t2) ease, transform var(--t1) var(--ease); }
+.rotulo, .faz { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity var(--t2) ease, transform var(--t2) var(--ease); }
+.faz { opacity: 0; transform: translateY(6px); }
+.cheia {
+  position: absolute; inset: -1px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  background: var(--marca); color: #FFFFFF; clip-path: inset(0 100% 0 0); opacity: 0;
+}
+.botao:not([data-fase="parado"]) {
+  border-radius: 99px; background: var(--marcaT) !important; border-color: transparent; color: var(--marcaInk); box-shadow: none;
+  opacity: 1 !important; cursor: progress;
+}
+.botao:not([data-fase="parado"]) .rotulo { opacity: 0; transform: translateY(-6px); }
+.botao:not([data-fase="parado"]) .faz { opacity: 1; transform: none; }
+.botao:not([data-fase="parado"]) .cheia { opacity: 1; }
+.botao[data-fase="pronto"] { transform: scale(1.03); transition: transform .3s var(--mola), background var(--t2) ease; }
+.certo { stroke-dasharray: 1; animation: drawIn .3s ease .08s both; }
+
+/* sem movimento, a barra não corre: "Pronto" aparece inteiro */
+@media (prefers-reduced-motion: reduce) {
+  .botao[data-fase="pronto"] .cheia { clip-path: none; }
+}

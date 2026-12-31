@@ -53,7 +53,7 @@
   position: absolute; top: 0; left: 0; z-index: 0; border-radius: var(--r1); pointer-events: none;
   background: var(--marcaT); box-shadow: inset 3px 0 0 var(--marca); opacity: 0;
 }
-.marcador[data-pronto] { transition: transform var(--t3) var(--ease), height var(--t3) var(--ease), width var(--t3) var(--ease), opacity var(--t2) ease; }
+.marcador[data-pronto] { transition: opacity var(--t2) ease; }
 .sep { height: 1px; background: var(--div); margin: 8px 4px; }
 
 /* pé do menu: a capacidade de hoje e o estado do serviço */
@@ -82,6 +82,12 @@
 }
 
 @media (max-width: 860px) {
+  /* a pesquisa se expande pela barra: a logo e os botões da direita se recolhem para dar lugar */
+  .topo { gap: 8px; transition: box-shadow var(--t2) ease, gap .36s var(--ease); }
+  .marca { margin-right: auto; }
+  .marca, .direita { max-width: 240px; transition: max-width .36s var(--ease), opacity .2s ease, visibility .2s; }
+  .topo:has([data-larga]) { gap: 0; }
+  .topo:has([data-larga]) :is(.marca, .direita) { max-width: 0; opacity: 0; visibility: hidden; overflow: hidden; }
   .corpo { flex-direction: column; }
   .menu { position: relative; top: 0; height: auto; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
   .marcador { box-shadow: inset 0 -2px 0 var(--marca); }
@@ -91,6 +97,8 @@
 }
 @media (max-width: 520px) {
   .wordmark { display: none; }
+  /* só a foto: o nome não cabia ao lado da lupa e dos avisos */
+  .direita [class*="contaTxt"] { display: none; }
 }
 
 /* nome da conta e seta, em branco sobre o azul */

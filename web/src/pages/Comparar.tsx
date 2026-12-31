@@ -22,7 +22,7 @@ import { Vazio } from "../components/Vazio";
 import { escala, gbox, linhasY, py } from "../lib/chart";
 import { CORES_COMPARAR, PILARES, foraDoRanking, soComValor, valorMetrica } from "../lib/ficha";
 import { dataCurta, dataHora, hhmm, n as fmtN, nomeLive, origemTrecho } from "../lib/format";
-import { semMovimento, usePresenca, useRevelar } from "../lib/movimento";
+import { semMovimento, useInclinacao, usePresenca, useRevelar } from "../lib/movimento";
 import { useSessao } from "../state/sessao";
 import { perguntarFama } from "./live/Pilares";
 import { useTemFama } from "./live/useRelatorio";
@@ -319,9 +319,10 @@ function Linhas({ linhas, xMax, yFmt, vFmt, yMax, H = 270, tH, setTH, foco }: {
     return j >= 0 && y != null && Math.abs(l.xs[j] - tH) <= 90 ? [{ l, y }] : [];
   });
   const hx = tH == null ? 0 : x(tH);
+  const pender = useInclinacao<HTMLDivElement>();
 
   return (
-    <div className={c.grafico} onPointerMove={e => setTH(minutoSob(e, xMax, g.L, g.W))} onPointerLeave={() => setTH(null)}>
+    <div className={c.grafico} data-inclina onPointerMove={e => setTH(minutoSob(e, xMax, g.L, g.W))} onPointerLeave={() => setTH(null)}>
       <svg viewBox={`0 0 1000 ${H}`} style={{ display: "block", width: "100%", height: "auto" }} role="img">
         {linhasY(esc).map((val, k) => {
           const y = py(val, max, g);
@@ -356,7 +357,7 @@ function Linhas({ linhas, xMax, yFmt, vFmt, yMax, H = 270, tH, setTH, foco }: {
         )}
       </svg>
       {tH != null && leituras.length > 0 && (
-        <div className={c.leitura} data-lado={hx > 640 ? "esq" : undefined} style={{ left: `${hx / 10}%` }}>
+        <div ref={pender} className={c.leitura} data-lado={hx > 640 ? "esq" : undefined} style={{ left: `${hx / 10}%` }}>
           <span className={c.leituraT}>{hhmm(tH)} de live</span>
           {leituras.map(({ l, y }) => (
             <div key={l.id} className={c.leituraL} style={{ opacity: foco && foco !== l.id ? 0.4 : 1 }}>

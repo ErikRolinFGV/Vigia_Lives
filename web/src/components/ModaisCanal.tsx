@@ -9,6 +9,7 @@ import { usePlano } from "../state/plano";
 import { useSessao } from "../state/sessao";
 import { Erro } from "./basicos";
 import { Modal, btnAcao, btnCancelar } from "./Modal";
+import { Segurar } from "./Segurar";
 import u from "./ui.module.css";
 import { avisarCapacidade, pctDia } from "./Capacidade";
 import { avisar } from "./Avisos";
@@ -63,9 +64,7 @@ export function PararModal({ canal, fechar, parado }: { canal: Canal; fechar: ()
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>
         <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-        <button aria-busy={enviando || undefined} type="button" disabled={enviando} style={{ ...btnAcao(true, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
-          {enviando ? "Parando…" : "Parar de acompanhar"}
-        </button>
+        <Segurar rotulo="Segure para parar de acompanhar" fazendo="Parando…" ocupado={enviando} aoConfirmar={confirmar} />
       </div>
     </Modal>
   );
@@ -99,9 +98,7 @@ export function PararLiveModal({ liveId, fechar, parado }: { liveId: string; fec
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>
         <button type="button" style={btnCancelar} onClick={fechar}>Continuar acompanhando</button>
-        <button aria-busy={enviando || undefined} type="button" disabled={enviando} style={{ ...btnAcao(!enviando, "var(--red)"), color: "#FFFFFF" }} onClick={confirmar}>
-          {enviando ? "Parando…" : "Parar agora"}
-        </button>
+        <Segurar rotulo="Segure para parar" fazendo="Parando…" ocupado={enviando} aoConfirmar={confirmar} />
       </div>
     </Modal>
   );
@@ -172,10 +169,11 @@ export function ServicoModal({ saude, fechar }: { saude: Saude | null; fechar: (
       {erro && <div style={{ marginBottom: 14 }}><Erro texto={erro} /></div>}
       <div style={{ display: "flex", gap: 9, justifyContent: "flex-end" }}>
         <button type="button" style={btnCancelar} onClick={fechar}>Cancelar</button>
-        <button aria-busy={enviando || undefined} type="button" disabled={enviando} onClick={confirmar}
-          style={dePe ? { ...btnAcao(!enviando, "var(--red)"), color: "#FFFFFF" } : { ...btnAcao(!enviando, "var(--ok)"), color: "#FFFFFF" }}>
-          {enviando ? (dePe ? "Pausando…" : "Ligando…") : (dePe ? "Pausar a Lively" : "Ligar a Lively")}
-        </button>
+        {dePe ? <Segurar rotulo="Segure para pausar" fazendo="Pausando…" ocupado={enviando} aoConfirmar={confirmar} /> : (
+          <button aria-busy={enviando || undefined} type="button" disabled={enviando} onClick={confirmar} style={{ ...btnAcao(!enviando, "var(--ok)"), color: "#FFFFFF" }}>
+            {enviando ? "Ligando…" : "Ligar a Lively"}
+          </button>
+        )}
       </div>
     </Modal>
   );
