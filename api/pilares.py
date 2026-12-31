@@ -56,6 +56,12 @@ def selecionar_momentos(lista, recordes, n_picos=None, n_quedas=2, fim=None):
     picos = secoes.reacoes(lista)[:n_picos]
     sel = sorted(quedas + picos, key=lambda x: x["t"])
     rec_chat = recordes.get("chat")
+    # o pico dos 2 primeiros minutos e o publico que ja estava ali (da parte de
+    # antes, ou de antes da coleta), nao um momento: a parte que comecou logo
+    # depois do jogo tinha o "pico" no segundo 0 (30/12/2026). Fica so no
+    # numero do Pico, na Audiencia; como na queda (secoes.QUEDA_DEPOIS_S)
+    if rec and rec["t"] < secoes.QUEDA_DEPOIS_S:
+        rec = None
     if rec:
         junto = [x for x in sel if x["tipo"] == "pico_chat" and abs(x["t"] - rec["t"]) <= MESMO_MINUTO]
         sel = [x for x in sel if x not in junto]

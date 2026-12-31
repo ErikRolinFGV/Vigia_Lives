@@ -1,15 +1,17 @@
 // Gráficos de série temporal. SVG puro, sem biblioteca: viewBox de 1000 de
 // largura, como no protótipo.
 import type { ReactNode } from "react";
-import { dArea, dBars, dLine, escala, gbox, linhasY, pts, px, py, ticksTempo, type Geo } from "../lib/chart";
+import { barrasDentro, dArea, dBars, dLine, escala, gbox, linhasY, pts, px, py, ticksTempo, type Geo } from "../lib/chart";
 import { hhmm, n as fmtN } from "../lib/format";
 
 type Serie = (number | null)[];
 
 export type Hover = { idx: number };
 
-function Eixos({ g, esc, kind, times, fs, showY = true, rotuloX = hhmm }: {
+function Eixos({ g, esc, kind, times, fs, showY = true, rotuloX = hhmm, parte }: {
   g: Geo; esc: { max: number; passo: number }; kind: "int" | "pct"; times: number[]; fs: number; showY?: boolean; rotuloX?: (t: number) => string;
+  /** só a grade (vai por baixo das barras) ou só os rótulos (por cima de tudo); sem isso, os dois */
+  parte?: "grade" | "rotulos";
 }) {
   // em %, as casas que o passo pede ("0,5%", não "0,50%")
   const casas = [0, 1, 2].find(c => Math.abs(Math.round(esc.passo * 100 * 10 ** c) - esc.passo * 100 * 10 ** c) < 1e-6) ?? 2;
@@ -18,9 +20,9 @@ function Eixos({ g, esc, kind, times, fs, showY = true, rotuloX = hhmm }: {
   const txt = { fontSize: fs, fontFamily: "Segoe UI, system-ui, sans-serif", style: { fill: "var(--ink4)" } } as const;
   return (
     <g>
-      {grid.map((gr, i) => <line key={"g" + i} x1={g.L} x2={g.L + g.W} y1={gr.y} y2={gr.y} strokeWidth={1} style={{ stroke: "var(--grid)" }} />)}
-      {showY && grid.map((gr, i) => <text key={"y" + i} x={g.L - 8} y={gr.y + 4} textAnchor="end" {...txt}>{gr.label}</text>)}
-      {xt.map((x, i) => <text key={"x" + i} x={x.x} y={g.H - 6} textAnchor="middle" {...txt}>{x.label}</text>)}
+      {parte !== "rotulos" && grid.map((gr, i) => <line key={"g" + i} x1={g.L} x2={g.L + g.W} y1={gr.y} y2={gr.y} strokeWidth={1} style={{ stroke: "var(--grid)" }} />)}
+      {parte !== "grade" && showY && grid.map((gr, i) => <text key={"y" + i} x={g.L - 8} y={gr.y + 4} textAnchor="end" {...txt}>{gr.label}</text>)}
+      {parte !== "grade" && xt.map((x, i) => <text key={"x" + i} x={x.x} y={g.H - 6} textAnchor="middle" {...txt}>{x.label}</text>)}
     </g>
   );
 }
@@ -40,7 +42,8 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", fs = 26, g
   animar?: boolean;
   rotuloX?: (t: number) => string;  // rótulo do eixo de tempo (padrão: tempo de live)
 }) {
-  const g = gbox(H, fs, geo);
+  const g0 = gbox(H, fs, geo);
+  const g = tipo === "barras" ? barrasDentro(g0, vals.length) : g0;
   const validos = vals.filter((v): v is number => v != null);
   const esc = escala(validos.length ? Math.max(...validos) : 0, kind === "int");
   const max = esc.max;
@@ -52,6 +55,8 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", fs = 26, g
 
   return (
     <svg viewBox={`0 0 1000 ${H}`} style={{ display: "block", width: "100%", height: "auto" }} role="img">
+      {/* a grade por baixo: por cima, ela riscava as barras */}
+      <Eixos g={g} esc={esc} kind={kind} times={times} fs={fs} rotuloX={rotuloX} parte="grade" />
       {marcas?.(g).map((m, i) => <line key={i} x1={m.x} x2={m.x} y1={14} y2={g.bot} strokeWidth={m.w} strokeDasharray={m.tracejada ? "4 4" : undefined} style={{ stroke: m.stroke }} />)}
       {tipo === "linha" ? (
         <>
@@ -71,7 +76,7 @@ export function SerieChart({ vals, times, H, tipo, cor, kind = "int", fs = 26, g
       {extra?.(g, max)}
       <line x1={hx} x2={hx} y1={14} y2={g.bot} strokeWidth={1} opacity={hoverIdx >= 0 ? 1 : 0} style={{ stroke: "var(--ink)", transition: "opacity .15s ease" }} />
       {tipo === "linha" && hv != null && <circle cx={hx} cy={py(hv, max, g)} r={4.5} style={{ fill: cor }} />}
-      <Eixos g={g} esc={esc} kind={kind} times={times} fs={fs} rotuloX={rotuloX} />
+      <Eixos g={g} esc={esc} kind={kind} times={times} fs={fs} rotuloX={rotuloX} parte="rotulos" />
     </svg>
   );
 }

@@ -208,7 +208,7 @@ export function AoVivo({ live, serie, replay = false, reler }: { live: LiveDetal
               <div style={{ fontFamily: "var(--titulo)", fontSize: 15.5, fontWeight: 700, letterSpacing: "-.01em" }}>Mensagens por minuto</div>
               {leitura(mpm, "mensagens")}
             </div>
-            <div {...hover.area}>
+            <div {...hover.areaBarras}>
               <SerieChart vals={mpm} times={tt} H={220} tipo="barras" cor="var(--msg)" animar={false} hoverIdx={hi} extra={marc.lista.length ? marcas : undefined} />
             </div>
           </div>

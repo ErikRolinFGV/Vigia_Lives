@@ -46,7 +46,7 @@ function Grafico({ r, vals, tipo, cor, marcas, unidade }: {
   r: Relatorio; vals: (number | null)[]; tipo: "linha" | "barras"; cor: string; marcas: { t: number; cor: string }[]; unidade: string;
 }) {
   const st = r.serie!;
-  const hover = useHoverSync(st.t.length, GEO);
+  const hover = useHoverSync(st.t.length, GEO, tipo === "barras");
   const v = hover.idx >= 0 ? vals[hover.idx] : null;
   const fn = (g: Parameters<typeof px>[2]): Marca[] => marcas.map(m => {
     const i = st.t.findIndex(t => t >= m.t);

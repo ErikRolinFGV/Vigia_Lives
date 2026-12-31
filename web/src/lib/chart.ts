@@ -4,7 +4,12 @@
 // Painéis que dividem o eixo de tempo passam a mesma `geo`: assim dividem as
 // margens e uma única linha de hover fica alinhada em todos eles.
 
-export type Geo = { L: number; R: number; top: number; bot: number; W: number; H: number };
+/**
+ * L e W: a área do gráfico (grade, eixo). pl e pw, se houver: onde ficam os
+ * pontos, quando não vão de borda a borda (as barras, que ocupam uma faixa
+ * inteira cada uma: barrasDentro).
+ */
+export type Geo = { L: number; R: number; top: number; bot: number; W: number; H: number; pl?: number; pw?: number };
 type Pt = [number, number];
 
 /** A calha do eixo Y cabe o rótulo mais largo ("NNN.NNN" ou "N,NN%"). */
@@ -18,7 +23,18 @@ export function gbox(H: number, fs: number, geo?: number): Geo {
   return { L, R, top: 14, bot: H - 30, W: 1000 - L - R, H };
 }
 
-export const px = (i: number, n: number, g: Geo) => g.L + g.W * (n <= 1 ? 0 : i / (n - 1));
+export const px = (i: number, n: number, g: Geo) => (g.pl ?? g.L) + (g.pw ?? g.W) * (n <= 1 ? 0 : i / (n - 1));
+
+/**
+ * Barras: cada janela no meio da sua faixa, todas dentro da área. Com o ponto
+ * na borda, a primeira barra cobria o eixo e a última saía pela direita, o que
+ * numa parte de 6 min (barras largas) ficava à vista (30/12/2026).
+ */
+export function barrasDentro(g: Geo, n: number): Geo {
+  if (n < 1) return g;
+  const faixa = g.W / n;
+  return { ...g, pl: g.L + faixa / 2, pw: g.W - faixa };
+}
 export const py = (v: number, max: number, g: Geo) => g.bot - (v / max) * (g.bot - g.top);
 
 export function nice(m: number) {
@@ -98,10 +114,14 @@ export function dBars(vals: (number | null)[], max: number, g: Geo) {
   }).join(" ");
 }
 
-/** Índice da janela sob o mouse, para o hover sincronizado. -1 = fora. */
-export function indiceHover(fracX: number, n: number, geo: number) {
+/**
+ * Índice da janela sob o mouse, para o hover sincronizado. -1 = fora. Nas
+ * barras (barrasDentro) cada janela é dona da sua faixa inteira.
+ */
+export function indiceHover(fracX: number, n: number, geo: number, barras = false) {
   const L = gutter(geo) / 1000, W = (1000 - gutter(geo) - rmargin(geo)) / 1000;
   if (fracX < L || fracX > L + W) return -1;
-  return Math.max(0, Math.min(n - 1, Math.round(((fracX - L) / W) * (n - 1))));
+  const f = (fracX - L) / W;
+  return Math.max(0, Math.min(n - 1, barras ? Math.floor(f * n) : Math.round(f * (n - 1))));
 }
 

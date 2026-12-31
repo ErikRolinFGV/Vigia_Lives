@@ -105,13 +105,18 @@ export function SemDado({ titulo, texto }: { titulo: string; texto: ReactNode })
  * dividem o eixo de tempo. Cada área de gráfico reporta a posição relativa
  * ao próprio SVG.
  */
-export function useHoverSync(n: number, geo = 26) {
+export function useHoverSync(n: number, geo = 26, barras = false) {
   const [idx, setIdx] = useState(-1);
-  const onMove = (e: MouseEvent<HTMLDivElement>) => {
+  const mover = (emBarras: boolean) => (e: MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const i = indiceHover((e.clientX - r.left) / r.width, n, geo);
+    const i = indiceHover((e.clientX - r.left) / r.width, n, geo, emBarras);
     if (i !== idx) setIdx(i);
   };
   const onLeave = () => setIdx(-1);
-  return { idx, area: { onMouseMove: onMove, onMouseLeave: onLeave } };
+  return {
+    idx,
+    area: { onMouseMove: mover(barras), onMouseLeave: onLeave },
+    // para um gráfico de barras que divide o hover com um de linha (Ao vivo)
+    areaBarras: { onMouseMove: mover(true), onMouseLeave: onLeave },
+  };
 }

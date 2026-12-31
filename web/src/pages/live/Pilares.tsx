@@ -304,7 +304,7 @@ function Grafico({ sr, vals, tipo, cor, H, unidade, relogio, momentos, enquetes 
   /** troca do que o link passava: linha forte com a hora em cima */
   trocas?: number[];
 }) {
-  const hover = useHoverSync(sr.t.length, GEO);
+  const hover = useHoverSync(sr.t.length, GEO, tipo === "barras");
   const i = hover.idx;
   const idx = (t: number) => { const k = sr.t.findIndex(x => x >= t); return k < 0 ? sr.t.length - 1 : k; };
   const linhas = (g: Geo): Marca[] => [
