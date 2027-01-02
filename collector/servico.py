@@ -346,7 +346,7 @@ def copiar_banco():
 
 
 SINAL_CADA = timedelta(minutes=5)
-_sinal = {"em": None, "falha": None, "chegou": True}
+_ultimo_sinal = {"em": None, "falha": None, "chegou": True}
 
 
 def _mandar_sinal(url, falha):
@@ -354,13 +354,13 @@ def _mandar_sinal(url, falha):
         req = urllib.request.Request(url + "/fail" if falha else url, data=falha.encode() if falha else None,
                                      headers={"User-Agent": "Lively"})
         urllib.request.urlopen(req, timeout=10).close()
-        if not _sinal["chegou"]:
+        if not _ultimo_sinal["chegou"]:
             log("o monitor de fora voltou a receber o sinal de vida")
-        _sinal["chegou"] = True
+        _ultimo_sinal["chegou"] = True
     except Exception as e:
-        if _sinal["chegou"]:
+        if _ultimo_sinal["chegou"]:
             log(f"o sinal de vida não chegou ao monitor de fora ({e}); sigo tentando")
-        _sinal["chegou"] = False
+        _ultimo_sinal["chegou"] = False
 
 
 def sinal_de_vida(falha=None):
@@ -375,9 +375,9 @@ def sinal_de_vida(falha=None):
     if not config.SINAL_URL:
         return
     agora = time.monotonic()
-    if _sinal["em"] is not None and falha == _sinal["falha"] and agora - _sinal["em"] < SINAL_CADA.total_seconds():
+    if _ultimo_sinal["em"] is not None and falha == _ultimo_sinal["falha"] and agora - _ultimo_sinal["em"] < SINAL_CADA.total_seconds():
         return
-    _sinal.update(em=agora, falha=falha)
+    _ultimo_sinal.update(em=agora, falha=falha)
     threading.Thread(target=_mandar_sinal, args=(config.SINAL_URL.rstrip("/"), falha),
                      name="sinal-de-vida", daemon=True).start()
 
